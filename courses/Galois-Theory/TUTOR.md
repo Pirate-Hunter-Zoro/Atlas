@@ -9,11 +9,13 @@
 
 ## Now
 
-Session 20261103-163801 works Part I of the uploaded sheet `GaloisTheoryAtWork.pdf`: Problems 20, 21, 22. The write-up is `chapters/ch07-splitting-fields/homework/ch07-homework.tex`, bound to ch07; 20, 21 and 22(a)-(d) are typed under their own labels. Problem 22 is pinned.
+Session 20261103-163801 works Part I of `GaloisTheoryAtWork.pdf`: Problems 20, 21, 22. The write-up is `chapters/ch07-splitting-fields/homework/ch07-homework.tex`, bound to ch07; 20, 21 and 22(a)-(d), (f) are typed. Problem 22 is pinned.
 
-22(e) is closed. The owner called both inclusion-reversing statements definitional and was right; card 0080 conceded, giving the two one-line reasons. The index clause closed on card 0079 (with its $[K^H:K]$/$[K^H:F]$ slip named), the bijection clauses on (b) and (d). None of (e) is typed yet: the inclusion clause exists only as the owner's remark, and their sentence for it goes in before the file carries (e).
+22(f) is closed and typed (cards 0083-0084, pages t0019-r22 to r25). The deduction runs: $L=K^H$ Galois gives $\sigma(L)=L$ for $\sigma\in G$, so $K^H=K^{\sigma H\sigma^{-1}}$, and (b) makes that $H=\sigma H\sigma^{-1}$, i.e. $H\unlhd G$. The unused, swapped degree lines on r24 are left out of the file.
 
-Rung open: (f). $\sigma(K^H)\subseteq K^{\sigma H\sigma^{-1}}$ is the ask, via $x=\sigma(y)$ and $\tau=\sigma h\sigma^{-1}$. After it: the reverse inclusion, the Galois $\Rightarrow H\unlhd G$ deduction, then (g). If they call the reverse inclusion definitional too, concede and take the normality deduction as the step.
+22(g) is posed (card 0084), statement written in the file. The open rung: why $\sigma(L)\subseteq L$ for $\sigma\in G$, from (f)'s equality with $\sigma H\sigma^{-1}=H$; that is well-definedness of the restriction. Then kernel $H$ via (b), the count $|G|/|H|=[G:H]=[L:F]$ from (e) against $|\operatorname{Gal}(L/F)|\le[L:F]$ from 21, and $|{\operatorname{Gal}(L/F)}|=[L:F]$ making $L/F$ Galois by 22(c).
+
+22(e) is closed (card 0080) but still untyped; their only words for the inclusion-reversing clause were that it is definitional, and their tower-law page is not in the file. Type it if they ask.
 
 ## Open decisions
 

@@ -863,6 +863,32 @@ Since $K/L$ is Galois, Problem 20(d) with base field $L$ gives
 \]
 
 Hence $[K:K^H]=[K:L]$. Every element of $L$ is fixed by every automorphism fixing $L$, so $L\subseteq K^H\subseteq K$, and the tower law gives $[K^H:L]=1$. So $K^H=L$.
+
+\emph{Part (f).} Suppose first that $x\in\sigma(K^H)$, so $x=\sigma(y)$ with $y\in K^H$. Let $T\in\sigma H\sigma^{-1}$, say $T=\sigma h\sigma^{-1}$ with $h\in H$. Then
+\[
+T(x)=\sigma h\sigma^{-1}(x)=\sigma\big(h(\sigma^{-1}(x))\big)
+=\sigma\big(h(\sigma^{-1}(\sigma(y)))\big)=\sigma(h(y))=\sigma(y)=x,
+\]
+the last equality because $y\in K^H$. So every $T\in\sigma H\sigma^{-1}$ fixes $x$, that is $x\in K^{\sigma H\sigma^{-1}}$, and $\sigma(K^H)\subseteq K^{\sigma H\sigma^{-1}}$.
+
+Conversely, let $x\in K^{\sigma H\sigma^{-1}}$, so $\sigma h\sigma^{-1}(x)=x$ for every $h\in H$, and put $y=\sigma^{-1}(x)$. Then for every $h\in H$,
+\[
+h(y)=h(\sigma^{-1}(x))=\sigma^{-1}\sigma h\sigma^{-1}(x)=\sigma^{-1}(x)=y,
+\]
+so $y\in K^H$. But $x=\sigma(y)$, so $x\in\sigma(K^H)$, and $\sigma(K^H)\supseteq K^{\sigma H\sigma^{-1}}$. With the previous paragraph,
+\[
+\sigma(K^H)=K^{\sigma H\sigma^{-1}} .
+\]
+
+Now suppose $K^H/F$ is Galois and put $L=K^H$. Every $\sigma\in G$ sends $L$ to $L$, that is $\sigma(L)=L$. Hence $\sigma(K^H)=K^H$, and the equality above reads
+\[
+K^H=K^{\sigma H\sigma^{-1}} .
+\]
+Thus $H$ and $\sigma H\sigma^{-1}$ have the same fixed field, and therefore the same group of automorphisms, so
+\[
+H=\sigma H\sigma^{-1}
+\]
+for every $\sigma\in G$. That is, $H\unlhd G$.
 % ===== END SOLUTION 22 =====
 
 \end{document}
