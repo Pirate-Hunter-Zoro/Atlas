@@ -864,6 +864,18 @@ Since $K/L$ is Galois, Problem 20(d) with base field $L$ gives
 
 Hence $[K:K^H]=[K:L]$. Every element of $L$ is fixed by every automorphism fixing $L$, so $L\subseteq K^H\subseteq K$, and the tower law gives $[K^H:L]=1$. So $K^H=L$.
 
+\emph{Part (e).} Put $\phi_1(H)=K^H$ for a subgroup $H\le G$ and $\phi_2(L)=\operatorname{Gal}(K/L)$ for an intermediate field $F\subseteq L\subseteq K$.
+
+The two maps are inverse. For a field $L$, $\phi_1(\phi_2(L))=K^{\operatorname{Gal}(K/L)}=L$ by (d). For a subgroup $H$, $\phi_2(\phi_1(H))=\operatorname{Gal}(K/K^H)=H$ by (b).
+
+The maps reverse inclusions. If $H_1\le H_2\le G$ then $K^{H_2}\subseteq K^{H_1}$, and if $F\subseteq L_1\subseteq L_2\subseteq K$ then $\operatorname{Gal}(K/L_2)\subseteq\operatorname{Gal}(K/L_1)$; both are immediate from the definitions.
+
+For the index, $[K:F]=|G|$ by 20(e), and $[K:K^H]=|H|$ by (b). The tower law over $F\subseteq K^H\subseteq K$ reads
+\[
+[K:F]=[K:K^H][K^H:F],
+\]
+so $[K^H:F]=|G|/|H|=[G:H]$, since $G$ is finite and $H\le G$.
+
 \emph{Part (f).} Suppose first that $x\in\sigma(K^H)$, so $x=\sigma(y)$ with $y\in K^H$. Let $T\in\sigma H\sigma^{-1}$, say $T=\sigma h\sigma^{-1}$ with $h\in H$. Then
 \[
 T(x)=\sigma h\sigma^{-1}(x)=\sigma\big(h(\sigma^{-1}(x))\big)
