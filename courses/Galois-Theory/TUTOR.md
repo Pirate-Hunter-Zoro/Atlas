@@ -9,7 +9,11 @@
 
 ## Now
 
-Session 20261103-163801 has finished Part I of `GaloisTheoryAtWork.pdf` (Problems 20--22, all typed). On 2026-11-29 the owner said "Let's move on!": begin Part II, cyclotomic fields. Problem 23 is now posed in `chapters/ch07-splitting-fields/homework/ch07-homework.tex` under label 23, statement written with an empty solution region under it, so the set lists 11 problems with 10 written up. Card 0090 poses it and asks the first rung of 23(a): for $n=6$, list the sixth roots of unity by exact order, name $\Phi_1,\Phi_2,\Phi_3,\Phi_6$, and multiply them. Their answer to that rung is the next thing to grade; then finish (a)'s integrality step.
+Session 20261103-163801 is on Part II, cyclotomic fields. Problem 23 is posed in `chapters/ch07-splitting-fields/homework/ch07-homework.tex` under label 23 (statement plus empty solution region); the set lists 11 problems with 10 written up. 23(a) asks: show $x^n-1=\prod_{d\mid n}\Phi_d$ and deduce $\Phi_n\in\mathbb Z[x]$ by induction.
+
+On r32 the owner wrote the $n=6$ case correctly end to end: the four $\Phi_d$ for $d=1,2,3,6$, and the product of all six sixth-root factors $=x^6-1$. Both earlier slips are fixed ($\Phi_2=x+1$; all factors in the product line). Card 0093 credited that and asked the general move: the exact order of $\zeta_n^k$ is $n/\gcd(n,k)$, so every factor is sorted by order.
+
+Next: the general identity $x^n-1=\prod_{d\mid n}\Phi_d$ for all $n$ (group the $n$ roots by exact order), then the induction giving $\Phi_n\in\mathbb Z[x]$. The $n=6$ example is a check, not the proof. Pending rung: the order of $\zeta_n^k$ and which $d$ owns $x-\zeta_n^k$.
 
 ## Open decisions
 
