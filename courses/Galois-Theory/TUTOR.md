@@ -9,11 +9,7 @@
 
 ## Now
 
-Session 20261103-163801 has finished Part I of `GaloisTheoryAtWork.pdf`: Problems 20, 21, 22. The write-up is `chapters/ch07-splitting-fields/homework/ch07-homework.tex`, bound to ch07; all of 13--22 are typed, so the chapter's assigned set is complete.
-
-22(g) closed on t0019-r29 (card 0089): $|\psi(G)|=|G|/|H|=[L:F]\ge|\operatorname{Gal}(L/F)|$ by 21, and $\psi(G)\subseteq\operatorname{Gal}(L/F)$ pinches it to equality, so the restriction is surjective. Then $L/F$ is Galois by 22(c) from $|\operatorname{Gal}(L/F)|=[L:F]$, and $\operatorname{Gal}(L/F)\cong G/H$ by the first isomorphism theorem. The whole of (g) is in the write-up after (f).
-
-Card 0089 asks whether to begin Part II (cyclotomic fields, Problem 23 onward) or stop and resume in the next chapter's set. No answer yet; the next turn picks up from there.
+Session 20261103-163801 has finished Part I of `GaloisTheoryAtWork.pdf` (Problems 20--22, all typed). On 2026-11-29 the owner said "Let's move on!": begin Part II, cyclotomic fields. Problem 23 is now posed in `chapters/ch07-splitting-fields/homework/ch07-homework.tex` under label 23, statement written with an empty solution region under it, so the set lists 11 problems with 10 written up. Card 0090 poses it and asks the first rung of 23(a): for $n=6$, list the sixth roots of unity by exact order, name $\Phi_1,\Phi_2,\Phi_3,\Phi_6$, and multiply them. Their answer to that rung is the next thing to grade; then finish (a)'s integrality step.
 
 ## Open decisions
 

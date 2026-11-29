@@ -928,4 +928,29 @@ Now \(|\operatorname{Gal}(L/F)|=[L:F]\), so \(L/F\) is Galois by part (c). Final
 \]
 % ===== END SOLUTION 22 =====
 
+\begin{problem}{23}
+Cyclotomic polynomials for every $n$.
+
+For $n\ge1$ define the $n$-th cyclotomic polynomial
+\[ \Phi_n(x)=\prod_{1\le k\le n,\ \gcd(k,n)=1}(x-\zeta_n^k)\in\CC[x], \]
+the monic polynomial whose roots are the primitive $n$-th roots of unity. So $\deg\Phi_n=\varphi(n)$, and for $p$ prime, $\Phi_p=x^{p-1}+\cdots+1$ as in Problem 8.
+
+\textbf{(a)} Show that $x^n-1=\prod_{d\mid n}\Phi_d(x)$, and deduce by induction on $n$ that $\Phi_n\in\ZZ[x]$.
+
+\textbf{(b)} Prove the following rules, by comparing roots on both sides:
+\begin{enumerate}[label=(\roman*)]
+\item if $p$ is prime and $p\mid n$, then $\Phi_{pn}(x)=\Phi_n(x^p)$;
+\item if $p$ is prime and $p\nmid n$, then $\Phi_{pn}(x)=\Phi_n(x^p)/\Phi_n(x)$;
+\item if $n\ge3$ is odd, then $\Phi_{2n}(x)=\Phi_n(-x)$.
+\end{enumerate}
+
+\textbf{(c)} Use (b) to compute $\Phi_8$, $\Phi_9$, $\Phi_{12}$, $\Phi_{15}$ and $\Phi_{18}$. (You should find that $\Phi_{12}=x^4-x^2+1$.)
+
+\textbf{(d)} (Irreducibility.) Let $\zeta=\zeta_n$ and let $f$ be its minimal polynomial over $\QQ$, so $\Phi_n=fg$ with $f,g\in\ZZ[x]$ monic by Gauss's lemma. Let $p$ be a prime with $p\nmid n$. Show that $\zeta^p$ is a root of $f$.
+
+\textbf{(e)} Deduce that $f=\Phi_n$, that is, $\Phi_n$ is irreducible over $\QQ$, and hence that $[\QQ(\zeta_n):\QQ]=\varphi(n)$ and the injection $\operatorname{Gal}(\QQ(\zeta_n)/\QQ)\hookrightarrow(\ZZ/n\ZZ)^\times$ of Problem 7(c) is an isomorphism.
+\end{problem}
+% ===== SOLUTION 23 =====
+% ===== END SOLUTION 23 =====
+
 \end{document}
