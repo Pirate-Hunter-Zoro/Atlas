@@ -901,6 +901,31 @@ Thus $H$ and $\sigma H\sigma^{-1}$ have the same fixed field, and therefore the 
 H=\sigma H\sigma^{-1}
 \]
 for every $\sigma\in G$. That is, $H\unlhd G$.
+
+\emph{Part (g).} Suppose \(H\unlhd G\) and put \(L=K^H\). Since \(\sigma H\sigma^{-1}=H\) for every \(\sigma\in G\),
+\[
+\sigma(L)=\sigma(K^H)=\sigma(K)^{\sigma H\sigma^{-1}}=K^{\sigma H\sigma^{-1}}=K^H=L,
+\]
+so \(\sigma\) sends \(L\) to \(L\), and \(\sigma\mapsto\sigma|_L\) is a well-defined map \(G\to\operatorname{Gal}(L/F)\). Write \(\psi(\sigma)=\sigma|_L\). Its kernel is
+\[
+\ker\psi=H,
+\]
+because every \(\sigma\in H\) fixes \(L=K^H\).
+
+For the count, the first isomorphism theorem gives \(|\psi(G)|=|G|/|H|=[G:H]\), and part (e) gives \([G:H]=[L:F]\), so \(|\psi(G)|=[L:F]\). Problem 21 gives \(|\operatorname{Gal}(L/F)|\le[L:F]\), hence
+\[
+|\psi(G)|=\frac{|G|}{|H|}\ge|\operatorname{Gal}(L/F)|.
+\]
+Since \(\psi(G)\subseteq\operatorname{Gal}(L/F)\), also \(|\psi(G)|\le|\operatorname{Gal}(L/F)|\). The two inequalities give
+\[
+|\psi(G)|=|\operatorname{Gal}(L/F)|,
+\]
+so \(\psi(G)=\operatorname{Gal}(L/F)\), and \(\psi\) is surjective.
+
+Now \(|\operatorname{Gal}(L/F)|=[L:F]\), so \(L/F\) is Galois by part (c). Finally, \(\psi\) is a surjective homomorphism with kernel \(H\), so the first isomorphism theorem gives
+\[
+\operatorname{Gal}(L/F)\cong G/H . \qquad\square
+\]
 % ===== END SOLUTION 22 =====
 
 \end{document}
