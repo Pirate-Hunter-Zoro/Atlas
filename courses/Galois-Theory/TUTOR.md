@@ -9,11 +9,9 @@
 
 ## Now
 
-Session 20261103-163801 is on Part II, cyclotomic fields. Problem 23 is posed in `chapters/ch07-splitting-fields/homework/ch07-homework.tex` under label 23 (statement plus empty solution region); the set lists 11 problems with 10 written up. 23(a) asks: show $x^n-1=\prod_{d\mid n}\Phi_d$ and deduce $\Phi_n\in\mathbb Z[x]$ by induction.
+No session is open; card 0097 (23a-order-d-roots-are-primitive) is the newest. On r36 (t0019 rev 36) the owner answered the grouping question: the roots of $x^n-1$ of order exactly $d$ are the $h$ with $\gcd(h,n)=n/d$. That is correct. Card 0097 credited it and posed the reindex: $n/d\mid h$, write $h=(n/d)j$, show $\gcd(j,d)=1$, so those roots are $\zeta_d^j$ and hence the roots of $\Phi_d$.
 
-On r32 the owner wrote the $n=6$ case correctly end to end: the four $\Phi_d$ for $d=1,2,3,6$, and the product of all six sixth-root factors $=x^6-1$. Both earlier slips are fixed ($\Phi_2=x+1$; all factors in the product line). Card 0093 credited that and asked the general move: the exact order of $\zeta_n^k$ is $n/\gcd(n,k)$, so every factor is sorted by order.
-
-Next: the general identity $x^n-1=\prod_{d\mid n}\Phi_d$ for all $n$ (group the $n$ roots by exact order), then the induction giving $\Phi_n\in\mathbb Z[x]$. The $n=6$ example is a check, not the proof. Pending rung: the order of $\zeta_n^k$ and which $d$ owns $x-\zeta_n^k$.
+23(a) is not done and nothing is written under label 23; the set still lists 10 of 11. Once the reindex lands: the $n$ roots partition by their order $d\mid n$, giving $x^n-1=\prod_{d\mid n}\Phi_d$. Then $\Phi_n\in\ZZ[x]$ by induction, as the quotient $(x^n-1)/\prod_{d\mid n,\,d<n}\Phi_d$ of monic integer polynomials. Then 23(b), 23(c), 23(d), 23(e).
 
 ## Open decisions
 
