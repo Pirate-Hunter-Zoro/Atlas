@@ -964,7 +964,13 @@ Both sides are monic with the same roots, each to the first power, so they are e
 x^{n}-1=\prod_{d\mid n}\Phi_{d}(x).
 \]
 
-The induction on $n$ that deduces $\Phi_{n}\in\ZZ[x]$ is not yet written up.
+For the induction, suppose $\Phi_{d}\in\ZZ[x]$ for every $d<n$ with $d\mid n$, and put
+\[
+P(x)=\prod_{d\mid n,\ d<n}\Phi_{d}(x)\in\ZZ[x].
+\]
+The identity gives $x^{n}-1=P(x)\Phi_{n}(x)$.
+
+Note that $P(x)$ is monic. Hence the quotient $(x^{n}-1)/P(x)$ lies in $\ZZ[x]$, and this quotient is $\Phi_{n}(x)$. The base case is $n=1$, where $\Phi_{1}(x)=x-1\in\ZZ[x]$. Therefore $\Phi_{n}\in\ZZ[x]$ for every $n$.
 \end{proof}
 % ===== END SOLUTION 23 =====
 

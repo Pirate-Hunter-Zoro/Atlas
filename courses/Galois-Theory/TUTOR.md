@@ -9,11 +9,13 @@
 
 ## Now
 
-Card 0101 (23a-product-identity-closed-induction) is the newest. On t0019-r40 the margin ("count of each root is 1 ... once in exactly one $\Phi_d$") closed the product identity: each of the $n$ roots once on the right (distinct linear factors in $\Phi_d$, disjoint root sets across $d$), the same $n$ roots once on the left, both monic. First sentence of 23(a) agreed; no write-up yet (a rung, not the exercise). The open rung: induction step — assume $\Phi_d\in\ZZ[x]$ for proper divisors, $P=\prod_{d\mid n,d<n}\Phi_d$, show $x^n-1=P\Phi_n$ forces $\Phi_n\in\ZZ[x]$ via monic division over $\ZZ[x]$.
+Card 0104 (23b-posed-order-of-power) is the newest. 23(a) is complete and written up under label 23: the identity, then the induction where $P$ is monic, so $(x^n-1)/P=\Phi_n$ lies in $\ZZ[x]$, with base $\Phi_1=x-1$. Their page is t0025-r2, filed `ch07-23.png`. `board writeup status` reads 11 of 11 because the region is non-empty; that is not a signal that 23 is done.
 
-After the induction lands, write up 23(a) (statement plus their argument) under label 23, then 23(b)'s three rules, 23(c)'s five values, 23(d) Frobenius/conjugation, 23(e). Set still lists 10 of 11; nothing written under label 23.
+The open rung is 23(b)(i): if $\omega$ has order $pn$ and $p\mid n$, the order of $\omega^p$ (it is $n$). When they give it, the reverse inclusion is a primitive $n$-th root $\zeta$ lifting to a $p$-th root $\omega$ of order $pn$, the degrees matching since $\varphi(pn)=p\varphi(n)$ for $p\mid n$. Then (ii) by the same root comparison, (iii) by conjugation: for odd $n$, $\zeta_{2n}\mapsto-\zeta_n$.
 
-`board writeup use ch07` is bound. Note the course dir is `courses/Galois-Theory`, so the homework tex is `courses/Galois-Theory/chapters/ch07-splitting-fields/homework/ch07-homework.tex`.
+After (b): 23(c)'s five values (check $\Phi_{12}=x^4-x^2+1$), 23(d) Frobenius/conjugation, 23(e).
+
+`board writeup use ch07` is bound. Course dir is `courses/Galois-Theory`; homework tex is `courses/Galois-Theory/chapters/ch07-splitting-fields/homework/ch07-homework.tex`.
 
 ## Open decisions
 
@@ -21,6 +23,7 @@ The board's own fallback still makes `docs/<session>/writeup.tex` for an unbound
 
 ## Done recently
 
+- 23(a) closed on t0025-r2 and fully typed under label 23 (cards 0102, 0104; page `ch07-23.png`): the product identity, then the induction — $P$ monic, so $(x^n-1)/P=\Phi_n\in\ZZ[x]$, base $\Phi_1=x-1$.
 - 22(g) closed on t0019-r29 (card 0089): the first isomorphism theorem gives $|\psi(G)|=|G|/|H|=[L:F]$ by 22(e); problem 21 gives $|\operatorname{Gal}(L/F)|\le[L:F]$; with $\psi(G)\subseteq\operatorname{Gal}(L/F)$ the two inequalities force $\psi(G)=\operatorname{Gal}(L/F)$, so the restriction is surjective. Then $L/F$ Galois from $|\operatorname{Gal}(L/F)|=[L:F]$ via 22(c), and $\operatorname{Gal}(L/F)\cong G/H$. The full of (g), including the r27 well-definedness chain and the r28 kernel, was written under label 22 (card 0089); Problems 13--22 are now all typed.
 - 22(f) typed under label 22 and closed on t0019-r24 (card 0084): $H=\sigma H\sigma^{-1}$ from the same fixed field, so $H\unlhd G$.
 - 22(e) typed under label 22 (card 0085): the maps $\phi_1(H)=K^H$, $\phi_2(L)=\operatorname{Gal}(K/L)$; inverse by (d) and (b); inclusions reverse from the definitions; index $[K^H:F]=|G|/|H|=[G:H]$ by the tower law, with $[K:F]=|G|$ from 20(e) and $[K:K^H]=|H|$ from (b).
