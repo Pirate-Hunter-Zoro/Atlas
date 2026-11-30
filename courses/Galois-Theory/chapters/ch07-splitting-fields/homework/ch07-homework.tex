@@ -951,6 +951,21 @@ the monic polynomial whose roots are the primitive $n$-th roots of unity. So $\d
 \textbf{(e)} Deduce that $f=\Phi_n$, that is, $\Phi_n$ is irreducible over $\QQ$, and hence that $[\QQ(\zeta_n):\QQ]=\varphi(n)$ and the injection $\operatorname{Gal}(\QQ(\zeta_n)/\QQ)\hookrightarrow(\ZZ/n\ZZ)^\times$ of Problem 7(c) is an isomorphism.
 \end{problem}
 % ===== SOLUTION 23 =====
+\noindent\textbf{(a)}
+\begin{proof}
+The roots of $x^{n}-1$ of order $d$ are exactly the roots of $\Phi_{d}$: $\Phi_{d}$ is by definition the product of the primitive $d$-th roots, and a primitive $d$-th root is an element of order $d$.
+
+Every root of $x^{n}-1$ is $\zeta_{n}^{v}$ for some $v$, and the order of $\zeta_{n}^{v}$ divides $n$. Conversely, for each divisor $d$ of $n$ a primitive $d$-th root is a root of $x^{n}-1$, since $d\mid n$. So the orders that occur are exactly the divisors of $n$.
+
+Hence $x^{n}-1$ and $\prod_{d\mid n}\Phi_{d}(x)$ have precisely the same roots. Each such root occurs exactly once on the left, among $\zeta_{n}^{0},\zeta_{n}^{1},\dots,\zeta_{n}^{n-1}$, and exactly once on the right, because it lies in exactly one $\Phi_{d}$.
+
+Both sides are monic with the same roots, each to the first power, so they are equal:
+\[
+x^{n}-1=\prod_{d\mid n}\Phi_{d}(x).
+\]
+
+The induction on $n$ that deduces $\Phi_{n}\in\ZZ[x]$ is not yet written up.
+\end{proof}
 % ===== END SOLUTION 23 =====
 
 \end{document}

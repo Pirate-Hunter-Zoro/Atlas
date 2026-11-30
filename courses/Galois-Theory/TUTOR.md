@@ -9,9 +9,11 @@
 
 ## Now
 
-No session is open; card 0097 (23a-order-d-roots-are-primitive) is the newest. On r36 (t0019 rev 36) the owner answered the grouping question: the roots of $x^n-1$ of order exactly $d$ are the $h$ with $\gcd(h,n)=n/d$. That is correct. Card 0097 credited it and posed the reindex: $n/d\mid h$, write $h=(n/d)j$, show $\gcd(j,d)=1$, so those roots are $\zeta_d^j$ and hence the roots of $\Phi_d$.
+Card 0101 (23a-product-identity-closed-induction) is the newest. On t0019-r40 the margin ("count of each root is 1 ... once in exactly one $\Phi_d$") closed the product identity: each of the $n$ roots once on the right (distinct linear factors in $\Phi_d$, disjoint root sets across $d$), the same $n$ roots once on the left, both monic. First sentence of 23(a) agreed; no write-up yet (a rung, not the exercise). The open rung: induction step — assume $\Phi_d\in\ZZ[x]$ for proper divisors, $P=\prod_{d\mid n,d<n}\Phi_d$, show $x^n-1=P\Phi_n$ forces $\Phi_n\in\ZZ[x]$ via monic division over $\ZZ[x]$.
 
-23(a) is not done and nothing is written under label 23; the set still lists 10 of 11. Once the reindex lands: the $n$ roots partition by their order $d\mid n$, giving $x^n-1=\prod_{d\mid n}\Phi_d$. Then $\Phi_n\in\ZZ[x]$ by induction, as the quotient $(x^n-1)/\prod_{d\mid n,\,d<n}\Phi_d$ of monic integer polynomials. Then 23(b), 23(c), 23(d), 23(e).
+After the induction lands, write up 23(a) (statement plus their argument) under label 23, then 23(b)'s three rules, 23(c)'s five values, 23(d) Frobenius/conjugation, 23(e). Set still lists 10 of 11; nothing written under label 23.
+
+`board writeup use ch07` is bound. Note the course dir is `courses/Galois-Theory`, so the homework tex is `courses/Galois-Theory/chapters/ch07-splitting-fields/homework/ch07-homework.tex`.
 
 ## Open decisions
 
