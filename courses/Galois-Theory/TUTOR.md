@@ -9,15 +9,17 @@
 
 ## Now
 
-Card 0108 (23b-ruling-out-d-equals-n) is newest. 23(a) is complete and typed under label 23. `board writeup status` reads 11 of 11 because the region is non-empty; that is not a signal that 23 is done.
+Card 0114 (23b-ii-birds-eye-view) is newest, written after the student asked for a bird's eye view and said they had lost track of the Galois definitions. The homework document now carries a one-line `Bird's eye view of the problems` description list above Problem 13 (covering 13--23), and the PDF rebuilt clean.
 
-23(b)(i) is nearly closed. On t0025-r4 they proved $\omega$ primitive $pn$-th root $\Rightarrow \omega^p$ primitive $n$-th root. On t0025-r5 they attacked the converse and wrote a false "$k\mid pn$"; card 0107 corrected it and asked for the implication $(\omega^p)^k=1\Rightarrow n\mid k$. On t0025-r6 they wrote exactly that: $(\omega^k)^p=(\omega^p)^k=1$ so $n\mid k$, and asked "is this right so far". Card 0108 confirms it, derives $n\mid d\mid pn$ with $p$ prime giving $d\in\{n,pn\}$, and asks the one rung: kill $d=n$ via $n=pm$ and $\omega^n=(\omega^p)^m=1$ when $m=n/p<n$. Once that lands, close (i) with both sides monic, same root set, roots simple.
+23(a) typed under label 23. `board writeup status` reads 11 of 11 because the region is non-empty; not a signal 23 is done.
 
-Then (ii) needs the same root comparison plus degrees, $\varphi(pn)=(p-1)\varphi(n)$ for $p\nmid n$ and $\deg\Phi_n(x^p)-\deg\Phi_n$; (iii) by conjugation: for odd $n$, $\zeta_{2n}\mapsto-\zeta_n$ and $\varphi(2n)=2\varphi(n)$. After (b): 23(c)'s five values (check $\Phi_{12}=x^4-x^2+1$), 23(d) Frobenius/conjugation, 23(e).
+23(b)(i) closed (t0025-r4 forward, r5--r7 converse). (ii) is in progress. On t0025-r10 they gave the two orders, $n$ and $pn$, with the gcd checks ($\gcd(n,p)=1$ since $p\nmid n$; $\gcd(pn,p)=p$), so the split-on-gcd correction landed; the stray "order $\omega$ is $p$" line is scratch. Card 0114 restates the arc (b builds a recursion; (ii) is the $p\nmid n$ step) and re-poses the move: write the identity matching $\Phi_n(x^p)$ with $\Phi_n(x)\cdot\Phi_{pn}(x)$ from their roots, divide, and say which step used $p\nmid n$. (ii) is done once they write that — then type it with `board writeup add 23` (fold all of (b) into region 23) before part (c).
+
+Then (iii): odd $n$, send $\zeta_{2n}\mapsto-\zeta_n$, $\varphi(2n)=2\varphi(n)$, compare roots. After (b): 23(c)'s five values (check $\Phi_{12}=x^4-x^2+1$), 23(d) Frobenius/conjugation, 23(e).
 
 ## Open decisions
 
-The board's own fallback still makes `docs/<session>/writeup.tex` for an unbound sitting, so bind each sitting to its homework set before the first add. A board-code change to make the fallback create or prefer a homework set waits for a worktree and a pause in the sitting.
+The board's own fallback still makes `docs/<session>/writeup.tex` for an unbound sitting, so bind each sitting to its homework set before the first add. The sitting is bound to ch07's set. A board-code change making the fallback prefer a homework set waits for a worktree and a pause.
 
 ## Done recently
 

@@ -22,6 +22,23 @@
 % (photos in assignment-sheet/). Standing assumptions of the sheet:
 \noindent\textbf{Standing assumptions.} From here on we assume the fundamental theorem: for a finite Galois extension $K/F$, the maps $H\mapsto K^H$ and $L\mapsto \operatorname{Gal}(K/L)$ are mutually inverse, inclusion-reversing bijections between the subgroups of $\operatorname{Gal}(K/F)$ and the intermediate fields of $K/F$, with $[K:K^H]=|H|$; and $L/F$ is Galois exactly when $\operatorname{Gal}(K/L)$ is normal in $\operatorname{Gal}(K/F)$, in which case $\operatorname{Gal}(L/F)\cong \operatorname{Gal}(K/F)/\operatorname{Gal}(K/L)$. As before, $\zeta_n=e^{2\pi i/n}$, and all fields are subfields of $\CC$ unless stated otherwise.
 
+\par\medskip
+\noindent\textbf{Bird's eye view of the problems.} What each problem is for, and how it fits the chapter.
+\begin{description}
+\item[13.] The subfield lattice of $\QQ(\zeta_p)$ in the easiest case: $G$ is cyclic of order $p-1$, so the subfields are totally ordered by degree and every one is Galois; part (d) exhibits each as a Gaussian period $\eta_H$.
+\item[14.] A fully worked $n=7$ lattice: one quadratic and one cubic subfield beside $K$ and $\QQ$, built from sums of roots of unity and drawn against the upside-down subgroup lattice.
+\item[15.] The real subfield: conjugation $\zeta\mapsto\zeta^{-1}$ has fixed field $\QQ(\zeta+\zeta^{-1})=K\cap\RR$, of degree $\varphi(n)/2$; for $n=5$ it is $\QQ(\sqrt5)$.
+\item[16.] The standard failure of transitivity: each step up to $\QQ(\sqrt[4]{2})$ is Galois but the top is not, since $x^4-2$ does not split; the fix is the splitting field $\QQ(\sqrt[4]{2},i)$ of degree $8$.
+\item[17.] The worked $D_4$ example: exhibit $\sigma,\tau$ with $\tau\sigma\tau^{-1}=\sigma^{-1}$, list the fixed fields, and draw the lattice --- the concrete model of the correspondence, reconciling with 16.
+\item[18.] The unique quadratic subfield of $\QQ(\zeta_p)$: the Gauss sum $g$ scales by the Legendre symbol under each $\sigma_a$, and $g^2=\left(\frac{-1}{p}\right)p$ names the subfield $\QQ(\sqrt{p^{*}})$.
+\item[19.] Every quadratic field is cyclotomic: (a) gives $\QQ(\zeta_a)\subseteq\QQ(\zeta_b)$ for $a\mid b$, and 18 supplies each $\sqrt{p^{*}}$, so $\QQ(\sqrt m)\subseteq\QQ(\zeta_N)$ with $N=4|m|$.
+\item[20.] The counting engine: $|\operatorname{Emb}_\phi(K,L)|\le[K:F]$, with equality for splitting fields; taking $L=K$ gives $|\operatorname{Gal}(K/F)|\le[K:F]$, with equality exactly for splitting fields --- where the two definitions of Galois meet.
+\item[21.] A second, linear-algebra proof of $|\operatorname{Gal}(K/F)|\le[K:F]$: automorphisms are linearly independent functions (Dedekind), bounded by $[K:F]$.
+\item[22.] The fundamental theorem itself: (a)--(c) give $[K:K^H]=|H|$ and the two definitions; (d)--(e) the inverse bijections and index formula; (f)--(g) normality $\Leftrightarrow$ Galois, with $\operatorname{Gal}(K^H/F)\cong G/H$.
+\item[23.] Cyclotomic polynomials for all $n$ and their irreducibility: (a) the product identity and $\Phi_n\in\ZZ[x]$; (b) the three recursion rules; (c) practice; (d)--(e) irreducibility, giving $[\QQ(\zeta_n):\QQ]=\varphi(n)$ and $\operatorname{Gal}(\QQ(\zeta_n)/\QQ)\cong(\ZZ/n\ZZ)^\times$.
+\end{description}
+\par\medskip
+
 \begin{problem}{13}
   \textit{The subfields of $\QQ(\zeta_p)$}\par
   Let $p$ be an odd prime, $\zeta=\zeta_p$, $K=\QQ(\zeta)$ and $G=\operatorname{Gal}(K/\QQ)$.
