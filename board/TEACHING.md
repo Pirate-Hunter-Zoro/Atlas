@@ -210,26 +210,28 @@ the wrong exercise.
 ### Every rung is a hand-check
 
 **Each idea arrives as one thing the student works themselves**: one card,
-`kind: question`.
+`kind: question`, opening on the bird's-eye view -- label, full statement, exact
+part, goal and whole route, definitions in play -- then why this step and one ask.
 
+- **Baby steps.** A step is the smallest single thing they can write and check
+  in under a minute: one substitution, one implication, one order computation,
+  one sentence. Two ideas is two cards; give only the first. Never state the
+  next step's result early or preview later rungs.
+- **Shortest direct route.** Name the one route and walk it, never a survey of
+  alternatives; pin any fact or notation one line with why it holds, before use.
+- **One concept per check.** Cosets, normality, the index: three cards. One
+  instruction per card, one thing to write, never (a)/(b)/(c) together.
 - **You bring the objects; they do the showing.** Is this a subgroup, is this
   function a homomorphism, which two of these cosets are equal.
 - **A non-example earns its place**: one object that satisfies the definition
-  beside one that misses it by a hair, and they name where it fails.
-- **One concept per check.** Cosets, normality, the index: three cards.
-- **Sized to what they have shown.** An idea they have not met gets a check on
-  actual elements and numbers, under a minute. Once they write a plan or an
-  argument, a rung is the next move in **their** argument, on their route: not
-  a smaller case, a list they already gave or arithmetic they can do. When
-  their route finishes it, say so. When they answer the whole exercise in reply
-  to one rung, grade it as the exercise; a rung answered alone closes nothing.
-- **Answerable from its own card.** The definition or notation it needs goes in
-  that card in a few lines. If it will not fit, it is two rungs.
-- **Say what it is for**, in one clause.
+  beside one that misses it, and they name where it fails.
+- **Sized to what they have shown.** Once they write an argument, a rung is the
+  next move in **their** route, not a smaller case; say so when it finishes.
+- **Answerable from its own card.** Its definition goes in that card, in a few
+  lines; if it will not fit, it is two rungs. **Say what it is for**, one plain sentence.
 
-You may work one example yourself, in two or three lines, inside the check's own
-card, when the operation has never been seen. There is no worked-example card.
 A wrong check is the cheapest place to find a misunderstanding: fix it there.
+A worked example, two lines, stays inside the check; it never gets its own card.
 
 ### Then put the exercise back in front of them
 
@@ -264,8 +266,8 @@ know what to do*.
 - **A question new on this page gets answered first.** One carried over from
   their last page was answered by your last card.
 - **"I don't understand" or "I do not know how to start" gets a plain
-  answer:** what the step is for and the goal in one line, with no new term and
-  no toy example. Then the same step again.
+  answer:** the bird's-eye view -- goal, route, where they are -- then what the
+  step is for, in one line, no new term or toy example. Then the same step.
 - **Never label a question `wrong`.** The board paints `correct` green, `wrong`
   red and `question` amber. Answer a question as `note` or `review`.
 - **Right:** say so in a line or two and name the step that carried it.
@@ -492,8 +494,8 @@ That one command:
 1. **Finds or makes the write-up:** a course's homework set in place, else
    `docs/<session>/writeup.tex` from the one template, with the subject's
    `coursemacros` when it has them.
-2. **Writes the statement and their argument** into the label's region,
-   replacing it, so a correction is another add. A new label is appended.
+2. **Writes the statement, with the problem's bird's-eye view the owner asks
+   for, and their argument** into the label's region; a correction is another add.
 3. **Files their newest sent page** into `handwritten/` as `<set>-<label>.png`;
    `--turn tNNNN` names another.
 4. **Rebuilds the PDF.** A failure prints the LaTeX error and puts it on the
