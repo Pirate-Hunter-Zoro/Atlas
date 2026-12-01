@@ -9,13 +9,11 @@
 
 ## Now
 
-Card 0104 (23b-posed-order-of-power) is the newest. 23(a) is complete and written up under label 23: the identity, then the induction where $P$ is monic, so $(x^n-1)/P=\Phi_n$ lies in $\ZZ[x]$, with base $\Phi_1=x-1$. Their page is t0025-r2, filed `ch07-23.png`. `board writeup status` reads 11 of 11 because the region is non-empty; that is not a signal that 23 is done.
+Card 0108 (23b-ruling-out-d-equals-n) is newest. 23(a) is complete and typed under label 23. `board writeup status` reads 11 of 11 because the region is non-empty; that is not a signal that 23 is done.
 
-The open rung is 23(b)(i): if $\omega$ has order $pn$ and $p\mid n$, the order of $\omega^p$ (it is $n$). When they give it, the reverse inclusion is a primitive $n$-th root $\zeta$ lifting to a $p$-th root $\omega$ of order $pn$, the degrees matching since $\varphi(pn)=p\varphi(n)$ for $p\mid n$. Then (ii) by the same root comparison, (iii) by conjugation: for odd $n$, $\zeta_{2n}\mapsto-\zeta_n$.
+23(b)(i) is nearly closed. On t0025-r4 they proved $\omega$ primitive $pn$-th root $\Rightarrow \omega^p$ primitive $n$-th root. On t0025-r5 they attacked the converse and wrote a false "$k\mid pn$"; card 0107 corrected it and asked for the implication $(\omega^p)^k=1\Rightarrow n\mid k$. On t0025-r6 they wrote exactly that: $(\omega^k)^p=(\omega^p)^k=1$ so $n\mid k$, and asked "is this right so far". Card 0108 confirms it, derives $n\mid d\mid pn$ with $p$ prime giving $d\in\{n,pn\}$, and asks the one rung: kill $d=n$ via $n=pm$ and $\omega^n=(\omega^p)^m=1$ when $m=n/p<n$. Once that lands, close (i) with both sides monic, same root set, roots simple.
 
-After (b): 23(c)'s five values (check $\Phi_{12}=x^4-x^2+1$), 23(d) Frobenius/conjugation, 23(e).
-
-`board writeup use ch07` is bound. Course dir is `courses/Galois-Theory`; homework tex is `courses/Galois-Theory/chapters/ch07-splitting-fields/homework/ch07-homework.tex`.
+Then (ii) needs the same root comparison plus degrees, $\varphi(pn)=(p-1)\varphi(n)$ for $p\nmid n$ and $\deg\Phi_n(x^p)-\deg\Phi_n$; (iii) by conjugation: for odd $n$, $\zeta_{2n}\mapsto-\zeta_n$ and $\varphi(2n)=2\varphi(n)$. After (b): 23(c)'s five values (check $\Phi_{12}=x^4-x^2+1$), 23(d) Frobenius/conjugation, 23(e).
 
 ## Open decisions
 
