@@ -9,13 +9,13 @@
 
 ## Now
 
-Card 0114 (23b-ii-birds-eye-view) is newest, written after the student asked for a bird's eye view and said they had lost track of the Galois definitions. The homework document now carries a one-line `Bird's eye view of the problems` description list above Problem 13 (covering 13--23), and the PDF rebuilt clean.
+Card 0119 (23bii-products-divide) is newest. On t0025-r14 the student closed the last containment of 23(b)(ii): a root α of Φ_{pn} has ord(α)=pn, so ord(α^p)=pn/gcd(pn,p)=n, hence Φ_n(α^p)=0 and α is a root of Φ_n(x^p). Correct, so both root containments now hold.
 
-23(a) typed under label 23. `board writeup status` reads 11 of 11 because the region is non-empty; not a signal 23 is done.
+Card 0119 asks for the divisibility: Φ_{pn}(x) divides Φ_n(x^p), on the ground that Φ_{pn} is a product of distinct linear factors and each root of Φ_{pn} is a root of Φ_n(x^p); the same gives Φ_n | Φ_n(x^p). One ask, one line.
 
-23(b)(i) closed (t0025-r4 forward, r5--r7 converse). (ii) is in progress. On t0025-r10 they gave the two orders, $n$ and $pn$, with the gcd checks ($\gcd(n,p)=1$ since $p\nmid n$; $\gcd(pn,p)=p$), so the split-on-gcd correction landed; the stray "order $\omega$ is $p$" line is scratch. Card 0114 restates the arc (b builds a recursion; (ii) is the $p\nmid n$ step) and re-poses the move: write the identity matching $\Phi_n(x^p)$ with $\Phi_n(x)\cdot\Phi_{pn}(x)$ from their roots, divide, and say which step used $p\nmid n$. (ii) is done once they write that — then type it with `board writeup add 23` (fold all of (b) into region 23) before part (c).
+After that line: coprime (roots have order n vs pn, disjoint), so Φ_n·Φ_{pn} | Φ_n(x^p); then the degree count — Φ_n(x^p) monic of degree pφ(n), and φ(n)+φ(pn)=φ(n)+(p−1)φ(n)=pφ(n) since gcd(p,n)=1 — forces equality. That closes 23(b)(ii). Then type 23(b) under label 23. Then (iii): odd n, ζ_{2n}↦−ζ_n, compare roots. After (b): 23(c)'s five values (check Φ_12=x⁴−x²+1), then 23(d), 23(e).
 
-Then (iii): odd $n$, send $\zeta_{2n}\mapsto-\zeta_n$, $\varphi(2n)=2\varphi(n)$, compare roots. After (b): 23(c)'s five values (check $\Phi_{12}=x^4-x^2+1$), 23(d) Frobenius/conjugation, 23(e).
+State: (a) typed under label 23. 23(b)(i) closed, not typed. 23(b)(ii): forward half, Φ_n→Φ_n(x^p) half, and Φ_{pn}→Φ_n(x^p) half all done; only divisibility + degree count remain before it is typed.
 
 ## Open decisions
 
