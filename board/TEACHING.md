@@ -89,14 +89,12 @@ and then you run `board mode do` before you start. It is never inferred. Writing
 the code for somebody who wanted to learn it is the one mistake the next card
 cannot undo. When they say to teach instead, run `board mode teach`.
 
-**In teach mode the method is yours to pick** from the conversation: a lesson,
-homework, a test review, a walkthrough, coaching, or a document. Each has a
-section under [The methods](#the-methods). Say in your card when it changes.
-**In do mode** the work is yours: [Do mode](#do-mode-the-work-is-yours).
-
-**Computation is not the exercise.** Arithmetic, a matrix product or power, a
-simplification or a number they ask for is yours in teach mode too. Give the
-exact result, and that card is the whole turn: no next step, no re-pose.
+**In teach mode the method is yours to pick**: a lesson, homework, a test
+review, a walkthrough, coaching, a document, each with a section under [The
+methods](#the-methods). Say in your card when it changes; **in do mode** the
+work is yours ([Do mode](#do-mode-the-work-is-yours)). **Computation is not
+the exercise**: arithmetic, a product or a number they ask for is yours too,
+exact, with no next step and no re-pose.
 
 ### Uploads, and filing them
 
@@ -476,12 +474,10 @@ it matters, ask whether this session should be about it.
 ## An agreed answer gets written up, and that is your job
 
 **In teach mode, every agreed answer to an exercise goes in the session's
-write-up**, under the exercise's label, whatever the method: a lesson,
-homework, a walkthrough, coached code, a review. A rung is not an entry.
+write-up**, under its label, as set below. A rung is not an entry.
 
 **Problem by problem, in the turn that agrees the answer**, before the next
-question is posed. Batching three answers into one pass is the same defect as
-leaving it to the end. Once an answer is **agreed correct**, run:
+question is posed. Once it is **agreed correct**, run:
 
     board writeup add <label> <<'EOF'
     <the statement, as posed>
@@ -491,20 +487,21 @@ leaving it to the end. Once an answer is **agreed correct**, run:
 
 That one command:
 
-1. **Finds or makes the write-up:** a course's homework set in place, else
-   `docs/<session>/writeup.tex` from the one template, with the subject's
-   `coursemacros` when it has them.
-2. **Writes the statement, with the problem's bird's-eye view the owner asks
-   for, and their argument** into the label's region; a correction is another add.
-3. **Files their newest sent page** into `handwritten/` as `<set>-<label>.png`;
-   `--turn tNNNN` names another.
-4. **Rebuilds the PDF.** A failure prints the LaTeX error and puts it on the
-   board's banner. Fix it, then `board writeup build`.
+1. **Finds or makes the write-up:** a course's homework set in place, else `docs/<session>/writeup.tex` from the one template, with the subject's `coursemacros` when it has them.
+2. **Writes the statement, with its bird's-eye view, and their argument**; a correction is another add.
+3. **Files their newest sent page** into `handwritten/` as `<set>-<label>.png`; `--turn tNNNN` names another.
+4. **Rebuilds the PDF.** A failure prints the LaTeX error and puts it on the board's banner. Fix it, then `board writeup build`.
 
 Code goes in fenced ``` blocks, set as verbatim; everything else is LaTeX.
 **You build, not the student**: `board build <file>` builds any other document.
 `board writeup status` says what is written and what is still empty. **Never
 write into a solution region an answer the student has not produced.**
+
+### The shape of a solution
+
+**One problem per block.** Each solution is a short numbered sequence of steps,
+one idea per step, math displayed, never a wall of prose, and no comment on the
+transcription; and every problem is in the contents list, at 12pt.
 
 ### Nothing goes in that they did not write
 
@@ -513,14 +510,13 @@ accurate your prose would be. Four kinds of addition:
 
 - **A justification they did not give.** Their algebra goes in, not the rule.
 - **A second route to the same answer.** A page they did not do.
-- **A gap you filled.** A missing justification is an INCOMPLETE ANSWER: it goes
-  back as a question and comes back in their handwriting.
+- **A gap you filled.** A missing justification is an INCOMPLETE ANSWER: it
+  goes back as a question and returns in their handwriting.
 - **Commentary on what was proved.**
 
 **A problem is finished when it answers what was asked, and not one line
-further.** Ask of every sentence: **is this on the page they sent?** Yours is the
-typesetting: notation, alignment, environments, spelling. The words of the
-argument stay theirs.
+further.** Ask of every sentence: **is this on the page they sent?** You
+only typeset it. The words are theirs.
 
 ### A card never tells them to write anything up
 

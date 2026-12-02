@@ -118,19 +118,19 @@ METHOD_SENSE = (
 # session: this string is the whole prompt, and TEACHING.md alone was not
 # read. `board writeup` makes the file the first time.
 WRITEUP_SENSE = (
-    "POSE A HOMEWORK PROBLEM BEFORE TEACHING IT: `board writeup pose "
-    "<label>` with its statement on stdin writes it if missing. THE "
-    "WRITE-UP IS PART OF THE TURN THAT AGREES AN ANSWER. Once an exercise's "
-    "answer (never a rung's) is agreed, before the next, run `board writeup "
-    "add <label>` with the STATEMENT, a line `---`, then THEIR argument on "
-    "stdin (a quoted heredoc); it writes both, files their newest page "
-    "(`--turn tNNNN` for another) and rebuilds the PDF. EACH SOLVED PROBLEM "
-    "OPENS WITH ITS BIRD'S EYE VIEW: the goal and route in a few lines, as "
-    "the owner asks; the proof is theirs. Code goes in fenced ``` blocks. "
-    "COMPILING IS YOURS: fix a failed build and put its error on the board, "
-    "not 'failed'. Nothing goes in that they did not write -- no step, "
-    "sentence or proof of yours. NEVER TELL THEM TO WRITE IT UP: report "
-    "what the file NOW SAYS, and correct it there this turn. "
+    "POSE A PROBLEM BEFORE TEACHING IT: `board writeup pose <label>` with "
+    "its statement on stdin writes it if missing. THE WRITE-UP IS PART OF "
+    "THE TURN THAT AGREES AN ANSWER. Once an exercise's answer (never a "
+    "rung's) is agreed, before the next, run `board writeup add <label>` "
+    "with the STATEMENT, a line `---`, then THEIR argument on stdin (a "
+    "quoted heredoc); it writes both, files their newest page and rebuilds "
+    "the PDF. EACH SOLVED PROBLEM OPENS WITH ITS BIRD'S EYE VIEW: the goal "
+    "and route in a few lines; the proof is theirs. Code goes in fenced "
+    "blocks. ONE PROBLEM PER BLOCK; THE SET LISTS ITS PROBLEMS TO JUMP TO "
+    "EACH. A SOLUTION IS A SHORT NUMBERED SEQUENCE OF STEPS, one idea per "
+    "step, math displayed: no prose wall, no comment on the transcription. "
+    "NOTHING THEY DID NOT WRITE. NEVER TELL THEM TO WRITE IT UP. 12pt, clean "
+    "spacing. "
 )
 
 

@@ -6,33 +6,48 @@
 %  writes both and rebuilds the PDF; a region stays empty until its answer is
 %  agreed. Code goes in verbatim, so nothing here needs shell-escape.
 % ===========================================================================
-\documentclass[11pt]{article}
+\documentclass[12pt]{article}
 % The subject's own preamble when it has one (`latex/coursemacros.sty`, on
 % TEXINPUTS through `board build`), else a plain one.
 \IfFileExists{coursemacros.sty}{\usepackage{coursemacros}}{%
   \usepackage{amsmath}\usepackage{amssymb}\usepackage{amsthm}%
-  \usepackage[margin=1in]{geometry}\usepackage{graphicx}}
+  \usepackage[margin=0.9in]{geometry}\usepackage{graphicx}%
+  \usepackage[dvipsnames]{xcolor}\usepackage{enumitem}%
+  \IfFileExists{lmodern.sty}{\usepackage[T1]{fontenc}\usepackage{lmodern}}{}%
+  \usepackage[colorlinks=true,linkcolor=BrickRed,citecolor=BrickRed,urlcolor=NavyBlue]{hyperref}%
+  \setlist[enumerate]{itemsep=2pt,topsep=3pt,parsep=0pt}%
+  \setlist[itemize]{itemsep=2pt,topsep=3pt,parsep=0pt}%
+  \providecommand{\ProblemRule}{3pt}%
+  \providecommand{\SolutionRule}{0.4pt}%
+  \newlength{\wstylebar}\setlength{\wstylebar}{\ProblemRule}%
+  \newenvironment{problem}[1]
+    {\par\addvspace{\medskipamount}\medskip%
+     \phantomsection\addcontentsline{toc}{section}{Problem ##1}%
+     \noindent\hangindent=\wstylebar\hangafter=0
+     \hbox{\textcolor{BrickRed}{\vrule width \wstylebar}}\hspace{10pt}%
+     \begin{minipage}[t]{\dimexpr\linewidth-2\wstylebar-10pt\relax}%
+     \noindent\textbf{\textcolor{BrickRed}{Problem ##1.}}\ \ignorespaces}
+    {\end{minipage}\par\addvspace{\medskipamount}}%
+  \newenvironment{solution}
+    {\par\addvspace{\smallskipamount}%
+     \noindent\textbf{\textcolor{BrickRed}{Solution.}}\par\nobreak
+     \textcolor{BrickRed}{\hrule height \SolutionRule}\nobreak\addvspace{3pt}}
+    {\par\addvspace{\smallskipamount}}%
+}
 % The board's macro vocabulary, every one a \providecommand, so a card's
 % notation typesets here too and the subject's definitions still win.
 \IfFileExists{board-macros.tex}{\input{board-macros.tex}}{}
-\ifdefined\problem\else
-\newenvironment{problem}[1]
-  {\par\medskip\noindent\textbf{Problem #1.}\ \itshape}
-  {\par\medskip}
-\fi
-\ifdefined\solution\else
-\newenvironment{solution}
-  {\par\noindent\textbf{Solution.}\ }
-  {\par\medskip}
-\fi
 \providecommand{\todo}[1]{\textbf{[TODO: #1]}}
 
 \title{@@TITLE@@}
 \author{@@AUTHOR@@}
 \date{\today}
 
+\setcounter{tocdepth}{1}
 \begin{document}
 \maketitle
+\tableofcontents
+\medskip
 
 % One problem/solution pair per question, in the order the sheet or the
 % session posed them.

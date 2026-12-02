@@ -143,6 +143,13 @@ for phrase, why in [
     # "Two words to add when you write it up."
     ("never tells them to write anything up",
      "no card hands the write-up back to the student"),
+    # A solution six levels deep in prose nobody rereads.
+    ("a short numbered sequence of steps",
+     "a solution is short numbered steps, not a prose wall"),
+    ("and every problem is in the contents list",
+     "every problem is reachable from the set's contents list"),
+    ("no comment on the transcription",
+     "a solution says nothing about the transcription"),
     # "I'm not sure any coding happened."
     ("Never hand back a plan", "a plan handed back is not the work"),
 ]:
@@ -166,6 +173,15 @@ for phrase, blocks, why in [
 ]:
     check("TEACHING.md and the turn agree: " + why,
           phrase in FLAT and all(phrase in flat(b) for b in blocks))
+
+# The shape the write-up takes: the document states it and the block a woken
+# turn reads carries it too.
+for phrase, why in [
+    ("a short numbered sequence of steps", "a solution is steps, not a prose wall"),
+    ("no comment on the transcription", "the page is not itself transcribed"),
+]:
+    check("and the block a turn reads states it: " + why,
+          phrase in FLAT and phrase in flat(sense.WRITEUP_SENSE))
 
 # ---------------------------------------------------------------------------
 # WHAT A TURN IS HANDED

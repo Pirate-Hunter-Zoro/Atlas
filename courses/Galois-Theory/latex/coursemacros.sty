@@ -20,10 +20,13 @@
 \IfFileExists{stmaryrd.sty}{\RequirePackage{stmaryrd}}{}
 
 % --- layout ----------------------------------------------------------------
-\RequirePackage[margin=1in]{geometry}
+\RequirePackage[margin=0.9in]{geometry}
 \RequirePackage{enumitem}
 \RequirePackage{fancyhdr}
 \RequirePackage{microtype}
+% Crisper text: T1-encoded fonts when the Latin Modern set is installed;
+% the build carries on with the default fonts when it is not.
+\IfFileExists{lmodern.sty}{\RequirePackage[T1]{fontenc}\RequirePackage{lmodern}}{}
 \RequirePackage[dvipsnames]{xcolor}
 \RequirePackage{graphicx}
 \RequirePackage{tikz}
@@ -62,17 +65,37 @@
 \newenvironment{booklemma}[1]
   {\begin{booktheoremstar}[Garling Lemma #1]}{\end{booktheoremstar}}
 
-% --- problem environment for homework --------------------------------------
-% \begin{problem}{3.7} <statement transcribed from the book> \end{problem}
-\newenvironment{problem}[1]
-  {\par\medskip\noindent\textbf{Problem #1.}\ \itshape}
-  {\par\medskip}
+% --- problem / solution: the shared write-up style ------------------------
+% A problem is a bold, coloured heading in a raised box with a coloured left
+% rule, never italic, and it adds a clickable Contents entry of its own so a
+% reader can jump straight to it. A solution is a bold, coloured heading with a
+% thin coloured rule beneath it.
+\providecommand{\ProblemRule}{3pt}
+\providecommand{\SolutionRule}{0.4pt}
+\newlength{\wstylebar}\setlength{\wstylebar}{\ProblemRule}
 
-% Solution region. The scaffold generator emits the marker comments; this
-% environment is what the user's typed mathematics goes inside.
+% Compact list defaults: less air between items everywhere a list appears.
+\setlist[enumerate]{itemsep=2pt,topsep=3pt,parsep=0pt}
+\setlist[itemize]{itemsep=2pt,topsep=3pt,parsep=0pt}
+
+\newenvironment{problem}[1]
+  {\par\addvspace{\medskipamount}\medskip%
+   \phantomsection\addcontentsline{toc}{section}{Problem #1}%
+   \noindent\hangindent=\wstylebar\hangafter=0
+   \hbox{\textcolor{BrickRed}{\vrule width \wstylebar}}\hspace{10pt}%
+   \begin{minipage}[t]{\dimexpr\linewidth-2\wstylebar-10pt\relax}%
+   \noindent\textbf{\textcolor{BrickRed}{Problem #1.}}\ \ignorespaces}
+  {\end{minipage}\par\addvspace{\medskipamount}}
+
 \newenvironment{solution}
-  {\par\noindent\textbf{Solution.}\ }
-  {\par\medskip}
+  {\par\addvspace{\smallskipamount}%
+   \noindent\textbf{\textcolor{BrickRed}{Solution.}}\par\nobreak
+   \textcolor{BrickRed}{\hrule height \SolutionRule}\nobreak\addvspace{3pt}}
+  {\par\addvspace{\smallskipamount}}
+
+% \begin{problem}{3.7} <statement transcribed from the book> \end{problem}
+% The scaffold generator emits the marker comments; the solution environment
+% above is what the user's typed mathematics goes inside.
 
 % --- number systems --------------------------------------------------------
 \newcommand{\NN}{\mathbb{N}}
