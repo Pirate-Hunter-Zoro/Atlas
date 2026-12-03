@@ -27,23 +27,52 @@ PART_RE = re.compile(r"^\.")
 # card parsing
 # ---------------------------------------------------------------------------
 def parse_front_matter(text):
-    """Minimal `key: value` front matter between --- fences. No YAML dependency."""
+    """Minimal `key: value` front matter between --- fences. No YAML dependency.
+
+    Every leading fence block is consumed, because a model's body may itself
+    open with one and `board write` then prepends its own: the FIRST block is
+    the card's metadata, the rest are the same keys pasted redundantly, and
+    none of them may reach the body.
+
+    The close is the latest `---` line of the leading run, so a pasted block
+    under the writer's own is taken whole. A fence once the body has started
+    stays where it is, and so does a `---` rule a reply opens with: one
+    fencer is a rule, not front matter.
+    """
     meta = {}
     body = text
-    if text.startswith("---"):
-        end = text.find("\n---", 3)
-        if end != -1:
-            head = text[3:end]
-            body = text[end + 4:]
-            if body.startswith("\n"):
-                body = body[1:]
-            for line in head.splitlines():
-                line = line.strip()
-                if not line or line.startswith("#") or ":" not in line:
-                    continue
-                k, v = line.split(":", 1)
-                meta[k.strip().lower()] = v.strip().strip('"').strip("'")
+    while body.startswith("---"):
+        end = _front_matter_end(body)
+        if end == -1:
+            break
+        head = "\n".join(body.split("\n")[1:end])
+        body = "\n".join(body.split("\n")[end + 1:])
+        if body.startswith("\n"):
+            body = body[1:]
+        if meta:
+            continue
+        for line in head.splitlines():
+            line = line.strip()
+            if not line or line.startswith("#") or ":" not in line:
+                continue
+            k, v = line.split(":", 1)
+            meta[k.strip().lower()] = v.strip().strip('"').strip("'")
     return meta, body
+
+
+def _front_matter_end(text):
+    """Where the first front matter block closes, or -1. `text` starts `---`.
+
+    The FIRST `---` line after the opening one, so the block is the writer's
+    own and not a pasted copy under it: the pasted block is then a leading
+    block in its own right, and the loop takes it next. One fencer is a rule,
+    not front matter, and the loop leaves it in the body.
+    """
+    lines = text.split("\n")
+    for i in range(1, len(lines)):
+        if lines[i].rstrip("\r") == "---":
+            return i
+    return -1
 
 
 TIKZ_BLOCK = re.compile(

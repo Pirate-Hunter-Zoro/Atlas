@@ -1046,6 +1046,77 @@ function splitRow(line) {
   });
 }
 
+/* FRONT MATTER NEVER RENDERS ON A CARD, and the server already strips it.
+   This is the backstop for the cards written before it did: a body whose own
+   front matter the writer prefixed with another's, whose first block was
+   consumed and whose second came through as prose. Only the top is touched,
+   where a fence opening the body is front matter and nowhere else, and the
+   body keeps every line from its first real one. Both the forms the damage
+   takes come off: a run of `---` blocks, and a block of bare
+   `kind:`/`title:`/`tag:`/`thread:` lines. */
+var CARD_DASHES = /^[ \t]*(?:-{3,}|\*{3,}|_{3,})[ \t]*$/;
+var CARD_FIELDS = /^(kind|title|tag|thread)[ \t]*:[^\n]*$/;
+var CARD_BARE = /^(?:kind|title|tag|thread)[ \t]*:[^\n]*(?:\n|$)/;
+
+/* Blank lines go one at a time, so a body that opens with an indented block
+   keeps the indent. */
+function cardDropBlanks(body) {
+  return body.replace(/^[ \t]*\n/, "");
+}
+
+/* One block of `---` around only `key: value` lines, or null. Read from the
+   block's END backwards, so a close fencer mid-body is never taken for an
+   opener. A close with a blank line under it cannot precede the front matter
+   of a reply, which is how a `---` rule opening a card is left alone. */
+function cardFieldBlock(body) {
+  var i = body.indexOf("\n");
+  if (!CARD_DASHES.test((i === -1 ? body : body.slice(0, i)).replace(/\r$/, "")))
+    return null;
+  var pos = i;
+  while (pos !== -1) {
+    pos++;
+    var j = body.indexOf("\n", pos);
+    if (!CARD_FIELDS.test((j === -1 ? body.slice(pos) : body.slice(pos, j))
+                          .replace(/\r$/, ""))) return null;
+    var g = body.indexOf("\n", j === -1 ? body.length : j + 1);
+    var close = (g === -1 ? body.slice(j + 1) : body.slice(j + 1, g)).replace(/\r$/, "");
+    if (CARD_DASHES.test(close)
+        && (g === -1 || (body[g + 1] !== "\n" && body[g + 1] !== "\r")))
+      return g === -1 ? "" : cardDropBlanks(body.slice(g + 1));
+    pos = j;
+  }
+  return null;
+}
+
+function cardBody(src) {
+  var body = String(src || "");
+  var m, cut;
+  for (;;) {
+    var opened = false;
+    if (body.slice(0, 3) === "---"
+        && (body.length === 3 || body[3] === "\n" || body[3] === "\r")) {
+      /* Every end fencer, and the last one that leaves nothing but the body
+         after it. A pasted block with no body of its own ends at the last. */
+      var ends = [-1], at = body.indexOf("\n---");
+      while (at !== -1) { ends.push(at); at = body.indexOf("\n---", at + 1); }
+      for (var n = ends.length - 1; n >= 0; n--) {
+        var e = ends[n] + 4;
+        if (e === body.length || body[e] === "\n" || body[e] === "\r") {
+          body = cardDropBlanks(body.slice(e));
+          opened = true;
+          break;
+        }
+      }
+    }
+    if (opened) continue;
+    cut = cardFieldBlock(body);
+    if (cut !== null) { body = cut; continue; }
+    break;
+  }
+  while ((m = CARD_BARE.exec(body))) body = body.slice(m[0].length);
+  return cardDropBlanks(body);
+}
+
 function renderMarkdown(src) {
   var store = [];
   var outer = inlineStore;
@@ -1937,7 +2008,7 @@ function render(data) {
       }
       node.innerHTML = head + '<div class="body"></div>';
       if (shown) node.querySelector(".card-title").textContent = shown;
-      node.querySelector(".body").innerHTML = renderMarkdown(c.body || "");
+      node.querySelector(".body").innerHTML = renderMarkdown(cardBody(c.body));
     } else {
       var m = item.turn;
       node.className = "mine" + (fresh ? " fresh" : "");

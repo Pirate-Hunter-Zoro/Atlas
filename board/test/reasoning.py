@@ -137,6 +137,36 @@ check("the thorough pass is the one that edits mid-text, and only the wire uses 
       reasoning.strip_reasoning(PROSE) != PROSE)
 
 
+# --- two front matter blocks are one card -----------------------------------
+print("\n-- a pasted front matter block never becomes the text --")
+
+from tutorboard.lesson import cards                        # noqa: E402
+
+FIRST = "---\nkind: lesson\ntitle: real title\n---\n"
+PASTED = "---\nkind: lesson\ntitle: 23b-ii-order-of-alpha\n---\n"
+meta, body = cards.parse_front_matter(FIRST + PASTED + "**Problem.** Begin here.\n")
+
+check("both leading blocks are consumed, and neither reaches the body",
+      not body.startswith("---") and "title:" not in body)
+check("and the body starts at its first real line",
+      body == "**Problem.** Begin here.\n")
+check("the first block is the card's metadata, the pasted one is not",
+      meta.get("title") == "real title" and meta.get("kind") == "lesson")
+meta, body = cards.parse_front_matter(FIRST + PASTED.rstrip("\n"))
+check("a pasted block with nothing under it leaves an empty body",
+      body.strip() == "")
+
+# The shape the card that actually reached the board has: the real card is
+# `sessions/<id>/cards/0116-23b-ii-order-of-alpha.md` on the owner's Mac, and
+# its path never enters the public tree. The fixture is its first lines.
+REAL_CARD = (FIRST + PASTED +
+             "**Problem 23(b)(ii).** For a prime $p$ with $p\\nmid n$, show "
+             "$\\Phi_{pn}(x)=\\Phi_n(x^p)/\\Phi_n(x)$ by\n")
+_meta, _body = cards.parse_front_matter(REAL_CARD)
+check("the real card 0116 parses to its problem, not to a second heading",
+      _body.startswith("**Problem 23(b)(ii).**"))
+
+
 # --- the gate at the board itself -------------------------------------------
 print("\n-- board write refuses to write a thought --")
 

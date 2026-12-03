@@ -362,6 +362,28 @@ try:
     for name in os.listdir(repo.cards):
         os.remove(os.path.join(repo.cards, name))
 
+    # A model sometimes pastes its own front matter in front of the body. The
+    # writer adds one, so the card must end with exactly one block.
+    code, pasted = write(["lesson", "pasted block"],
+                         "---\nkind: lesson\ntitle: 23b-ii-order-of-alpha\n---\n\n"
+                         "**Problem 23(b)(ii).** Begin here.")
+    _written = open(pasted, encoding="utf-8").read()
+    _head = "---\nkind: lesson\ntitle: pasted block\n---\n"
+    check("a body that opens with front matter yields one block, not two",
+          code == 0 and _written.startswith(_head)
+          and _written.count("---") == 2
+          and "23b-ii-order-of-alpha" not in _written
+          and _written.rstrip().endswith("**Problem 23(b)(ii).** Begin here."))
+    code, _pasted_over = write(["--over", os.path.basename(pasted), "lesson",
+                                "pasted block"],
+                               "---\nkind: lesson\ntitle: mine\n---\n\nDone.")
+    _rewritten = open(_pasted_over, encoding="utf-8").read()
+    check("and --over strips it the same way",
+          code == 0 and _rewritten.startswith("---\nkind: lesson\n")
+          and "title: mine" not in _rewritten and _rewritten.rstrip().endswith("Done."))
+    for name in os.listdir(repo.cards):
+        os.remove(os.path.join(repo.cards, name))
+
     code, first = write(["lesson", "starting"], "I am about to split it in two.")
     check("a doing turn puts one sentence up at once",
           code == 0 and os.path.basename(first).startswith("0001-"))

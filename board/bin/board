@@ -252,6 +252,8 @@ def cmd_write(live, args):
     work, then writes the report `--over` that sentence, so the board is never
     blank and the transcript holds one card.
     """
+    # Local: cards pulls in the server's tikz, which a card write does not need.
+    from tutorboard.lesson.cards import parse_front_matter
     if not args:
         print("usage: board write [--over <card>] <kind> [slug] < body.md",
               file=sys.stderr)
@@ -288,6 +290,14 @@ def cmd_write(live, args):
         words.append(a)
     title = " ".join(words).strip()
     body = sys.stdin.read()
+    # A model sometimes pastes its own front matter in front of the body. The
+    # writer adds one below, so take the model's off here: two blocks would
+    # leave the second rendering on the card as a paragraph.
+    _pasted, body = parse_front_matter(body)
+    if _pasted:
+        print("board write: dropped a front matter block the body came with; "
+              "the card's own is written from <kind> and --title",
+              file=sys.stderr)
     # Strip a reasoning block the card opens with, because a written card is
     # pushed and committed with no undo. Only the opening block: the body of a
     # lesson is not ours to edit.
