@@ -1,0 +1,648 @@
+% board-engine: pdflatex
+\documentclass[11pt]{article}
+\usepackage{formal}
+\title{Chapter 03 Homework --- Rings}
+\author{Mikey Ferguson}
+\date{\today}
+
+\begin{document}
+\maketitle
+\problemnav
+
+\begin{problem}[Function ring as a zero ring]{03.1}
+  Suppose that $S$ is a set and $R$ is a ring. Let $R^{S}$ denote the set of
+  all mappings from $S$ to $R$. Show that $R^{S}$ is a ring, under the
+  operations defined by
+  \[
+    (f+g)(s) = f(s) + g(s), \qquad (fg)(s) = f(s)g(s).
+  \]
+  Show that if $S$ has more than one element then there exist non-zero
+  elements $f$ and $g$ in $R^{S}$ for which $fg = 0$.
+\end{problem}
+\begin{solution}
+  \boardplan{Goal: $R^{S}$ is a ring, with zero divisors when $|S|>1$.\\
+    Route: (1) fix pointwise identities, (2) prove distributivity, (3) build two point-supported functions whose product is zero.}
+  \begin{enumerate}
+    \item Write $f_{1}, f_{0} \in R^{S}$ for the functions
+      \[
+        f_{1}(s) = 1_{R}, \qquad f_{0}(s) = 0_{R},
+      \]
+      and clearly, by the specified function properties, we have all ring
+      properties.
+    \item Prove $(f+g)h = fh + gh$. Let $s \in S$. Show
+      $\bigl((f+g)h\bigr)(s) = (fh)(s) + (gh)(s)$:
+      \[
+        \bigl((f+g)h\bigr)(s)
+          = \bigl(f(s) + g(s)\bigr)h(s)
+          = f(s)h(s) + g(s)h(s)
+          = (fh)(s) + (gh)(s).
+      \]
+    \item If $\abs{S} > 1$, there exist $s_{1}, s_{2} \in S$ where
+      $s_{1} \neq s_{2}$. Let
+      \[
+        f(s) = \begin{cases} 1_{R} & s = s_{1} \\ 0_{R} & \text{else} \end{cases}
+        \qquad
+        g(s) = \begin{cases} 1_{R} & s = s_{2} \\ 0_{R} & \text{else} \end{cases}
+      \]
+      Then $f(s)g(s) = 0$, so they are zero divisors.
+  \end{enumerate}
+\end{solution}
+
+\begin{problem}[Fractions of a polynomial ring]{03.2}
+  Suppose that $R$ is an integral domain, with field of fractions $F$. Show
+  that the field of fractions of $R[x_{1},\ldots,x_{n}]$ can be identified
+  naturally with $F(x_{1},\ldots,x_{n})$.
+\end{problem}
+
+\begin{problem}[Finite integral domains are fields]{03.3}
+  Show that an integral domain with a finite number of elements is always a
+  field.
+\end{problem}
+\begin{solution}
+  \boardplan{Goal: every non-zero $x$ in a finite integral domain has an inverse.\\
+    Route: the powers $x, x^{2}, \ldots$ must repeat, cancel to get a power equal to $e$, then read off $x^{n-2}$.}
+  Let $R$ be a finite integral domain and let $x \in R$ be non-zero.
+  \begin{enumerate}
+    \item Consider the sequence of powers $x, x^{2}, x^{3}, \ldots$. Every term
+      is non-zero: $x \neq 0$, and an integral domain has no zero divisors, so
+      $x^{n} \neq 0$ for all $n$. The powers therefore all lie among the
+      non-zero elements of $R$, of which there are only finitely many, so the
+      sequence must repeat.
+    \item Say the repeat is $x^{k} = x^{\ell}$ with $\ell > k$. Writing the
+      right-hand side as $x^{k}x^{\ell-k}$ gives
+      \[
+        x^{k}x^{\ell-k} = x^{k},
+      \]
+      and cancelling $x^{k}$ --- which is legitimate, $x^{k}$ being non-zero in
+      an integral domain --- leaves
+      \[
+        x^{\ell-k} = e.
+      \]
+      Hence $x \cdot x^{\ell-k} = x$, so the sequence does loop back to $x$:
+      there is an $n$, namely $n = \ell - k + 1$, with $x^{n} = x$.
+    \item Now
+      \[
+        x^{n} = x
+        \iff x^{n-1}x = x
+        \iff x^{n-1} = e
+        \iff x^{n-2}x = e,
+      \]
+      the middle step again being cancellation of $x$. So $x^{n-2}$ is the
+      inverse of $x$, and it is a genuine power since $\ell > k$ forces
+      $n \geq 2$.
+    \item Every non-zero element of $R$ therefore has an inverse, and $R$ is a
+      field.
+  \end{enumerate}
+\end{solution}
+
+\begin{problem}[Evaluation map on polynomials]{03.8}
+  Suppose that $K$ is a field. If $f = a_{0} + a_{1}x + \cdots + a_{n}x^{n} \in
+  K[x]$ and $k \in K$, let $(\Phi(f))(k) = a_{0} + a_{1}k + \cdots + a_{n}k^{n}$.
+  Show that $\Phi$ is a ring homomorphism from $K[x]$ to $K^{K}$. Show that if
+  $K$ is finite then $\Phi$ is an epimorphism, but not a monomorphism. What
+  happens if $K$ is infinite?
+\end{problem}
+\begin{solution}
+  \boardplan{Goal: $\Phi$ is a ring map; for finite $K$ it is onto but not injective.\\
+    Route: check additive and multiplicative halves, build any $h\in K^K$ as a combination of $\delta_k$, then exhibit a non-zero kernel element.}
+  Let $f = \sum_{i} a_{i}x^{i}$ and $g = \sum_{i} b_{i}x^{i}$ in $K[x]$.
+  \begin{enumerate}
+    \item \emph{Additive half.} Let $k \in K$. Then
+      \[
+        \begin{aligned}
+          \bigl(\Phi(f+g)\bigr)(k)
+            &= \Bigl(\Phi\bigl(\textstyle\sum_{i}(a_{i}+b_{i})x^{i}\bigr)\Bigr)(k)
+             = \sum_{i}(a_{i}+b_{i})k^{i}
+             = \sum_{i} a_{i}k^{i} + \sum_{i} b_{i}k^{i} \\
+            &= \Bigl(\Phi\bigl(\textstyle\sum_{i} a_{i}x^{i}\bigr)\Bigr)(k)
+               + \Bigl(\Phi\bigl(\textstyle\sum_{i} b_{i}x^{i}\bigr)\Bigr)(k)
+             = \bigl(\Phi(f)\bigr)(k) + \bigl(\Phi(g)\bigr)(k).
+        \end{aligned}
+      \]
+      As $k \in K$ was arbitrary, $\Phi(f+g) = \Phi(f) + \Phi(g)$ in $K^{K}$.
+    \item \emph{Multiplicative half.} Let $k \in K$. Then
+      \[
+        \begin{aligned}
+          \bigl(\Phi(fg)\bigr)(k)
+            &= \Bigl(\Phi\Bigl(\textstyle\sum_{m}
+                \bigl(\sum_{i+j=m} a_{i}b_{j}\bigr)x^{m}\Bigr)\Bigr)(k)
+             = \sum_{m}\Bigl(\sum_{i+j=m} a_{i}b_{j}\Bigr)k^{m} \\
+            &= \Bigl(\sum_{i} a_{i}k^{i}\Bigr)\Bigl(\sum_{j} b_{j}k^{j}\Bigr)
+             = \Bigl(\Phi\bigl(\textstyle\sum_{i} a_{i}x^{i}\bigr)\Bigr)(k)
+               \cdot \Bigl(\Phi\bigl(\textstyle\sum_{j} b_{j}x^{j}\bigr)\Bigr)(k) \\
+            &= \bigl(\Phi(f)\bigr)(k)\bigl(\Phi(g)\bigr)(k).
+        \end{aligned}
+      \]
+    \item \emph{$\Phi$ is an epimorphism when $K$ is finite.} Let $K$ be a finite
+      field and let $h \in K^{K}$ be arbitrary. We find $f \in K[x]$ with
+      $\bigl(\Phi(f)\bigr)(k) = h(k)$. Take
+      \[
+        f(x) = \sum_{k} h(k)\,\delta_{k}(x).
+      \]
+      Let $k_{1} \in K$. Then
+      \[
+        \begin{aligned}
+          \bigl(\Phi(f)\bigr)(k_{1})
+            &= \Bigl(\Phi\Bigl(\textstyle\sum_{k} h(k)\delta_{k}(x)\Bigr)\Bigr)(k_{1})
+             = \sum_{k} h(k)\,\delta_{k}(k_{1}) \\
+            &= h(k_{1})\,\delta_{k_{1}}(k_{1})
+             = h(k_{1}) \cdot 1
+             = h(k_{1}).
+        \end{aligned}
+      \]
+      So $\Phi$ is an epimorphism.
+    \item \emph{$\Phi$ is not a monomorphism.} Take $K = \Fq{2}$, $f = x^{2} + x$
+      and $g = 0$. Then $f \neq g$ in $\Fq{2}[x]$, but
+      \[
+        \bigl(\Phi(f)\bigr)(0) = 0 = \bigl(\Phi(g)\bigr)(0),
+        \qquad
+        \bigl(\Phi(f)\bigr)(1) = 1 + 1 = 0 = \bigl(\Phi(g)\bigr)(1),
+      \]
+      so $\Phi(f) = \Phi(g)$ in $\Fq{2}^{\Fq{2}}$ and $\Ker \Phi \neq \{0\}$.
+    \item For an arbitrary finite field $K$, take
+      \[
+        f(x) = \prod_{k \in K} \delta_{k}(x),
+      \]
+      a non-zero element of $\Ker \Phi$.
+  \end{enumerate}
+\end{solution}
+
+\begin{problem}[Units of polynomial rings]{03.10}
+  What are the units in $R[x]$, where $R$ is an integral domain? What are the
+  units in $\mathbb{Z}_{4}[x]$?
+\end{problem}
+\begin{solution}
+  \boardplan{Goal: units of $R[x]$ are constant units; units of $\mathbb{Z}_4[x]$ have odd constant term and coefficients in $\{0,2\}$.\\
+    Route: degree of a product is additive, so a unit is constant; then check $3\cdot 3 = 1$ and $(2x+3)^2 = 1$.}
+  \begin{enumerate}
+    \item The units in $R[x]$, for $R$ an integral domain, are
+      \[
+        \{\, a \in R \subseteq R[x] \;:\; a^{-1} \text{ exists} \,\},
+      \]
+      the existence of $a^{-1}$ being what is not guaranteed in an integral
+      domain.
+    \item They must be constants. For in an integral domain $R$, with
+      $f, g \in R[x]$,
+      \[
+        \deg(fg) = \deg(f) + \deg(g),
+      \]
+      since no non-zero coefficients multiply to zero. So $\deg(f) = \deg(g) = 0$.
+    \item In $\mathbb{Z}_{4}[x]$ the units are $1$ and $3$, since
+      $3 \cdot 3 = 9 \equiv 1$; and also, taking
+      \[
+        f(x) = 2x + 3, \qquad g(x) = 2x + 3,
+      \]
+      we have $fg = 4x^{2} + 12x + 9 = 1$.
+    \item So in $\mathbb{Z}_{4}[x]$ the units are those $f$ whose constant term
+      is a unit and all of whose other coefficients are zero divisors: constant
+      term in $\{1,3\}$, every other coefficient in $\{0,2\}$.
+  \end{enumerate}
+\end{solution}
+
+\begin{problem}[Prime element iff quotient domain]{03.11}
+  Show that an element $a$ of an integral domain $R$ is prime if and only if
+  $R/(a)$ is an integral domain.
+\end{problem}
+\begin{solution}
+  \boardplan{Goal: $a$ prime $\iff R/(a)$ an integral domain.\\
+    Route: forward, show a product of non-zero classes is non-zero; backward, a factorisation $a\mid bc$ gives zero divisors. Handle $a$ a unit.}
+  \begin{enumerate}
+    \item ($\Rightarrow$) Suppose $a \in R$ is prime. Show $R/(a)$ is an
+      integral domain. Consider
+      \[
+        (r_{1} + (a))(r_{2} + (a)) = r_{1}r_{2} + (a).
+      \]
+    \item Take the factors non-zero, so $a \nmid r_{1}$ and $a \nmid r_{2}$ ---
+      else we would have zero divisors. Then $r_{1}r_{2} + (a)$ is non-zero, as
+      $a \nmid r_{1}r_{2}$ since $a$ is prime. So $R/(a)$ has no zero divisors.
+    \item Further, $1 + (a) \neq 0 + (a)$, because $a \nmid 1$ ($a$ is not a
+      unit).
+    \item ($\Leftarrow$) Suppose $R/(a)$ is an integral domain. Show $a \in R$
+      is prime. Suppose $a$ is not prime. So there exist $b, c \in R$ such that
+      $a \mid bc$, but $a \nmid b$ and $a \nmid c$. Note $b + (a)$ and $c + (a)$
+      lie in $R/(a)$, both non-zero since $a \nmid b$, $a \nmid c$. And
+      \[
+        (b + (a))(c + (a)) = bc + (a) = (a)
+      \]
+      since $a \mid bc$. So $R/(a)$ has zero divisors and is not an integral
+      domain.
+    \item Further, $a$ is not a unit. Suppose $a \in R$ is a unit; show $R/(a)$
+      is not an integral domain. Note $a^{-1} \in R$, so $aa^{-1} = e \in (a)$.
+      Let $r \in R$. Note $r \in (a)$ if there exists $x \in R$ such that
+      $xa = r$; take $x = ra^{-1}$, which exists since $a$ is a unit in $R$.
+      So $(a) = R$, and
+      \[
+        R/(a) = R/R = \{R\},
+      \]
+      a single-element set, which cannot be an integral domain since it is a
+      ring with $e = 0$.
+  \end{enumerate}
+\end{solution}
+
+\begin{problem}[Irreducible but not prime]{03.12}
+  Let $R = \mathbb{Z} + i\sqrt{5}\,\mathbb{Z}$.
+  \begin{enumerate}
+    \item Show that the units are $1$ and $-1$.
+    \item Let $\varphi(m + i\sqrt{5}\,n) = m^{2} + 5n^{2}$. Then
+      $\varphi(0) = 0$, $\varphi(1) = \varphi(-1) = 1$ and otherwise
+      $\varphi(\alpha) > 3$. Use this to show that $2 + i\sqrt{5}$ and
+      $2 - i\sqrt{5}$ are irreducible in $R$.
+    \item Show that $2 + i\sqrt{5}$ is not a prime; $R$ is not a unique
+      factorization domain.
+  \end{enumerate}
+\end{problem}
+\begin{solution}
+  \boardplan{Goal: units are $\pm1$, $2\pm i\sqrt5$ irreducible, $2+i\sqrt5$ not prime.\\
+    Route: use the norm $\varphi$ to pin units and rule out factorisations of $9$, then split $9=(2+i\sqrt5)(2-i\sqrt5)$.}
+  \begin{enumerate}
+    \item \textbf{(a)} Both $1$ and $-1$ are units, each being its own inverse.
+    \item Conversely, suppose $\alpha \in R$ is a unit, so $\alpha\beta = 1$ for
+      some $\beta \in R$. Then
+      \[
+        \varphi(\alpha\beta) = \varphi(1) = 1,
+      \]
+      and so $\varphi(\alpha)\varphi(\beta) = 1$. Since
+      $\varphi : R \to \mathbb{N}$, this gives $\varphi(\alpha) = 1$ and
+      $\varphi(\beta) = \varphi(\alpha)$. Through the definition of $\varphi$,
+      this forces $m = \pm 1$, $n = 0$; that is, $\alpha = \pm 1$.
+    \item \textbf{(b)} Write $\alpha_{1} = 2 + i\sqrt{5}$ and
+      $\alpha_{2} = 2 - i\sqrt{5}$. Neither is a unit, the units being $\pm 1$
+      by part (a).
+    \item Suppose $\alpha_{1} = \beta\gamma$ with $\beta$ and $\gamma$ both not
+      units. Now
+      \[
+        \varphi(2 + i\sqrt{5}) = 4 + 5 = 9,
+      \]
+      and the only ways to write $9$ as a product of two elements of
+      $\mathbb{N}$ are $3 \cdot 3$ and $1 \cdot 9$. Since
+      \[
+        \varphi(\beta\gamma) = \varphi(\beta)\varphi(\gamma) = 9,
+      \]
+      one of these two splittings must occur.
+    \item Could $m^{2} + 5n^{2} = 3$ for $m, n \in \mathbb{Z}$? No: $n = 0$
+      leaves $m^{2} = 3$, and $|n| \geq 1$ makes the value at least $5$. So the
+      splitting $3 \cdot 3$ cannot occur, and therefore $\varphi(\beta) = 1$ or
+      $\varphi(\gamma) = 1$ --- which means $\beta$ or $\gamma$ is a unit,
+      contrary to assumption.
+    \item Hence $2 + i\sqrt{5}$ is irreducible. The same argument applies
+      verbatim to $2 - i\sqrt{5}$, since $\varphi(2 - i\sqrt{5}) = 9$ also.
+    \item \textbf{(c)} Write $\alpha = 2 + i\sqrt{5}$. To show $\alpha$ is not
+      prime it is enough to find $\beta, \gamma \in R$ with
+      $\alpha \mid \beta\gamma$ but $\alpha \nmid \beta$ and
+      $\alpha \nmid \gamma$; equivalently, to exhibit some $c_{1} \in R$ with
+      $\alpha c_{1} = \beta\gamma$ while no $c_{2} \in R$ satisfies
+      $\alpha c_{2} = \beta$ or $\alpha c_{2} = \gamma$.
+    \item Take $\beta = \gamma = 3$, so $\beta\gamma = 9$. Then
+      \[
+        (2 + i\sqrt{5})(2 - i\sqrt{5}) = 9,
+      \]
+      and $2 - i\sqrt{5} \in R$, so $\alpha \mid \beta\gamma = 9$.
+    \item But $\alpha \nmid 3$. Such a divisibility would require some
+      $c_{2} \in R$ with $\alpha c_{2} = 3$, and hence
+      \[
+        \varphi(\alpha)\varphi(c_{2}) = \varphi(3)
+        \iff 9\,\varphi(c_{2}) = 9
+        \implies \varphi(c_{2}) = 1,
+      \]
+      which by part (a) forces $c_{2} = \pm 1$. Neither works:
+      $(2 + i\sqrt{5})(\pm 1) \neq 3$. So $\alpha = 2 + i\sqrt{5}$ is not prime.
+    \item Now $\alpha$ is an irreducible element of $R$ by part (b), but it is
+      not prime. In a unique factorization domain every irreducible element is
+      prime, so $R = \mathbb{Z} + i\sqrt{5}\,\mathbb{Z}$ is not a unique
+      factorization domain.
+  \end{enumerate}
+\end{solution}
+
+\begin{problem}[Prime elements and prime ideals]{03.14}
+  A proper ideal $I$ of a ring $R$ is said to be \emph{prime} if whenever
+  $ab \in I$ then either $a \in I$ or $b \in I$. Show that a non-zero element
+  $c$ of $R$ is prime if and only if $(c)$ is a prime ideal.
+\end{problem}
+\begin{solution}
+  \boardplan{Goal: $c$ prime $\iff (c)$ prime.\\
+    Route: use $a\in(c)\iff c\mid a$ both ways, and separately note $c$ is not a unit.}
+  Throughout, $(c) = \{rc : r \in R\}$, and $a \in (c) \iff c \mid a$.
+  \begin{enumerate}
+    \item \textbf{($\Rightarrow$)} Suppose $c$ is prime. Let $ab \in (c)$. So
+      there exists $r \in R$ with $cr = ab$, that is, $c \mid ab$. Since $c$ is
+      prime, $c \mid a$ or $c \mid b$. Without loss of generality suppose
+      $c \mid a$. Then there exists $r_{1} \in R$ with $r_{1}c = a$, and so by
+      definition $a \in (c)$.
+    \item Now we must show that $(c)$ is a proper ideal. Note $c$ is prime, and
+      hence not a unit. So $(c) \neq R$, and $(c)$ is therefore a proper ideal.
+    \item \textbf{($\Leftarrow$)} Suppose $(c)$ is a prime ideal. Suppose
+      $c \mid ab$. Then there exists $r \in R$ with $cr = ab$. So $ab \in (c)$,
+      meaning $a \in (c)$ or $b \in (c)$. Without loss of generality suppose
+      $a \in (c)$. Then there exists $r_{1} \in R$ with $cr_{1} = a$, so
+      $c \mid a$.
+    \item To complete this direction, show $c$ is not a unit. Now $(c)$ is a
+      prime ideal by assumption, so it is a proper ideal of $R$, meaning $c$
+      can't be a unit.
+  \end{enumerate}
+\end{solution}
+
+\begin{problem}[Roots and the ideal $(x-a)$]{03.15}
+  Suppose that $f = k_{0} + k_{1}x + \cdots + k_{n}x^{n}$ is a non-zero element
+  of $K[x]$ (where $K$ is a field). An element $a$ of $K$ is a \emph{root} of
+  $f$ if $f(a) = k_{0} + k_{1}a + \cdots + k_{n}a^{n} = 0$. Show that $a$ is a
+  root of $f$ if and only if $f \in (x - a)$, and show that $f$ has at most $n$
+  distinct roots.
+\end{problem}
+\begin{solution}
+  \boardplan{Goal: $f(a)=0 \iff (x-a)\mid f$; a degree-$n$ polynomial has at most $n$ roots.\\
+    Route: one direction is evaluating $f=g(x-a)$; the other divides by $x-a$ and evaluates the remainder. Then induct on $n$.}
+  Throughout, $K$ is a field, $a \in K$, and $(x-a)$ denotes the principal ideal
+  $\{g \cdot (x-a) : g \in K[x]\}$ of $K[x]$, so that $f \in (x-a)$ means
+  precisely that $f = g \cdot (x-a)$ for some $g \in K[x]$.
+  \begin{enumerate}
+    \item \textbf{($\Leftarrow$)} Suppose $f \in (x-a)$; show $f(a) = 0_{K}$.
+      There exists $g \in K[x]$ with $g \cdot (x-a) = f$. Evaluating at $a$, and
+      using that evaluation respects products,
+      \[
+        f(a) = g(a) \cdot (a - a) = g(a) \cdot 0_{K} = 0_{K},
+      \]
+      so $a$ is a root of $f$.
+    \item \textbf{($\Rightarrow$)} Suppose $f(a) = 0$; show there exists
+      $q \in K[x]$ with $f = (x-a)q$. If $f = 0$ then $f = 0 \cdot (x-a)$ and
+      we are done, so suppose $f \neq 0$. Both $f$ and $x-a$ are non-zero
+      elements of $K[x]$, so Theorem 3.7 applies: there exist $q, r \in K[x]$
+      with
+      \[
+        f = (x-a)q + r, \qquad \text{where } r = 0 \text{ or }
+        \deg r < \deg (x-a) = 1 .
+      \]
+    \item If $r = 0$ we are done. Otherwise $\deg r < 1$ forces
+      $\deg r = 0$, so $r$ is a non-zero constant.
+    \item Now evaluate at $a$. Since evaluation respects sums and products, and
+      since a constant evaluates to itself,
+      \[
+        0 = f(a) = (a-a)\,q(a) + r = 0 \cdot q(a) + r = r ,
+      \]
+      contradicting $r \neq 0$. Hence $r = 0$ after all, and $f = (x-a)q$,
+      that is, $f \in (x-a)$.
+    \item \textbf{At most $n$ distinct roots.} By induction on $n = \deg f$,
+      over all non-zero $f \in K[x]$.
+    \item \emph{Base case, $n = 0$.} Then $f = k_{0}$ with $k_{0} \neq 0$, and
+      for every $k \in K$ we have $f(k) = k_{0} \neq 0$. So $f$ has no roots at
+      all, and $0 \leq 0 = n$.
+    \item \emph{Inductive step.} Let $n \geq 1$ and suppose every non-zero
+      polynomial in $K[x]$ of degree $n-1$ has at most $n-1$ distinct roots. Let
+      $f$ be non-zero of degree $n$. If $f$ has no root in $K$ then it has
+      $0 \leq n$ distinct roots and there is nothing to prove. Otherwise pick a
+      root $a \in K$. By the biconditional just proved, $f = (x-a)g$ for some
+      $g \in K[x]$; and $g \neq 0$ since $f \neq 0$. Since $K$ is a field it is
+      an integral domain, so by Exercise 3.10,
+      \[
+        n = \deg f = \deg (x-a) + \deg g = 1 + \deg g, \qquad
+        \text{hence } \deg g = n-1 .
+      \]
+    \item Now let $b \in K$ be any root of $f$ with $b \neq a$. Evaluating at
+      $b$,
+      \[
+        0 = f(b) = (b-a)\,g(b) .
+      \]
+      Here $b - a \neq 0$ because $b \neq a$, and $K$ has no zero divisors, so
+      $g(b) = 0$. Thus every root of $f$ is either $a$ or a root of $g$.
+    \item By the inductive hypothesis $g$ has at most $n-1$ distinct roots, so
+      the set of roots of $f$ is contained in $\{a\}$ together with a set of at
+      most $n-1$ elements. Hence $f$ has at most $n$ distinct roots, completing
+      the induction.
+  \end{enumerate}
+\end{solution}
+
+\begin{problem}[The localisation at $p$]{03.17}
+  Suppose that $p$ is a prime number. Let $R$ be the set of rationals which can
+  be written in the form $r/s$, where $p$ does not divide $s$. Show that $R$ is
+  a subring of $\mathbb{Q}$. What are the units in $R$? Show that $R$ is a
+  principal ideal domain.
+\end{problem}
+\begin{solution}
+  \boardplan{Goal: $R$ is a ring, its units are those with $p\nmid$ numerator, and every ideal is $(p^m)$.\\
+    Route: check subring axioms, classify units by denominator, then use $x = u\,p^k$ to show each ideal is generated by a least power of $p$.}
+  Throughout, $p$ is the fixed prime, and
+  \[
+    R = \left\{ x \in \mathbb{Q} : x = r/s \text{ for some }
+    r,s \in \mathbb{Z},\ s \neq 0,\ p \nmid s \right\} .
+  \]
+  Note that membership in $R$ asks only for \emph{some} representation of $x$
+  with $p \nmid s$; a single bad representation proves nothing. For instance
+  $6/3$ lies in $R$ for $p = 3$, since $6/3 = 2/1$.
+  \begin{enumerate}
+    \item \textbf{$R$ is a subring of $\mathbb{Q}$.} We check the four
+      conditions. \emph{$1 \in R$.} Since $p > 1$ we have $p - 1 \neq 0$, so
+      $1 = (p-1)/(p-1)$ is a representation of $1$ of the required form. Its
+      denominator is not divisible by $p$: the smallest positive multiple of
+      $p$ is $p$ itself, and $0 < p-1 < p$, so no multiple of $p$ equals
+      $p-1$. Hence $1 \in R$.
+    \item \emph{Closed under addition.} Let $x, y \in R$, say $x = a/b$ and
+      $y = c/d$ with $p \nmid b$ and $p \nmid d$. Then
+      \[
+        x + y = \frac{ad + bc}{bd},
+      \]
+      and $bd \neq 0$. Since $p$ is prime and $p \nmid b$, $p \nmid d$, Euclid's
+      lemma in contrapositive form gives $p \nmid bd$. So this representation
+      of $x+y$ has denominator not divisible by $p$, and $x + y \in R$.
+    \item \emph{Closed under negation.} Let $x = a/b \in R$ with $p \nmid b$.
+      Then $-x = (-a)/b$: the sign moves to the numerator and the denominator is
+      unchanged. Membership in $R$ constrains only the denominator, so
+      $-x \in R$.
+    \item \emph{Closed under multiplication.} With $x = a/b$ and $y = c/d$ as
+      above,
+      \[
+        xy = \frac{ac}{bd},
+      \]
+      and again $p \nmid bd$ by the contrapositive of Euclid's lemma. So
+      $xy \in R$. Hence $R$ is a subring of $\mathbb{Q}$. Being a subring of a
+      field, $R$ is a commutative ring with no zero divisors, that is, an
+      integral domain.
+    \item \textbf{The units of $R$.} We claim
+      \[
+        R^{\times} = \left\{ n/q \in R : p \nmid n \right\} .
+      \]
+    \item \emph{The condition is well defined.} Write $x \in R$ in lowest terms
+      as $a/b$. Every representation of $x$ is $(ra)/(rb)$ for some non-zero
+      integer $r$, and such a representation is admissible ($p \nmid rb$)
+      exactly when $p \nmid r$ and $p \nmid b$. In that case $p \mid ra$ if and
+      only if $p \mid a$, by Euclid's lemma. So whether $p$ divides the
+      numerator does not depend on which admissible representation of $x$ we
+      chose.
+    \item \emph{($\supseteq$).} Let $x = n/q \in R$ with $p \nmid q$ and
+      $p \nmid n$. Since $p \mid 0$, the hypothesis $p \nmid n$ forces
+      $n \neq 0$, so $q/n$ is a rational number. Its denominator $n$ satisfies
+      $p \nmid n$, so $q/n \in R$, and
+      \[
+        \frac{n}{q} \cdot \frac{q}{n} = 1 .
+      \]
+      Hence $x$ is a unit of $R$.
+    \item \emph{($\subseteq$).} We prove the contrapositive: if $n/q \in R$ and
+      $p \mid n$, then $n/q$ is not a unit. By the previous paragraph we may
+      assume $n/q$ is in lowest terms, so $\gcd(n,q) = 1$. The inverse of $n/q$
+      in $\mathbb{Q}$ is $q/n$, and inverses in a field are unique; so if $n/q$
+      had an inverse in $R$, that inverse would have to be $q/n$, and in
+      particular $q/n$ would lie in $R$. We show it does not, by ruling out
+      \emph{every} representation of it.
+    \item Since $\gcd(q,n) = 1$, the integer fractions equal to $q/n$ are
+      exactly the fractions $(rq)/(rn)$ for non-zero integers $r$. Now $p \mid n$
+      means $n = pk$ for some integer $k$, so for every non-zero integer $r$,
+      \[
+        r \cdot n = p \cdot (rk) ,
+      \]
+      which exhibits $rk$ as a witness to $p \mid rn$. So every representation
+      of $q/n$ has denominator divisible by $p$, and therefore $q/n \notin R$.
+      Hence $n/q$ is not a unit of $R$.
+    \item Combining the two inclusions, the units of $R$ are precisely the
+      elements of $R$ whose numerator, in lowest terms, is not divisible by $p$.
+    \item \textbf{$R$ is a principal ideal domain.} $R$ is an integral domain,
+      as noted above. It remains to show that every ideal of $R$ is principal.
+      We use two lemmas.
+    \item \emph{Lemma A.} Every non-zero $x \in R$ can be written
+      $x = u\,p^{k}$ with $u$ a unit of $R$ and $k \geq 0$ an integer. Write
+      $x = n/q$ in lowest terms, so $p \nmid q$. Let $k \geq 0$ be the largest
+      integer with $p^{k} \mid n$; this exists because $n \neq 0$, so only
+      finitely many powers of $p$ divide $n$. Put $n = p^{k}n'$, so that
+      $p \nmid n'$. Then
+      \[
+        x = \frac{p^{k}n'}{q} = \frac{n'}{q} \cdot p^{k} ,
+      \]
+      and $u = n'/q$ lies in $R$ with $p \nmid n'$, so $u$ is a unit by the
+      previous part. (For $k = 0$ this says $x$ is itself a unit, as with
+      $7/4$ when $p = 3$.)
+    \item \emph{Lemma B.} If $x = u\,p^{k}$ lies in an ideal $I$ of $R$, with $u$
+      a unit, then $p^{k} \in I$. Indeed $u^{-1} \in R$ because $u$ is a unit,
+      and $p^{k} = u^{-1}x$, so $p^{k} \in I$ by absorption.
+    \item Now let $I$ be an ideal of $R$. If $I = \{0\}$ then $I = (0)$ and we
+      are done, so suppose $I$ contains a non-zero element $a$. Let
+      \[
+        S = \{\, k \geq 0 : p^{k} \in I \,\} .
+      \]
+      By Lemma A, $a = u\,p^{k}$ for a unit $u$ and some $k \geq 0$, and then
+      $p^{k} \in I$ by Lemma B; so $S$ is a non-empty set of non-negative
+      integers. By well-ordering $S$ has a least element $m$, and
+      $p^{m} \in I$. We claim $I = (p^{m})$.
+    \item \emph{($\supseteq$).} $p^{m} \in I$, so $rp^{m} \in I$ for every
+      $r \in R$ by absorption. Hence $(p^{m}) \subseteq I$.
+    \item \emph{($\subseteq$).} Let $y \in I$. If $y = 0$ then
+      $y = 0 \cdot p^{m} \in (p^{m})$, so assume $y \neq 0$. By Lemma A,
+      $y = u\,p^{k_{1}}$ with $u$ a unit and $k_{1} \geq 0$. By Lemma B applied
+      to $y \in I$, we get $p^{k_{1}} \in I$, that is, $k_{1} \in S$. Since $m$
+      is the least element of $S$, this forces $k_{1} \geq m$. Therefore
+      $k_{1} - m \geq 0$, so $r = u\,p^{k_{1}-m}$ is a product of elements of
+      $R$ and hence lies in $R$, and
+      \[
+        r p^{m} = u\,p^{k_{1}-m}p^{m} = u\,p^{k_{1}} = y .
+      \]
+      Hence $y \in (p^{m})$ and $I \subseteq (p^{m})$.
+    \item So $I = (p^{m})$. Every ideal of $R$ is principal, and $R$ is a
+      principal ideal domain.
+  \end{enumerate}
+\end{solution}
+
+\begin{problem}[Invertible elements and maximal ideals]{03.25}
+  Show that an element of a ring $R$ is invertible if and only if it is
+  contained in no maximal proper ideal in $R$.
+\end{problem}
+\begin{solution}
+  \boardplan{Goal: $u$ invertible $\iff u$ lies in no maximal proper ideal.\\
+    Route: forward, an ideal containing $u$ absorbs $u^{-1}$, so it is all of $R$; backward, $(u)$ is proper and sits in a maximal ideal.}
+  \begin{enumerate}
+    \item \textbf{($\Rightarrow$) An invertible element lies in no maximal
+      proper ideal.} Suppose $u \in R$ is invertible and that $u \in M$ for some
+      ideal $M$ of $R$. If $x \in R$, then $xu \in M$ by absorption, and hence
+      \[
+        x = (xu)u^{-1} \in M
+      \]
+      by absorption again. So $R \subseteq M$; and $M \subseteq R$ because an
+      ideal of $R$ is by definition a subset of $R$. Hence $M = R$, so $M$ is
+      not proper. In particular no \emph{maximal proper} ideal of $R$ can
+      contain $u$.
+    \item Note that maximality plays no part here: it is enough that a maximal
+      proper ideal is proper.
+    \item \textbf{($\Leftarrow$) An element in no maximal proper ideal is
+      invertible.} We argue by contraposition: suppose $u \in R$ is not
+      invertible, and produce a maximal proper ideal of $R$ containing $u$.
+      Let $I = (u) = \{ ux : x \in R \}$, the principal ideal generated by $u$.
+      Then $u \in I$, taking $x = 1$. Moreover $I$ is proper: if $1 \in I$ then
+      $ux = 1$ for some $x \in R$, making $u$ invertible, contrary to
+      assumption.
+    \item By Theorem 3.14, which is proved from Zorn's lemma, every proper ideal
+      of $R$ is contained in some maximal proper ideal of $R$. Applying this to
+      $I$ gives a maximal proper ideal $M$ of $R$ with $I \subseteq M$. Since
+      $u \in I$ and $I \subseteq M$, we have $u \in M$.
+    \item So a non-invertible $u$ does lie in a maximal proper ideal, which is
+      the contrapositive of the claim.
+  \end{enumerate}
+\end{solution}
+
+\begin{problem}[Extensions of prime ideals]{03.26}
+  Suppose that $J$ is a proper prime ideal in an integral domain $R$. Show that
+  $J[x]$ is prime in $R[x]$. Show that $J[x]$ is not a maximal proper ideal in
+  $R[x]$.
+\end{problem}
+\begin{solution}
+  \boardplan{Goal: $J[x]$ is prime but not maximal in $R[x]$.\\
+    Route: minimal-index argument on the coefficients of $x^{i+j}$ shows primeness; then $J[x]\subsetneq J[x]+(x)\subsetneq R[x]$.}
+  \begin{enumerate}
+    \item \textbf{Part 1: $J[x]$ is prime in $R[x]$.}
+    \item \emph{Proper.} Since $J$ is a proper ideal of $R$, there is some
+      $r \in R$ with $r \notin J$. Then $rx \in R[x]$, and $rx \notin J[x]$,
+      because the coefficient of $x$ in $rx$ is $r$, which does not lie in $J$,
+      whereas every coefficient of a member of $J[x]$ lies in $J$. Hence
+      $J[x] \neq R[x]$.
+    \item \emph{The implication.} We prove the contrapositive: if
+      $a \notin J[x]$ and $b \notin J[x]$ then $ab \notin J[x]$. (The negation
+      of ``$a \in J[x]$ or $b \in J[x]$'' is ``$a \notin J[x]$ and
+      $b \notin J[x]$''.)
+    \item Suppose $a \notin J[x]$ and $b \notin J[x]$. Then there exist least
+      indices $i$ and $j$ with $a_{i} \notin J$ and $b_{j} \notin J$. The
+      coefficient of $x^{i+j}$ in $ab$ is
+      \[
+        \sum_{\ell + m = i + j} a_{\ell} b_{m}.
+      \]
+      Since $J$ is a prime ideal of $R$ and $a_{i}, b_{j} \notin J$, we have
+      $a_{i} b_{j} \notin J$.
+    \item Take any other pair, so $\ell + m = i + j$ with
+      $(\ell, m) \neq (i, j)$. Then either $\ell < i$ or $m < j$: if both
+      $\ell \geq i$ and $m \geq j$ then $\ell + m = i + j$ forces $\ell = i$ and
+      $m = j$. If $\ell < i$ then $a_{\ell} \in J$ by the minimality of $i$; if
+      $m < j$ then $b_{m} \in J$ by the minimality of $j$. Either way
+      $a_{\ell} b_{m} \in J$, by absorption.
+    \item Now suppose the coefficient of $x^{i+j}$ in $ab$ were in $J$.
+      Subtracting the other summands, each of which lies in $J$, leaves
+      \[
+        \sum_{\substack{\ell + m = i + j}} a_{\ell} b_{m}
+          \;-\!\!\sum_{\substack{\ell + m = i + j \\ (\ell, m) \neq (i, j)}}\!\! a_{\ell} b_{m}
+          \;=\; a_{i} b_{j} \in J,
+      \]
+      since ideals are closed under subtraction. That contradicts
+      $a_{i} b_{j} \notin J$. So the coefficient of $x^{i+j}$ in $ab$ is not in
+      $J$, and therefore $ab \notin J[x]$.
+    \item So $a, b \notin J[x] \Rightarrow ab \notin J[x]$, concluding the proof
+      by contraposition: $ab \in J[x]$ implies $a \in J[x]$ or $b \in J[x]$.
+      With properness, $J[x]$ is a prime ideal of $R[x]$.
+    \item \textbf{Part 2: $J[x]$ is not a maximal proper ideal in $R[x]$.} Since
+      $J$ is proper, $1 \notin J$, and so $x \notin J[x]$. Put
+      \[
+        I \;=\; \{\, a(x) + x r(x) \;:\; a \in J[x],\; r \in R[x] \,\}.
+      \]
+    \item \emph{$I$ is an ideal of $R[x]$.} For $h \in R[x]$,
+      \[
+        h(x)\bigl(a(x) + x r(x)\bigr) \;=\; h(x) a(x) + x\bigl(r(x) h(x)\bigr)
+          \;\in\; I,
+      \]
+      since $h a \in J[x]$ by absorption and $r h \in R[x]$ because $R[x]$ is a
+      ring. It is closed under addition because $J[x]$ and $R[x]$ are.
+    \item \emph{$J[x] \subseteq I$.} Take $r = 0$.
+    \item \emph{The inclusion is strict.} Take $a = 0$ and $r = 1$: then
+      $x \in I$, while $x \notin J[x]$. So $J[x] \subsetneq I$.
+    \item \emph{$I$ is proper.} Suppose $a(x) + x r(x) = 1$ for some
+      $a \in J[x]$ and $r \in R[x]$. The polynomial $x r(x)$ has constant term
+      exactly $0$, so the constant term of the left-hand side is $a_{0}$; the
+      constant term of the right-hand side is $1$. Hence $a_{0} = 1$. But
+      $a \in J[x]$ gives $a_{0} \in J$, and $1 \notin J$ because $J$ is proper
+      --- a contradiction. So $1 \notin I$, and $I \neq R[x]$.
+    \item Therefore $J[x] \subsetneq I \subsetneq R[x]$ with $I$ an ideal, so
+      $J[x]$ is not a maximal proper ideal of $R[x]$.
+  \end{enumerate}
+\end{solution}
+
+\end{document}

@@ -1,0 +1,678 @@
+% board-engine: pdflatex
+\documentclass[11pt]{article}
+\usepackage{formal}
+\title{Worksheet --- Automorphisms, Irreducibility and Splitting Fields}
+\author{Mike Ferguson}
+\date{\today}
+
+\begin{document}
+\maketitle
+\problemnav
+
+Throughout, $\zeta_n = e^{2\pi i/n}$, and $\operatorname{Aut}(K/F)$ denotes the
+group of automorphisms of $K$ that fix $F$ pointwise.
+
+\begin{problem}[Roots move to roots]{7(a)}
+  Let $K/F$ be an extension and let $\sigma \in \operatorname{Aut}(K/F)$.
+  Show that if $f \in F[x]$ and $f(\alpha) = 0$ for some $\alpha \in K$, then
+  $f(\sigma(\alpha)) = 0$.
+\end{problem}
+
+\begin{solution}
+  \boardplan{Goal: $f(\sigma(\alpha)) = 0$. Route: push $\sigma$ through the
+  sum term by term, using additivity, multiplicativity and that $\sigma$ fixes
+  the coefficients.}
+  \begin{enumerate}
+    \item Write $f = \sum_j c_j x^j$ with $c_j \in F$, so
+      $f(\alpha) = \sum_j c_j \alpha^j = 0$.
+    \item Evaluate at $\sigma(\alpha)$ and use that $\sigma$ adds, multiplies,
+      fixes each $c_j \in F$ and fixes $0$:
+      \begin{align*}
+        f(\sigma(\alpha))
+          &= \sum_j c_j\, \sigma(\alpha)^j \\
+          &= \sum_j c_j\, \sigma(\alpha^j) && \text{($\sigma$ multiplies)} \\
+          &= \sum_j \sigma(c_j \alpha^j) && \text{($\sigma$ fixes $c_j \in F$, multiplies)} \\
+          &= \sigma\Bigl(\sum_j c_j \alpha^j\Bigr) && \text{($\sigma$ adds)} \\
+          &= \sigma(0) = 0 && \text{(since $0 \in F$)}. \qedhere
+      \end{align*}
+  \end{enumerate}
+\end{solution}
+
+\begin{problem}[Determined by generators]{7(b)}
+  Let $K/F$ be an extension and let $\sigma \in \operatorname{Aut}(K/F)$.
+  Show that if $K = F(\alpha_1, \dots, \alpha_r)$, then $\sigma$ is determined by
+  $\sigma(\alpha_1), \dots, \sigma(\alpha_r)$.
+\end{problem}
+
+\begin{solution}
+  \boardplan{Goal: equal values on generators force $\sigma = \tau$. Route:
+  agree on polynomials in the generators, then on quotients of them.}
+  \begin{enumerate}
+    \item Let $\tau$ agree with $\sigma$ on every $\alpha_i$, and write
+      $\alpha = (\alpha_1, \dots, \alpha_r)$.
+    \item \emph{Polynomials.} If $p \in F[x_1, \dots, x_r]$, then $p(\alpha)$ is a
+      sum of terms $c\,\alpha_1^{e_1}\cdots\alpha_r^{e_r}$. Since both maps add,
+      multiply, fix $c$ and agree on each $\alpha_i$,
+      \[
+        \sigma(p(\alpha)) = \tau(p(\alpha)).
+      \]
+    \item \emph{Quotients.} Every $x \in K$ is $p(\alpha)\,q(\alpha)^{-1}$ with
+      $q(\alpha) \neq 0$. Then
+      \begin{align*}
+        \sigma(x)
+          &= \sigma\bigl(p(\alpha)\,q(\alpha)^{-1}\bigr) \\
+          &= \sigma(p(\alpha))\,\sigma\bigl(q(\alpha)^{-1}\bigr) && \text{($\sigma$ multiplies)} \\
+          &= \sigma(p(\alpha))\,\sigma(q(\alpha))^{-1} && \text{(inverses)} \\
+          &= \tau(p(\alpha))\,\tau(q(\alpha))^{-1} && \text{(polynomials)} \\
+          &= \tau(p(\alpha))\,\tau\bigl(q(\alpha)^{-1}\bigr) && \text{(inverses)} \\
+          &= \tau\bigl(p(\alpha)\,q(\alpha)^{-1}\bigr) = \tau(x) && \text{($\tau$ multiplies)}.
+      \end{align*}
+    \item So $\sigma = \tau$.
+  \end{enumerate}
+\end{solution}
+
+\begin{problem}[Automorphisms of a cyclotomic field]{7(c)}
+  Let $K = \mathbb{Q}(\zeta_n)$. Show that every
+  $\sigma \in \operatorname{Aut}(K/\mathbb{Q})$ satisfies
+  $\sigma(\zeta_n) = \zeta_n^{\,k}$ for some $k$ with $\gcd(k,n) = 1$, and that
+  $\sigma \mapsto k \bmod n$ is an injective group homomorphism
+  \[
+    \operatorname{Aut}(K/\mathbb{Q}) \hookrightarrow (\mathbb{Z}/n\mathbb{Z})^{\times} .
+  \]
+  In particular $\lvert \operatorname{Aut}(K/\mathbb{Q}) \rvert \leq \varphi(n)$.
+\end{problem}
+
+\begin{solution}
+  \boardplan{Goal: an injective homomorphism into $(\mathbb{Z}/n)^\times$. Route:
+  coprimality from injectivity, multiplicativity from powers of $\zeta_n$,
+  injectivity by agreement on a $\mathbb{Q}$-basis.}
+  \begin{enumerate}
+    \item \textbf{$\gcd(k,n)=1$.} Let $\sigma(\zeta_n)=\zeta_n^{\,k}$ and suppose
+      $d=\gcd(k,n)>1$. Then
+      \[
+        \zeta_n^{\,n/d} = e^{\frac{2\pi i}{n}\cdot\frac{n}{d}} = e^{2\pi i/d} \neq 1 .
+      \]
+    \item On the other hand,
+      \begin{align*}
+        \sigma\bigl(\zeta_n^{\,n/d}\bigr)
+          &= \sigma(\zeta_n)^{n/d}
+           = \bigl(\zeta_n^{\,k}\bigr)^{n/d}
+           = \bigl(\zeta_n^{\,n}\bigr)^{k/d}
+           = 1 = \sigma(1).
+      \end{align*}
+      Injectivity forces $\zeta_n^{\,n/d}=1$, a contradiction.
+    \item \textbf{Homomorphism.} With $\sigma(\zeta_n)=\zeta_n^{\,k}$ and
+      $\tau(\zeta_n)=\zeta_n^{\,l}$,
+      \begin{align*}
+        (\sigma\circ\tau)(\zeta_n)
+          &= \sigma\bigl(\tau(\zeta_n)\bigr)
+           = \sigma\bigl(\zeta_n^{\,l}\bigr)
+           = \sigma(\zeta_n)^{l}
+           = \bigl(\zeta_n^{\,k}\bigr)^{l} = \zeta_n^{\,kl} \\
+          &= e^{2\pi i\,kl/n}
+           = e^{2\pi i\,(kl \bmod n)/n}
+           = \zeta_n^{\,kl \bmod n},
+      \end{align*}
+      using $\sigma(\zeta_n^{\,l})=\sigma(\zeta_n)^{l}$. Composition goes to
+      multiplication mod $n$.
+    \item \textbf{Injectivity.} Suppose $k \equiv k' \pmod n$, so $k'=k+hn$. Then
+      \[
+        \zeta_n^{\,k'} = e^{2\pi i(k+hn)/n} = e^{2\pi i k/n}\, e^{2\pi i h} = e^{2\pi i k/n} = \zeta_n^{\,k} .
+      \]
+    \item Since $K=\mathbb{Q}(\zeta_n)=\mathbb{Q}[\zeta_n]$, every
+      $x=\sum_{j=0}^{m} a_j\zeta_n^{\,j}$ with $a_j\in\mathbb{Q}$.
+    \item Both maps fix each $a_j$, so
+      \[
+        \sigma(x) = \sum_{j=0}^{m} a_j\bigl(\zeta_n^{\,k}\bigr)^{j}
+          = \sum_{j=0}^{m} a_j\bigl(\zeta_n^{\,k'}\bigr)^{j}
+          = \tau(x).
+      \]
+      Hence $\sigma=\tau$ and the map is injective.
+    \item \textbf{$\lvert\mathrm{Aut}(K/\mathbb{Q})\rvert\le\varphi(n)$.}
+      $\varphi(n)$ counts the $k$ with $\gcd(k,n)=1$. If the group were larger,
+      two distinct $\sigma_1\ne\sigma_2$ would share $\sigma(\zeta_n)=\zeta_n^{\,k}$
+      for one $k$, contradicting injectivity.
+  \end{enumerate}
+\end{solution}
+
+\begin{problem}[Conjugate roots isomorphic]{8(a)}
+  Let $p \in F[x]$ be irreducible, with roots $\alpha$ and $\beta$ in (possibly
+  different) extensions of $F$. Show there is a unique isomorphism
+  $F(\alpha) \to F(\beta)$ fixing $F$ and sending $\alpha \mapsto \beta$.
+\end{problem}
+
+\begin{solution}
+  \boardplan{Goal: a unique isomorphism sending $\alpha \mapsto \beta$. Route:
+  both evaluation maps have kernel $(p)$; compose the isomorphism with its
+  inverse; uniqueness by agreement on polynomials in $\alpha$.}
+  \begin{enumerate}
+    \item \textbf{Existence.} Let $H : F[x] \to F(\alpha)$ and
+      $G : F[x] \to F(\beta)$ be evaluation at $\alpha$ and at $\beta$.
+    \item Both are surjective. Since $p(\alpha) = 0$, $(p) \subseteq \ker H$;
+      maximality of $(p)$ gives $\ker H = (p)$. Likewise $\ker G = (p)$.
+    \item By the first isomorphism theorem,
+      \[
+        g : F(\alpha) \to F[x]/(p), \qquad h : F(\beta) \to F[x]/(p),
+      \]
+      with $g(f(\alpha)) = f + (p)$ and $h(f(\beta)) = f + (p)$.
+    \item Put $\sigma = h^{-1} \circ g$. It is an isomorphism fixing $F$ with
+      $\sigma(\alpha) = h^{-1}(x + (p)) = \beta$. Over $\mathbb{Q}$ with
+      $p = x^2 - 2$, this gives $\sqrt{2} \mapsto -\sqrt{2}$.
+    \item \textbf{Uniqueness.} Let $\tau : F(\alpha) \to F(\beta)$ fix $F$ with
+      $\tau(\alpha) = \beta$. For $x = \sum_{i=0}^{n} a_i \alpha^i$,
+      \begin{align*}
+        \tau(x) &= \sum_{i=0}^{n} a_i\, \tau(\alpha)^i && \text{($\tau$ adds, multiplies, fixes $F$)} \\
+                &= \sum_{i=0}^{n} a_i\, \beta^i \\
+                &= \sum_{i=0}^{n} a_i\, \sigma(\alpha)^i = \sigma(x) && \text{(likewise for $\sigma$)}.
+      \end{align*}
+    \item So $\tau = \sigma$.
+  \end{enumerate}
+\end{solution}
+
+\begin{problem}[Irreducibility of $\Phi_p$]{8(b)}
+  Let $p$ be prime and
+  $\Phi_p(x) = x^{p-1} + x^{p-2} + \cdots + x + 1$. Show that $\Phi_p$ is
+  irreducible over $\mathbb{Q}$.
+\end{problem}
+
+\begin{solution}
+  \boardplan{Goal: Eisenstein at $p$ after the shift $x \mapsto x+1$. Route:
+  write $(x-1)\Phi_p(x) = x^p - 1$, expand $(x+1)^p - 1$ by the binomial
+  theorem, check all coefficients.}
+  \begin{enumerate}
+    \item $(x-1)\Phi_p(x) = x^p - 1$. Substituting $x+1$ for $x$,
+      \[
+        x\,\Phi_p(x+1) = (x+1)^p - 1
+          = \Bigl(\sum_{i=0}^{p} \binom{p}{i} x^i\Bigr) - 1
+          = \sum_{i=1}^{p} \binom{p}{i} x^i ,
+      \]
+      so
+      \[
+        \Phi_p(x+1) = \sum_{i=1}^{p} \binom{p}{i} x^{i-1}
+          = x^{p-1} + \binom{p}{p-1} x^{p-2} + \cdots + \binom{p}{1}.
+      \]
+    \item Eisenstein at $p$: $p \mid \binom{p}{1} = p$ and
+      $p^2 \nmid \binom{p}{1}$; $p \mid \binom{p}{k}$ for
+      $2 \leq k \leq p-1$; and $p \nmid \binom{p}{p} = 1$.
+    \item If $\Phi_p(x)$ were reducible, so would $\Phi_p(x+1)$ be. Hence
+      $\Phi_p(x)$ is irreducible.
+  \end{enumerate}
+\end{solution}
+
+\begin{problem}[Degree and Galois group of $\zeta_p$]{8(c)}
+  Deduce that $[\mathbb{Q}(\zeta_p) : \mathbb{Q}] = p - 1$ and that the
+  injection of Problem 7(c) is an isomorphism:
+  \[
+    \operatorname{Aut}(\mathbb{Q}(\zeta_p)/\mathbb{Q}) \cong (\mathbb{Z}/p\mathbb{Z})^{\times} .
+  \]
+\end{problem}
+
+\begin{solution}
+  \boardplan{Goal: degree $p-1$ and the injection is onto. Route: $\Phi_p$ is
+  the minimal polynomial; every $\zeta_p^k$ is a root, so 8(a) gives each
+  $\sigma_k$.}
+  \begin{enumerate}
+    \item \textbf{Degree.} $x^p - 1 = (x-1)\Phi_p(x)$ and $\zeta_p \neq 1$ is a
+      root of $x^p - 1$, so $\zeta_p$ is a root of $\Phi_p$.
+    \item $\Phi_p$ is irreducible by 8(b) and monic, so
+      $[\mathbb{Q}(\zeta_p):\mathbb{Q}] = \deg \Phi_p = p-1$.
+    \item \textbf{Onto.} Let $k \in (\mathbb{Z}/p\mathbb{Z})^{\times}$ with
+      $0 < k < p$; show some $\sigma$ has $\sigma(\zeta_p) = \zeta_p^k$.
+    \item Evaluate $x^p - 1 = (x-1)\Phi_p(x)$ at $x = \zeta_p^k$: the left side
+      is $(\zeta_p^k)^p - 1 = 0$. Since $\zeta_p^k \neq 1$,
+      $\Phi_p(\zeta_p^k) = 0$.
+    \item By 8(a) there is an isomorphism
+      $\mathbb{Q}(\zeta_p) \to \mathbb{Q}(\zeta_p^k)$ with
+      $\zeta_p \mapsto \zeta_p^k$. Clearly
+      $\mathbb{Q}(\zeta_p^k) \subseteq \mathbb{Q}(\zeta_p)$.
+    \item Since $p$ is prime, some $k'$ has $kk' \equiv 1 \pmod p$, so
+      $(\zeta_p^k)^{k'} = \zeta_p$ and
+      $\zeta_p \in \mathbb{Q}(\zeta_p^k)$. The fields are equal and the injection
+      is onto.
+  \end{enumerate}
+\end{solution}
+
+\begin{problem}[Eighth roots and $x^4+1$]{9(a)}
+  Let $\zeta = \zeta_8$ and $K = \mathbb{Q}(\zeta)$. Show that $\zeta$ is a root
+  of $x^4 + 1$, that $x^4 + 1$ is irreducible over $\mathbb{Q}$, and hence that
+  $[K : \mathbb{Q}] = 4$.
+\end{problem}
+
+\begin{solution}
+  \boardplan{Goal: $x^4+1$ is the minimal polynomial of $\zeta_8$. Route: plug
+  in $\zeta_8$; apply Eisenstein at $2$ to $(x+1)^4+1$; conclude the degree.}
+  \begin{enumerate}
+    \item $\zeta_8^4 + 1 = e^{8\pi i/8} + 1 = e^{i\pi} + 1 = -1 + 1 = 0$, so
+      $\zeta_8$ is a root of $x^4 + 1$.
+    \item $(x+1)^4 = x^4 + 4x^3 + 6x^2 + 4x + 1$, so
+      \[
+        (x+1)^4 + 1 = x^4 + 4x^3 + 6x^2 + 4x + 2,
+      \]
+      irreducible by Eisenstein at $2$.
+    \item It is monic, so it is the minimal polynomial of $\zeta_8$ and
+      $[\mathbb{Q}(\zeta_8):\mathbb{Q}] = 4$.
+  \end{enumerate}
+\end{solution}
+
+\begin{problem}[Factoring over quadratic fields]{9(b)}
+  With $\zeta = \zeta_8$ and $K = \mathbb{Q}(\zeta)$, show that $x^4 + 1$
+  factors into quadratics over each of $\mathbb{Q}(\sqrt{2})$, $\mathbb{Q}(i)$
+  and $\mathbb{Q}(\sqrt{-2})$.
+\end{problem}
+
+\begin{solution}
+  \boardplan{Goal: a quadratic factorisation over each of three fields. Route:
+  complete the square in two ways and use the split of $x^4+1$ over
+  $\mathbb{Q}(i)$.}
+  \begin{enumerate}
+    \item Over $\mathbb{Q}(\sqrt{2})$:
+      \begin{align*}
+        x^4 + 1 &= (x^2+1)^2 - 2x^2 = (x^2+1)^2 - (\sqrt{2}\,x)^2 \\
+                &= (x^2 + 1 - \sqrt{2}\,x)(x^2 + 1 + \sqrt{2}\,x).
+      \end{align*}
+    \item Over $\mathbb{Q}(i)$:
+      \[
+        x^4 + 1 = (x^2 + i)(x^2 - i).
+      \]
+    \item Over $\mathbb{Q}(\sqrt{-2})$:
+      \begin{align*}
+        x^4 + 1 &= (x^2-1)^2 + 2x^2 = (x^2-1)^2 - (\sqrt{-2}\,x)^2 \\
+                &= (x^2 - 1 + \sqrt{-2}\,x)(x^2 - 1 - \sqrt{-2}\,x).
+      \end{align*}
+  \end{enumerate}
+\end{solution}
+
+\begin{problem}[$\mathbb{Q}(\zeta_8)$ described]{9(c)}
+  With $\zeta = \zeta_8$ and $K = \mathbb{Q}(\zeta)$, show that
+  $K = \mathbb{Q}(i, \sqrt{2})$.
+\end{problem}
+
+\begin{solution}
+  \boardplan{Goal: $K = \mathbb{Q}(i,\sqrt 2)$. Route: get $i = \zeta^2$ and
+  $\sqrt 2 = \zeta + \zeta^{-1}$ inside $K$, and write $\zeta$ in
+  $\mathbb{Q}(i, \sqrt 2)$.}
+  \begin{enumerate}
+    \item \textbf{$\mathbb{Q}(i,\sqrt{2}) \subseteq K$.} $i = \zeta^2 \in K$, and
+      \[
+        \zeta + \zeta^{-1} = 2\cos\tfrac{\pi}{4} = \sqrt{2},
+      \]
+      since $\zeta^{-1} = \zeta^7$, so $\sqrt{2} \in K$.
+    \item \textbf{$K \subseteq \mathbb{Q}(i,\sqrt{2})$.}
+      \[
+        \zeta = \tfrac{\sqrt{2}}{2} + i\,\tfrac{\sqrt{2}}{2} \in \mathbb{Q}(i,\sqrt{2}) .
+      \]
+    \item Each field contains the other's generators, so
+      $K = \mathbb{Q}(i,\sqrt{2})$.
+  \end{enumerate}
+\end{solution}
+
+\begin{problem}[Subfields of a cyclotomic field]{9(d)}
+  With $\zeta = \zeta_8$ and $K = \mathbb{Q}(\zeta)$: for $k \in \{3,5,7\}$,
+  show there is an automorphism $\sigma_k$ of $K$ with
+  $\sigma_k(\zeta) = \zeta^{k}$, that each $\sigma_k$ has order $2$, and that
+  the subfields of $K$ fixed by $\sigma_5$, $\sigma_7$ and $\sigma_3$ are
+  $\mathbb{Q}(i)$, $\mathbb{Q}(\sqrt{2})$ and $\mathbb{Q}(\sqrt{-2})$
+  respectively.
+\end{problem}
+
+\begin{solution}
+  \boardplan{Goal: the three involutions and their fixed fields. Route: roots
+  $\zeta^k$ give automorphisms; $k^2 \equiv 1$ gives order $2$; each fixed
+  field is a proper degree-$2$ subfield containing one quadratic field.}
+  \begin{enumerate}
+    \item \emph{Existence.} $x^4+1$ is the minimal polynomial of $\zeta$ by 9(a).
+      For $k \in \{3,5,7\}$,
+      \[
+        \left.(x^4+1)\right|_{x=\zeta^k} = \left(e^{2\pi i k/8}\right)^4 + 1 = e^{k\pi i} + 1 = 0,
+      \]
+      since $k$ is odd.
+    \item So $\zeta^k$ has the same minimal polynomial as $\zeta$, and 8(a) gives
+      an isomorphism $\sigma_k\colon \mathbb{Q}(\zeta) \to \mathbb{Q}(\zeta^k)$
+      fixing $\mathbb{Q}$ with $\sigma_k(\zeta) = \zeta^k$.
+    \item Since $k^2 \equiv 1 \pmod 8$, $\zeta = (\zeta^k)^k \in \mathbb{Q}(\zeta^k)$,
+      so $\mathbb{Q}(\zeta^k) = K$ and $\sigma_k$ is an automorphism of $K$.
+    \item \emph{Order 2.} For $k = 3$,
+      \[
+        \sigma_3^2(\zeta) = \sigma_3(\zeta^3) = \sigma_3(\zeta)^3 = \zeta^9 = \zeta,
+      \]
+      so $\sigma_3^2$ fixes $\zeta$ and $\mathbb{Q}$; an automorphism of
+      $\mathbb{Q}(\zeta)$ is determined by $\zeta$, hence $\sigma_3^2 = \mathrm{id}$.
+    \item $\sigma_3(\zeta) = \zeta^3 \ne \zeta$, so $\sigma_3$ has order $2$. The
+      same holds for $k = 5, 7$, since $5^2 \equiv 1$ and $7^2 \equiv 1 \pmod 8$.
+    \item \emph{Fixed field of $\sigma_5$.} Since $i = \zeta^2$,
+      \[
+        \sigma_5(i) = \sigma_5(\zeta^2) = \zeta^{10} = \zeta^2 = i,
+      \]
+      so $\mathbb{Q}(i) \subseteq K^{\sigma_5}$.
+    \item $\sigma_5(\zeta) = \zeta^5 \ne \zeta$ gives
+      $\mathbb{Q}(i) \subseteq K^{\sigma_5} \subsetneq K$. As
+      $[K:\mathbb{Q}(i)] = 2$, the tower law gives
+      $[K:K^{\sigma_5}] = 2$ and $[K^{\sigma_5}:\mathbb{Q}(i)] = 1$, so
+      $K^{\sigma_5} = \mathbb{Q}(i)$.
+    \item \emph{Fixed field of $\sigma_7$.} Since
+      $\zeta + \zeta^{-1} = 2\,\mathrm{Re}\,\zeta = \sqrt2$,
+      \[
+        \sigma_7(\sqrt2) = \sigma_7(\zeta) + \sigma_7(\zeta^{-1}) = \zeta^7 + \zeta^{-7} = \zeta^{-1} + \zeta = \sqrt2,
+      \]
+      so $\mathbb{Q}(\sqrt2) \subseteq K^{\sigma_7}$.
+    \item $\sigma_7(\zeta) = \zeta^7 \ne \zeta$ gives
+      $\mathbb{Q}(\sqrt2) \subseteq K^{\sigma_7} \subsetneq K$. As
+      $[K:\mathbb{Q}(\sqrt2)] = 2$, the tower law gives
+      $[K:K^{\sigma_7}] = 2$ and $[K^{\sigma_7}:\mathbb{Q}(\sqrt2)] = 1$, so
+      $K^{\sigma_7} = \mathbb{Q}(\sqrt2)$.
+    \item \emph{Fixed field of $\sigma_3$.} First,
+      \[
+        \zeta + \zeta^3 = e^{\pi i/4} + e^{3\pi i/4}
+        = \tfrac{\sqrt2}{2} + i\,\tfrac{\sqrt2}{2} - \tfrac{\sqrt2}{2} + i\,\tfrac{\sqrt2}{2}
+        = i\sqrt2 = \sqrt{-2},
+      \]
+      and
+      \[
+        \sigma_3(\sqrt{-2}) = \sigma_3(\zeta) + \sigma_3(\zeta^3) = \zeta^3 + \zeta^9 = \zeta^3 + \zeta = \sqrt{-2},
+      \]
+      so $\mathbb{Q}(\sqrt{-2}) \subseteq K^{\sigma_3}$.
+    \item $\sigma_3(\zeta) = \zeta^3 \ne \zeta$ gives
+      $\mathbb{Q}(\sqrt{-2}) \subseteq K^{\sigma_3} \subsetneq K$. The polynomial
+      $x^2+2$ is irreducible by Eisenstein at $2$, so
+      $[\mathbb{Q}(\sqrt{-2}):\mathbb{Q}] = 2$ and
+      $[K:\mathbb{Q}(\sqrt{-2})] = 2$.
+    \item Hence $[K:K^{\sigma_3}] = 2$ and $[K^{\sigma_3}:\mathbb{Q}(\sqrt{-2})] = 1$,
+      so $K^{\sigma_3} = \mathbb{Q}(\sqrt{-2})$.
+  \end{enumerate}
+\end{solution}
+
+\begin{problem}[Splitting field of $x^3-2$]{10(a)}
+  Let $\omega = \zeta_3$. Show that the complex roots of $x^3 - 2$ are
+  $\sqrt[3]{2}$, $\omega\sqrt[3]{2}$ and $\omega^2\sqrt[3]{2}$, and conclude
+  that its splitting field over $\mathbb{Q}$ is
+  $E = \mathbb{Q}(\sqrt[3]{2}, \omega)$.
+\end{problem}
+
+\begin{solution}
+  \boardplan{Goal: roots are $\omega^k\sqrt[3]{2}$ and the splitting field is
+  $\mathbb{Q}(\sqrt[3]{2}, \omega)$. Route: check each is a root, they are
+  distinct, then both inclusions.}
+  \begin{enumerate}
+    \item \emph{The roots.} Using $\omega^3 = 1$,
+      \begin{gather*}
+        \left.(x^3-2)\right|_{x=\sqrt[3]{2}} = 2 - 2 = 0, \\
+        \left.(x^3-2)\right|_{x=\omega\sqrt[3]{2}} = 2\omega^3 - 2 = 0, \\
+        \left.(x^3-2)\right|_{x=\omega^2\sqrt[3]{2}} = 2\omega^6 - 2 = 0.
+      \end{gather*}
+    \item They are distinct: $\omega \ne 1$ and $\omega^2 \ne 1$ separate the
+      first from the other two, and $\omega^2 \ne \omega$ separates the last
+      two. A cubic has at most three roots, so these are all.
+    \item \emph{Splitting field.} $F = \mathbb{Q}(\sqrt[3]{2}, \omega\sqrt[3]{2}, \omega^2\sqrt[3]{2})$;
+      show $F = \mathbb{Q}(\sqrt[3]{2}, \omega)$.
+    \item ($\subseteq$) $\omega\sqrt[3]{2}$ and $\omega^2\sqrt[3]{2}$ are
+      polynomials in $\sqrt[3]{2}$ and $\omega$, so lie in
+      $\mathbb{Q}(\sqrt[3]{2}, \omega)$.
+    \item ($\supseteq$)
+      \[
+        \omega = \frac{(\omega\sqrt[3]{2})(\sqrt[3]{2})^2}{2} \in \mathbb{Q}(\sqrt[3]{2}, \omega\sqrt[3]{2}) \subseteq F,
+      \]
+      and $\sqrt[3]{2} \in F$, so $\mathbb{Q}(\sqrt[3]{2}, \omega) \subseteq F$.
+    \item Both inclusions give $F = \mathbb{Q}(\sqrt[3]{2}, \omega) = E$.
+  \end{enumerate}
+\end{solution}
+
+\begin{problem}[Degree six]{10(b)}
+  With $\omega = \zeta_3$ and $E = \mathbb{Q}(\sqrt[3]{2}, \omega)$, show that
+  $[E : \mathbb{Q}] = 6$. In particular, $\mathbb{Q}(\sqrt[3]{2})$ contains a
+  root of $x^3 - 2$ but is not its splitting field.
+\end{problem}
+
+\begin{solution}
+  \boardplan{Goal: $[E:\mathbb{Q}] = 6$ by squeezing. Route: $3$ and $2$
+  divide the degree; the degree of $\sqrt[3]{2}$ over $\mathbb{Q}(\omega)$ is at
+  most $3$; compute the product.}
+  \begin{enumerate}
+    \item \emph{Lower bound.} $x^3 - 2$ is irreducible over $\mathbb{Q}$, so
+      $[\mathbb{Q}(\sqrt[3]{2}):\mathbb{Q}] = 3$.
+    \item $x^2 + x + 1$ has root $\omega$ and no rational root, so
+      $[\mathbb{Q}(\omega):\mathbb{Q}] = 2$.
+    \item Both lie in $E$, so $3 \mid [E:\mathbb{Q}]$ and $2 \mid [E:\mathbb{Q}]$;
+      hence $6 \mid [E:\mathbb{Q}]$.
+    \item \emph{Upper bound.} Write $E = \mathbb{Q}(\omega)(\sqrt[3]{2})$. The
+      minimal polynomial of $\sqrt[3]{2}$ over $\mathbb{Q}(\omega)$ divides
+      $x^3 - 2$, so has degree at most $3$.
+    \item By the tower law
+      \[
+        [E:\mathbb{Q}] = [E:\mathbb{Q}(\omega)]\,[\mathbb{Q}(\omega):\mathbb{Q}] \le 3 \cdot 2 = 6,
+      \]
+      so $[E:\mathbb{Q}] = 6$.
+    \item \emph{Not the splitting field.} $\mathbb{Q}(\sqrt[3]{2})$ contains the
+      root $\sqrt[3]{2}$ but has degree $3 \ne 6$, so it is not $E$, the
+      splitting field by 10(a).
+  \end{enumerate}
+\end{solution}
+
+\begin{problem}[Splitting field of $x^n-a$]{10(c)}
+  More generally, let $a \in \mathbb{Q}^{\times}$ and let $\alpha$ be any
+  complex root of $x^n - a$. Show that the splitting field of $x^n - a$ over
+  $\mathbb{Q}$ is $\mathbb{Q}(\alpha, \zeta_n)$.
+\end{problem}
+
+\begin{solution}
+  \boardplan{Goal: $L = \mathbb{Q}(\alpha, \zeta_n)$. Route: every root is
+  $\alpha\zeta_n^k$; conversely $L \ni \alpha\zeta_n$ gives $\zeta_n$.}
+  \begin{enumerate}
+    \item Let $L$ be the splitting field; $\alpha^n = a \ne 0$, so $\alpha \ne 0$.
+    \item ($L \subseteq \mathbb{Q}(\alpha, \zeta_n)$) For any root $\beta$,
+      $\beta^n = a = \alpha^n$, so
+      \[
+        \beta^n = \alpha^n \iff (\beta\alpha^{-1})^n = 1 .
+      \]
+    \item So $\beta\alpha^{-1} = \zeta_n^k$ for some $k$, that is
+      $\beta = \alpha\zeta_n^k \in \mathbb{Q}(\alpha, \zeta_n)$.
+    \item Every root lies there, so $L \subseteq \mathbb{Q}(\alpha, \zeta_n)$.
+    \item ($\mathbb{Q}(\alpha, \zeta_n) \subseteq L$) $\alpha \in L$, and
+      \[
+        (\alpha\zeta_n)^n = \alpha^n \zeta_n^n = a,
+      \]
+      so $\alpha\zeta_n$ is a root and lies in $L$.
+    \item Since $\alpha \ne 0$ is invertible,
+      \[
+        \zeta_n = \alpha^{-1}(\alpha\zeta_n) \in L,
+      \]
+      so $\mathbb{Q}(\alpha, \zeta_n) \subseteq L$ and the two fields are equal.
+  \end{enumerate}
+\end{solution}
+
+\begin{problem}[Automorphisms permute roots]{10(d)}
+  With $E = \mathbb{Q}(\sqrt[3]{2}, \zeta_3)$, show that every
+  $\sigma \in \operatorname{Aut}(E/\mathbb{Q})$ permutes the three roots of
+  $x^3 - 2$ and is determined by that permutation. Conclude that
+  $\operatorname{Aut}(E/\mathbb{Q})$ is isomorphic to a subgroup of $S_3$.
+\end{problem}
+
+\begin{solution}
+  \boardplan{Goal: $\operatorname{Aut}(E/\mathbb{Q}) \hookrightarrow S_3$. Route:
+  roots map into the finite root set injectively, so permute it; $E = \mathbb{Q}(R)$
+  makes the map determined; the action map is an injective homomorphism.}
+  \begin{enumerate}
+    \item Let $\sigma \in \operatorname{Aut}(E/\mathbb{Q})$ and
+      $R = \{r_1, r_2, r_3\}$ be the distinct roots of $x^3 - 2$ from 10(a).
+    \item \emph{$\sigma$ permutes $R$.} $\sigma$ is injective, so
+      $\sigma|_R : R \to R$ is injective. On the finite set $R$ it is onto, hence
+      a permutation.
+    \item \emph{Determined by $\sigma|_R$.} By 10(a), $E = \mathbb{Q}(R)$, and all
+      $x \in \mathbb{Q}(R)$ are of the form
+      \[
+        x = \sum_{i=1}^{n} a_i \, r_1^{p_{1i}} r_2^{p_{2i}} r_3^{p_{3i}}, \qquad a_i \in \mathbb{Q}.
+      \]
+    \item If $\tau$ agrees with $\sigma$ on $R$, then both fix each $a_i$ and
+      agree on each $r_j$, so $\sigma(x) = \tau(x)$. Hence $\sigma = \tau$.
+    \item \emph{Embedding.} Define $\Phi \colon \operatorname{Aut}(E/\mathbb{Q}) \to \operatorname{Sym}(R)$
+      by $\Phi(\sigma) = \sigma|_R$; the first part lands in $\operatorname{Sym}(R)$.
+    \item $\Phi(\sigma_1) = \Phi(\sigma_2)$ gives $\sigma_1|_R = \sigma_2|_R$,
+      so $\sigma_1 = \sigma_2$ and $\Phi$ is injective. Also,
+      \[
+        \Phi(\sigma_1 \circ \sigma_2) = \sigma_1|_R \circ \sigma_2|_R = \Phi(\sigma_1) \circ \Phi(\sigma_2),
+      \]
+      so $\Phi$ is a homomorphism.
+    \item Hence $\operatorname{Aut}(E/\mathbb{Q})$ is isomorphic to a subgroup of
+      $\operatorname{Sym}(R) \cong S_3$.
+  \end{enumerate}
+\end{solution}
+
+\begin{problem}[Roots of unity bound]{11(a)}
+  Let $K$ be a field and let $G \subseteq K^\times$ be a finite subgroup of
+  order $n$. Show that every element of $G$ is an $n$-th root of unity, and
+  that for each $d \geq 1$ there are at most $d$ elements $g \in K$ with
+  $g^d = 1$.
+\end{problem}
+
+\begin{solution}
+  \boardplan{Goal: $g^n = 1$ for $g \in G$ and at most $d$ $d$-th roots. Route:
+  Lagrange for the first; a degree-$d$ polynomial has at most $d$ roots for the
+  second.}
+  \begin{enumerate}
+    \item \emph{$g^n = 1$.} Lagrange gives $\operatorname{ord}(g) \mid n$, so
+      $n = \operatorname{ord}(g)\, m$ and
+      \[
+        g^n = \bigl(g^{\operatorname{ord}(g)}\bigr)^m = 1^m = 1.
+      \]
+    \item \emph{At most $d$ roots.} Suppose $g_1, \dots, g_{d+1}$ are distinct
+      with $g_i^d = 1$.
+    \item Each $g_i$ is a root of $x^d - 1 \in K[x]$, which is nonzero of degree
+      $d$. That gives $d+1$ distinct roots, contradicting the bound of at most
+      $d$ roots for a nonzero polynomial of degree $d$ over a field.
+  \end{enumerate}
+\end{solution}
+
+\begin{problem}[$G$ is cyclic]{11(b)}
+  Show that $G$ is cyclic.
+\end{problem}
+
+\begin{solution}
+  \boardplan{Goal: some element has order $n$. Route: count elements of each
+  order $d \mid n$, bound $N(d) \le \varphi(d)$, compare sums with
+  $\sum \varphi(d) = n$.}
+  \begin{enumerate}
+    \item Let $N(d)$ be the number of elements of $G$ of order $d$.
+    \item \emph{$N(d) \leq \varphi(d)$.} If $N(d) > 0$, pick $h$ of order $d$.
+      Then $1, h, \dots, h^{d-1}$ are $d$ distinct roots of $x^d - 1$, and by
+      11(a) there are no others.
+    \item Any $g$ of order $d$ has $g^d = 1$, so $g \in \langle h \rangle$. The
+      elements of order $d$ there are the $h^k$ with $\gcd(k, d) = 1$, numbering
+      $\varphi(d)$.
+    \item Every order divides $n$, so
+      \[
+        \sum_{d \mid n} N(d) = n = \sum_{d \mid n} \varphi(d).
+      \]
+    \item Subtracting,
+      \[
+        \sum_{d \mid n} \bigl(\varphi(d) - N(d)\bigr) = 0,
+      \]
+      and each term is $\geq 0$, so all are $0$ and $N(d) = \varphi(d)$.
+    \item In particular $N(n) = \varphi(n) \geq 1$, so some $g$ has order
+      $n = |G|$ and $G = \langle g \rangle$.
+  \end{enumerate}
+\end{solution}
+
+\begin{problem}[$\mathbb{F}_q^\times$ is cyclic]{11(c)}
+  Deduce that $\mathbb{F}_q^\times$ is cyclic for every finite field
+  $\mathbb{F}_q$.
+\end{problem}
+
+\begin{solution}
+  \boardplan{Goal: $\mathbb{F}_q^\times$ is cyclic. Route: it is a finite
+  subgroup of $K^\times$; invoke 11(b).}
+  \begin{enumerate}
+    \item Take $K = \mathbb{F}_q$ and $G = \mathbb{F}_q^\times$, a finite
+      subgroup of $K^\times$ of order $q - 1$.
+    \item By 11(b), $\mathbb{F}_q^\times$ is cyclic.
+  \end{enumerate}
+\end{solution}
+
+\begin{problem}[$x^q - x$ has $q$ roots]{12(a)}
+  Let $p$ be prime, $q = p^n$, and let $E$ be a splitting field of
+  $f(x) = x^q - x$ over $\mathbb{F}_p$. Show that $f$ has $q$ distinct roots
+  in $E$.
+\end{problem}
+
+\begin{solution}
+  \boardplan{Goal: $q$ distinct roots. Route: $f = x\,h$ with $h = x^{q-1}-1$;
+  $h$ has no repeated root since $h' \ne 0$; $0$ is separate.}
+  \begin{enumerate}
+    \item Write $f(x) = x\,h(x)$ with $h(x) = x^{q-1} - 1$. The factor $x$ gives
+      the root $0$, and $h$ has $q - 1$ roots in $E$ counted with multiplicity.
+    \item \emph{$h$ has no repeated root.} $h'(x) = (q-1)\,x^{q-2}$ and
+      $q - 1 = p^n - 1 \not\equiv 0 \pmod p$.
+    \item If $\alpha$ is a repeated root of $h$, then
+      $h'(\alpha) = (q-1)\,\alpha^{q-2} = 0$, so $\alpha^{q-2} = 0$. But
+      \[
+        h(\alpha) = \alpha^{q-2}\,\alpha - 1 = -1 \neq 0,
+      \]
+      so $\alpha$ is not a root. The $q - 1$ roots of $h$ are distinct.
+    \item $h(0) = -1 \neq 0$, so $0$ is different from every root of $h$.
+    \item Thus $f$ has $1 + (q - 1) = q$ distinct roots in $E$.
+  \end{enumerate}
+\end{solution}
+
+\begin{problem}[Roots form a subfield]{12(b)}
+  Show that the roots of $f$ form a subfield of $E$. Conclude that this
+  subfield is all of $E$, so $|E| = q$ and $E$ consists of $0$ together with
+  the $(q-1)$-th roots of unity.
+\end{problem}
+
+\begin{solution}
+  \boardplan{Goal: $R = \{a : a^q = a\}$ is a field and equals $E$. Route: Frobenius
+  additivity for closure, then minimality of the splitting field.}
+  \begin{enumerate}
+    \item Let $R = \{a \in E : a^q = a\}$. It contains $0$ and $1$.
+    \item \emph{Addition.} In characteristic $p$, $(a+b)^p = a^p + b^p$; induction
+      gives
+      \[
+        (a+b)^{p^{k+1}} = \bigl(a^{p^k} + b^{p^k}\bigr)^p = a^{p^{k+1}} + b^{p^{k+1}},
+      \]
+      so $(a+b)^q = a^q + b^q = a + b$ and $a + b \in R$.
+    \item \emph{Multiplication.} $(ab)^q = a^q b^q = ab$, so $ab \in R$.
+    \item \emph{Negatives.} $(-a)^q = (-1)^q a^q = (-1)^{p^n} a$. For odd $p$
+      this is $-a$; for $p = 2$, $-1 = 1$ makes it $a = -a$. Either way
+      $-a \in R$.
+    \item \emph{Inverses.} For $a \neq 0$, $(a^{-1})^q = (a^q)^{-1} = a^{-1}$.
+    \item So $R$ is a subfield of $E$. It contains $1$, hence all of
+      $\mathbb{F}_p$, and every root of $f$.
+    \item As a splitting field, $E$ is the smallest such field, so $E = R$ and
+      $|E| = q$.
+    \item For $a \neq 0$, $a^q = a \iff a^{q-1} = 1$, so $E$ is $0$ together
+      with the $(q-1)$-th roots of unity.
+  \end{enumerate}
+\end{solution}
+
+\begin{problem}[Frobenius automorphism]{12(c)}
+  Show that the Frobenius map $\varphi \colon E \to E$, $\varphi(a) = a^p$, is
+  an automorphism of $E$ fixing $\mathbb{F}_p$, and that it has order exactly
+  $n$.
+\end{problem}
+
+\begin{solution}
+  \boardplan{Goal: $\varphi$ is an automorphism of order $n$. Route: it is a
+  field homomorphism fixing $\mathbb{F}_p$, injective hence bijective on finite
+  $E$; $\varphi^n = \mathrm{id}$ from $a^q = a$; $\varphi^m \ne \mathrm{id}$ by
+  the root bound.}
+  \begin{enumerate}
+    \item \emph{Homomorphism.} $\varphi(ab) = a^p b^p = \varphi(a)\varphi(b)$,
+      $\varphi(a+b) = a^p + b^p = \varphi(a) + \varphi(b)$, and $\varphi(1) = 1$.
+    \item \emph{Fixes $\mathbb{F}_p$.} Fermat's little theorem gives
+      $c^p = c$, so $\varphi(c) = c$.
+    \item \emph{Injective.} If $\varphi(a) = \varphi(b)$, then
+      $(a-b)^p = a^p - b^p = 0$, so $a = b$.
+    \item \emph{Surjective.} $E$ is finite of order $q$, so an injective map
+      $E \to E$ is a bijection. Hence $\varphi$ is an automorphism of $E$.
+    \item \emph{$\varphi^n = \mathrm{id}$.} For $a \in E$,
+      $\varphi^n(a) = a^{p^n} = a^q = a$.
+    \item \emph{Order $n$.} If $\varphi^m = \mathrm{id}$ for $1 \leq m < n$,
+      every $a \in E$ is a root of
+      \[
+        g(x) = x^{p^m} - x \in \mathbb{F}_p[x].
+      \]
+    \item $g$ is nonzero of degree $p^m$, so by 11(a) it has at most $p^m$ roots.
+      But $|E| = p^n > p^m$ all root it, a contradiction. So $\varphi$ has order
+      exactly $n$.
+  \end{enumerate}
+\end{solution}
+
+\end{document}

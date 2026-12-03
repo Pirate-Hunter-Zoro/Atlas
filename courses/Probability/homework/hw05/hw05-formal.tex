@@ -1,0 +1,331 @@
+% board-engine: pdflatex
+\documentclass[11pt]{article}
+\usepackage{formal}
+\title{Homework 05}
+\author{Mikey Ferguson}
+\date{\today}
+
+\begin{document}
+\maketitle
+\problemnav
+
+\begin{problem}[A still in the post office]{5.4}
+Consider a post office with two clerks. Three people, A, B, and C, enter
+simultaneously. A and B go directly to the clerks, and C waits until either A
+or B leaves before he begins service. What is the probability that A is still
+in the post office after the other two have left when
+
+(a) the service time for each clerk is exactly (nonrandom) ten minutes?
+
+(b) the service times are $i$ with probability $\tfrac13$, $i=1,2,3$?
+
+(c) the service times are exponential with mean $1/\mu$?
+\end{problem}
+\begin{solution}
+\boardplan{Goal: chance A outlasts both B and C under three service models.
+Route: (1) fixed times give no chance. (2) count the discrete triples. (3) memoryless exponential halves twice.}
+\begin{enumerate}
+  \item (a) $\Pr = 0$: A and B will finish in 10 minutes, and C won't start
+    until then.
+  \item (b) Service times $1,2,3$ minutes; A, B first, then C. A must be 3
+    minutes, and B and C must be 1 minute each. Only $1$ of the $27$ possible
+    triples, so
+    \[
+      \boxed{\Pr=\tfrac{1}{27}}.
+    \]
+  \item (c)
+    \[
+      \begin{aligned}
+      \Pr(A > B+C) &= \Pr(A\text{ outlasts }B)\cdot\Pr(A\text{ then outlasts }C)\\
+      &= \Pr(A\text{ outlasts }B)\cdot\Pr(A\text{ outlasts }C)\ \text{(memoryless)}\\
+      &= \tfrac12\cdot\tfrac12 = \tfrac14.
+      \end{aligned}
+    \]
+\end{enumerate}
+\end{solution}
+
+\begin{problem}[Repair time tails]{5.1}
+The time $T$ required to repair a machine is an exponentially distributed
+random variable with mean $\tfrac12$ (hours).
+
+(a) What is the probability that a repair time exceeds $\tfrac12$ hour?
+
+(b) What is the probability that a repair takes at least $12\tfrac12$ hours
+given that its duration exceeds 12 hours?
+\end{problem}
+\begin{solution}
+\boardplan{Goal: two exponential tail probabilities.
+Route: (1) rate is $2$. (2) integrate the tail. (3) memorylessness for the conditional tail.}
+\begin{enumerate}
+  \item The repair time $T$ is exponentially distributed with mean
+    $\tfrac12$ hour, so $\lambda = 1/(\tfrac12) = 2$.
+  \item For (a), integrate the density:
+    \[
+      P(T > \tfrac12) = \int_{1/2}^{\infty} f(t)\,dt = \int_{1/2}^{\infty} 2e^{-2t}\,dt = \left. 2\cdot(-\tfrac12)e^{-2t} \right|_{1/2}^{\infty} = e^{-1} = \frac{1}{e} \approx 0.368.
+    \]
+  \item For (b), memorylessness gives
+    \[
+      P(T \ge 12\tfrac12 \mid T > 12) = P(T \ge \tfrac12) = \frac{1}{e} \quad \text{again}.
+    \]
+\end{enumerate}
+\end{solution}
+
+\begin{problem}[Bank queue expected time]{5.2}
+Suppose that you arrive at a single-teller bank to find five other customers
+in the bank, one being served and the other four waiting in line. You join the
+end of the line. If the service times are all exponential with rate $\mu$,
+what is the expected amount of time you will spend in the bank?
+\end{problem}
+\begin{solution}
+\boardplan{Goal: your expected time in the bank.
+Route: (1) sum six service means. (2) memoryless means the in-service customer restarts. (3) divide by $\mu$.}
+\begin{enumerate}
+  \item The expected time in the bank is
+    \[
+      E\left[\sum_{i=1}^{6} X_i\right] = \sum_{i=1}^{6} E[X_i] = \frac{6}{\mu}.
+    \]
+  \item Here $1/\mu$ is the mean service time, and you wait for the five others
+    plus your own: six service times in all.
+  \item By memorylessness, the customer already in service has the same mean
+    remaining service time $1/\mu$, no matter how long they have already been
+    served.
+\end{enumerate}
+\end{solution}
+
+\begin{problem}[Smith is not last]{5.6}
+In Example 5.3 if server $i$ serves at an exponential rate $\lambda_i$,
+$i=1,2$, show that
+\[
+  \Pr\{\text{Smith is not last}\} = \left(\frac{\lambda_1}{\lambda_1+\lambda_2}\right)^{2} + \left(\frac{\lambda_2}{\lambda_1+\lambda_2}\right)^{2}.
+\]
+\end{problem}
+\begin{solution}
+\boardplan{Goal: the chance Smith is not last.
+Route: (1) condition on who leaves first. (2) memorylessness copies that customer. (3) square each race probability.}
+\begin{enumerate}
+  \item Let $C$ be Smith, and let $A$ and $B$ be the two customers, $A$ at
+    clerk 1 and $B$ at clerk 2.
+  \item Condition on which of $A$ and $B$ leaves first:
+    \[
+      \Pr\{C\text{ not last}\} = \Pr\{C<B \mid A<B\}\Pr\{A<B\} + \Pr\{C<A \mid B<A\}\Pr\{B<A\}.
+    \]
+  \item By memorylessness, $C$ takes on the distribution of whoever finishes
+    first, so
+    \[
+      \Pr\{C\text{ not last}\} = \Pr\{A<B\}\Pr\{A<B\} + \Pr\{B<A\}\Pr\{B<A\}
+    \]
+    \[
+      = \left(\frac{\lambda_1}{\lambda_1+\lambda_2}\right)^{2} + \left(\frac{\lambda_2}{\lambda_1+\lambda_2}\right)^{2}.
+    \]
+\end{enumerate}
+\end{solution}
+
+\begin{problem}[Fifth failure time]{5.15}
+One hundred items are simultaneously put on a life test. Suppose the lifetimes
+of the individual items are independent exponential random variables with mean
+200 hours. The test will end when there have been a total of 5 failures. If
+$T$ is the time at which the test ends, find $E[T]$ and $\mathrm{Var}(T)$.
+\end{problem}
+\begin{solution}
+\boardplan{Goal: mean and variance of the fifth-failure time.
+Route: (1) each gap is exponential with a shrinking rate. (2) sum five gap means. (3) add gap variances.}
+\begin{enumerate}
+  \item Let $q=\tfrac{1}{200}$ failures per hour be the rate of one item.
+    While all $100$ items are alive the first failure arrives at rate
+    $100q=\tfrac{1}{2}$, so $E[\text{first failure}]=\tfrac{1}{2}$ hour.
+  \item Each component's lifetime is memoryless: once one component dies we
+    face the same problem with one fewer component. The $i$-th gap has rate
+    $(100-i)/200$, hence mean
+    \[
+      \mu_i=\frac{200}{100-i},\qquad i=0,\dots,4 .
+    \]
+    This holds regardless of the value each gap takes, so the gap lengths are
+    independent.
+  \item Thus $T=\sum_{i=0}^{4}X_i$ with the $X_i$ independent exponentials of
+    mean $\mu_i$, and
+    \[
+      E[T]=\sum_{i=0}^{4}\mu_i=200\left(\frac{1}{100}+\frac{1}{99}+\frac{1}{98}+\frac{1}{97}+\frac{1}{96}\right)=\frac{19210001}{1882188}\approx 10.21\ \text{hours}.
+    \]
+  \item For the variance,
+    \[
+      \operatorname{Var}(T)=E\Big[\Big(\sum_i X_i\Big)^2\Big]-\Big(E\Big[\sum_i X_i\Big]\Big)^2 .
+    \]
+  \item Expanding the square,
+    \[
+      \Big(\sum_i X_i\Big)^2=\sum_{i=0}^{4}X_i^2+\sum_{i<j}2X_iX_j .
+    \]
+  \item Taking expectations term by term, and using independence so that
+    $2E[X_iX_j]=2E[X_i]E[X_j]=2\mu_i\mu_j$ for $i\neq j$, the cross terms are
+    exactly the ones being subtracted, and cancel:
+    \[
+      \operatorname{Var}(T)=\sum_{i=0}^{4}\left(E[X_i^2]-\mu_i^2\right)=\sum_{i=0}^{4}\operatorname{Var}(X_i).
+    \]
+  \item For each exponential $X_i$ with mean $\mu_i$ the variance is
+    $\mu_i^2$, so
+    \[
+      \operatorname{Var}(T)=200^2\sum_{i=0}^{4}\left(\frac{1}{100-i}\right)^2 .
+    \]
+\end{enumerate}
+\end{solution}
+
+\begin{problem}[Tandem servers with blocking]{5.21}
+In a certain system, a customer must first be served by server 1 and then by
+server 2. The service times at server $i$ are exponential with rate $\mu_i$,
+$i=1,2$. An arrival finding server 1 busy waits in line for that server. Upon
+completion of service at server 1, a customer either enters service with
+server 2 if that server is free or else remains with server 1 (blocking any
+other customer from entering service) until server 2 is free. Customers depart
+the system after being served by server 2. Suppose that when you arrive there
+is one customer in the system and that customer is being served by server 1.
+What is the expected total time you spend in the system?
+\end{problem}
+\begin{solution}
+\boardplan{Goal: your expected total time through both servers.
+Route: (1) write the blocking excess $E[\max(0,S_2-X)]$. (2) integrate over the joint density. (3) add the two service means.}
+\begin{enumerate}
+  \item The extra time is
+    \[
+      E[\max(0,S_2-X)],\qquad S_2\sim\mathrm{Exp}(\mu_2),\ X\sim\mathrm{Exp}(\mu_1)\ \text{(independent)}.
+    \]
+  \item Integrating over the joint density,
+    \[
+      \begin{aligned}
+      &\int_0^\infty\int_x^\infty (y-x)\,\mu_2 e^{-\mu_2 y}\,\mu_1 e^{-\mu_1 x}\,dy\,dx\\
+      &\quad =\mu_1\mu_2\int_0^\infty e^{-\mu_1 x}\int_x^\infty (y-x)e^{-\mu_2 y}\,dy\,dx
+      =\frac{\mu_1}{\mu_2(\mu_1+\mu_2)}.
+      \end{aligned}
+    \]
+  \item Hence
+    \[
+      E[T]=\frac{2}{\mu_1}+\frac{1}{\mu_2}+\frac{\mu_1}{\mu_2(\mu_1+\mu_2)}.
+    \]
+    The check in Mathematica:
+    \begin{verbatim}
+Clear[mu1, mu2, x, y];
+
+(* S2 ~ Exp(mu2), X ~ Exp(mu1), independent *)
+joint = mu1 Exp[-mu1 x] mu2 Exp[-mu2 y];
+
+blocked = Integrate[(y - x) joint, {x, 0, Infinity}, {y, x, Infinity},
+  Assumptions -> mu1 > 0 && mu2 > 0]
+(* mu1/(mu2 (mu1 + mu2)) *)
+    \end{verbatim}
+\end{enumerate}
+\end{solution}
+
+\begin{problem}[Mary or Alice cost]{8.3}
+The manager of a market can hire either Mary or Alice. Mary, who gives service
+at an exponential rate of 20 customers per hour, can be hired at a rate of \$3
+per hour. Alice, who gives service at an exponential rate of 30 customers per
+hour, can be hired at a rate of \$C per hour. The manager estimates that, on
+the average, each customer's time is worth \$1 per hour and should be
+accounted for in the model. Assume customers arrive at a Poisson rate of 10 per
+hour.
+
+(a) What is the average cost per hour if Mary is hired? If Alice is hired?
+
+(b) Find $C$ if the average cost per hour is the same for Mary and Alice.
+\end{problem}
+\begin{solution}
+\boardplan{Goal: hourly cost under each hire, then the break-even wage.
+Route: (1) mean number in system $\lambda/(\mu-\lambda)$. (2) value a customer-hour at \$1. (3) add the wage and equate.}
+\begin{enumerate}
+  \item (a) For Mary, $\lambda=10$, $\mu=20$. Mean number in system is
+    \[
+      \frac{\lambda}{\mu-\lambda}=\frac{10}{10}=1.
+    \]
+    \[
+      1\text{ hour}\cdot 1\,\frac{\text{customer}}{\text{hr}}\cdot \frac{\$1}{\text{customer}}=\$1 \text{ gross profit}.
+    \]
+  \item Plus $\$3/\text{hr}$ for Mary's wage:
+    \[
+      \boxed{\$4/\text{hr}}.
+    \]
+  \item For Alice, $\lambda=10$, $\mu=30$:
+    \[
+      \frac{\lambda}{\mu-\lambda}=\frac{10}{20}=\tfrac12.
+    \]
+    \[
+      1\text{ hr}\cdot \frac{1}{2}\,\frac{\text{customers}}{\text{hr}}\cdot\frac{\$1}{\text{cust}}=\$\tfrac12.
+    \]
+    \[
+      \boxed{\tfrac12+C\ \$\text{/hr}}.
+    \]
+  \item (b) $C=3.50$ for equal cost.
+\end{enumerate}
+\end{solution}
+
+\begin{problem}[Two customers three servers]{8.13}
+Two customers move about among three servers. Upon completion of service at
+server $i$, the customer leaves that server and enters service at whichever of
+the other two servers is free. (Therefore, there are always two busy servers.)
+If the service times at server $i$ are exponential with rate $\mu_i$,
+$i=1,2,3$, what proportion of time is server $i$ idle?
+\end{problem}
+\begin{solution}
+\boardplan{Goal: idle proportion of each server.
+Route: (1) state is the idle server. (2) write the balance equations. (3) solve with the normalisation.}
+\begin{enumerate}
+  \item The state is the idle server. In state $i$, servers $j$ and $k$ are
+    busy, where $\{i,j,k\}=\{1,2,3\}$.
+  \item The rate out of state $i$ is $\mu_j+\mu_k$, and a completion at server
+    $j$ moves that customer to the free server, giving the balance equations
+    \[
+      (\pi_2+\pi_3)\mu_1=\pi_1(\mu_2+\mu_3),
+    \]
+    \[
+      (\pi_1+\pi_3)\mu_2=\pi_2(\mu_1+\mu_3),
+    \]
+    \[
+      (\pi_1+\pi_2)\mu_3=\pi_3(\mu_1+\mu_2),
+    \]
+    with normalization
+    \[
+      \pi_1+\pi_2+\pi_3=1.
+    \]
+  \item Rearranged, these are the four rows
+    \[
+      \pi_1(\mu_2+\mu_3)-\pi_2\mu_1-\pi_3\mu_1=0,
+    \]
+    \[
+      -\pi_1\mu_2+\pi_2(\mu_1+\mu_3)-\pi_3\mu_2=0,
+    \]
+    \[
+      -\pi_1\mu_3-\pi_2\mu_3+\pi_3(\mu_1+\mu_2)=0,
+    \]
+    \[
+      \pi_1+\pi_2+\pi_3=1,
+    \]
+    so the system is $A x=b$ with
+    \[
+      A=\begin{pmatrix}\mu_2+\mu_3 & -\mu_1 & -\mu_1\\ -\mu_2 & \mu_1+\mu_3 & -\mu_2\\ -\mu_3 & -\mu_3 & \mu_1+\mu_2\\ 1 & 1 & 1\end{pmatrix},\qquad b=\begin{pmatrix}0\\0\\0\\1\end{pmatrix},\qquad x=\begin{pmatrix}\pi_1\\\pi_2\\\pi_3\end{pmatrix}.
+    \]
+  \item The three balance rows have rank 2, so together with normalization the
+    system has the unique solution
+    \[
+      \pi_1=\frac{\mu_1}{\mu_1+\mu_2+\mu_3},\qquad \pi_2=\frac{\mu_2}{\mu_1+\mu_2+\mu_3},\qquad \pi_3=\frac{\mu_3}{\mu_1+\mu_2+\mu_3}.
+    \]
+  \item Solving the full $4\times 3$ system $Ax=b$ in Mathematica:
+    \begin{verbatim}
+Clear[mu1, mu2, mu3, A, b, pi];
+A = {{mu2 + mu3, -mu1, -mu1},
+     {-mu2, mu1 + mu3, -mu2},
+     {-mu3, -mu3, mu1 + mu2},
+     {1, 1, 1}};
+b = {0, 0, 0, 1};
+
+(* A is 4x3, so LinearSolve returns the least-squares solution.
+   The system is consistent, so that solution is exact. *)
+pi = Simplify[LinearSolve[A, b]]
+  Out: {mu1/(mu1 + mu2 + mu3), mu2/(mu1 + mu2 + mu3), mu3/(mu1 + mu2 + mu3)}
+
+(* Check all four rows, the redundant balance rows included. *)
+Simplify[A . pi - b]
+  Out: {0, 0, 0, 0}
+    \end{verbatim}
+  \item The residual is $A\pi-b=0$ on every row, so the full system is
+    satisfied.
+\end{enumerate}
+\end{solution}
+
+\end{document}

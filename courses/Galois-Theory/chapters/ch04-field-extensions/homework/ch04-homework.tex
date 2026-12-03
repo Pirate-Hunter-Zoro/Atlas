@@ -1,34 +1,32 @@
-\documentclass[12pt]{article}
-\usepackage{coursemacros}
+% board-engine: xelatex
+\documentclass[14pt]{extarticle}
+\usepackage{accessible}
 
 \title{Chapter 04 Homework --- Field extensions}
 \author{Mikey Ferguson}
 \date{\today}
 
-\setcounter{tocdepth}{1}
 \begin{document}
 \maketitle
+\problemnav
 
-\tableofcontents
-\newpage
-
-\begin{problem}{04.1}
+\begin{problem}[Prime degree leaves no middle field]{04.1}
   Suppose that $\degree{L}{K}$ is a prime number. What fields are there
   intermediate between $L$ and $K$?
 \end{problem}
 \begin{solution}
+\boardplan{Goal: the only intermediate fields are $L$ and $K$.
+Route: (1) lemma: degree $1$ forces $L = K$. (2) tower law on $K \subseteq M \subseteq L$. (3) the only factorisations of $p$ give $M = L$ or $M = K$.}
   \begin{enumerate}
     \item \textbf{Lemma.} If $\degree{L}{K} = 1$ then $L = K$.
-    \item If $\degree{L}{K} = 1$, that means you only need one vector of $L$
-      to span all of $L$ if you are given any coefficients in $K$. Suppose
-      $\set{\ell_{1}}$ spans $L$. Then, for every $\ell \in L$,
+    \item If $\degree{L}{K} = 1$, one vector of $L$ spans all of $L$ over $K$.
+      Suppose $\set{\ell_{1}}$ spans $L$. Then for every $\ell \in L$,
       \[
         \exists\, k \in K \text{ s.t. } k\ell_{1} = \ell .
       \]
-    \item So $k_{0}\ell_{1} = 1$ for some $k_{0} \in K$, and surely
-      $k_{0} \neq 0$, since that forces $k_{0}\ell_{1} = 0$. Hence
-      $k_{0} = \ell_{1}^{-1}$, so $\ell_{1}^{-1} \in K$, so
-      $\ell_{1} \in K$, since $K$ is a field.
+    \item So $k_{0}\ell_{1} = 1$ for some $k_{0} \in K$, and $k_{0} \neq 0$,
+      since $k_{0}\ell_{1} = 0$ otherwise. Hence $k_{0} = \ell_{1}^{-1}$, so
+      $\ell_{1}^{-1} \in K$ and $\ell_{1} \in K$, as $K$ is a field.
     \item Let $\ell \in L$. There is $k_{1}$ with $k_{1}\ell_{1} = \ell$. Both
       $k_{1}, \ell_{1} \in K$, so $\ell \in K$. Thus $L = K$.
     \item \textbf{The exercise.} Let $\degree{L}{K} = p$ be prime and let $M$ be
@@ -59,13 +57,13 @@
   \end{enumerate}
 \end{solution}
 
-\begin{problem}{04.2}
+\begin{problem}[Degree bound for a compositum]{04.2}
   Suppose that $\ext{L}{K}$ and that $K_{1}$ and $K_{2}$ are two intermediate
   fields such that $L = \adjoin{K}{K_{1}, K_{2}}$. Show that
   $\degree{L}{K} \leq \degree{K_{1}}{K}\,\degree{K_{2}}{K}$.
 \end{problem}
 
-\begin{problem}{04.3}
+\begin{problem}[Characteristic polynomial is minimal]{04.3}
   Suppose that $\ext{\adjoin{K}{\alpha}}{K}$ is a finite simple extension. For
   each $\beta$ in $\adjoin{K}{\alpha}$, let $T_{\alpha}(\beta) = \alpha\beta$.
   $T_{\alpha}$ is a linear mapping of $\adjoin{K}{\alpha}$ (considered as a
@@ -73,9 +71,12 @@
   minimal polynomial of $\alpha$ over $K$.
 \end{problem}
 \begin{solution}
+\boardplan{Goal: $\det(xI - T_{\alpha}) = \minpoly{\alpha}{K}$.
+Route: (1) work the two concrete cases to see the matrix. (2) in general both polynomials are monic of degree $n$. (3) their difference has degree $< n$ and kills $\alpha$, so it is zero.}
   \begin{enumerate}
     \item \textbf{The concrete case: $K = \QQ$, $\alpha = \sqrt{2}$, $n = 2$.}
-      In the basis $1, \alpha$ of $\adjoin{\QQ}{\sqrt{2}}$ over $\QQ$,      \[
+      In the basis $1, \alpha$ of $\adjoin{\QQ}{\sqrt{2}}$ over $\QQ$,
+      \[
         T_{\alpha}(1) = \sqrt{2}, \qquad T_{\alpha}(T_{\alpha}(1)) = 2,
         \qquad\text{so}\qquad
         T_{\alpha} = \begin{pmatrix} 0 & 2 \\ 1 & 0 \end{pmatrix}.
@@ -99,7 +100,8 @@
           = x(x^{2} - 0) - 2(1)
           = x^{3} - 2,
       \]
-      of degree $3$, with $\alpha = 2^{1/3}$ as a root.    \item \textbf{The general argument.} Write
+      of degree $3$, with $\alpha = 2^{1/3}$ as a root.
+    \item \textbf{The general argument.} Write
       $\chi(x) = \det(xI - T_{\alpha})$ and $m = \minpoly{\alpha}{K}$, and put
       $n = \degree{\adjoin{K}{\alpha}}{K}$.
     \item Then $\chi(\alpha) = 0$ and $m(\alpha) = 0$, so
@@ -112,16 +114,18 @@
   \end{enumerate}
 \end{solution}
 
-\begin{problem}{04.4}
+\begin{problem}[Inverting roots and $1+\alpha$]{04.4}
   Show that $x^{3} + 3x + 1$ is irreducible in $\polyring{\QQ}{x}$. Suppose
   that $\alpha$ is a root of $x^{3} + 3x + 1$ in $\CC$. Express $\alpha^{-1}$
   and $(1 + \alpha)^{-1}$ as linear combinations, with rational coefficients,
   of $1$, $\alpha$ and $\alpha^{2}$.
 \end{problem}
 \begin{solution}
+\boardplan{Goal: irreducibility, and both inverses in $1, \alpha, \alpha^{2}$.
+Route: (1) no rational root, so irreducible. (2) read $\alpha^{-1}$ off $f(\alpha) = 0$. (3) substitute $\beta = 1 + \alpha$ and refactor to get $\beta^{-1}$.}
   \begin{enumerate}
     \item \textbf{Irreducibility.} $f(x) = x^{3} + 3x + 1 \in \polyring{\QQ}{x}$,
-      so the possible rational roots are $\set{1, -1}$.
+      so the possible rational roots are $\set{1, -1}$, and
       \[
         f(-1) = -1 - 3 + 1 \neq 0, \qquad f(1) = 1 + 3 + 1 \neq 0 .
       \]
@@ -161,13 +165,15 @@
   \end{enumerate}
 \end{solution}
 
-\begin{problem}{04.5}
+\begin{problem}[Coprime degrees and coefficients]{04.5}
   Suppose that $\ext{\ext{\adjoin{L}{\alpha}}{L}}{K}$ and that
   $\degree{\adjoin{L}{\alpha}}{L}$ and $\degree{L}{K}$ are relatively prime.
   Show that the minimal polynomial of $\alpha$ over $L$ has its coefficients
   in $K$.
 \end{problem}
 \begin{solution}
+\boardplan{Goal: the statement is false as printed.
+Route: (1) take the tower $K = \QQ \subseteq L = \QQ(2^{1/3}) \subseteq L(2^{1/6})$. (2) degrees $3$ and $2$ are coprime. (3) the minimal polynomial $x^{2} - 2^{1/3}$ is not over $K$.}
   \begin{enumerate}
     \item As printed, 4.5 is false.
     \item Take the tower $K = \QQ$, $L = \QQ(2^{1/3})$, $\alpha = 2^{1/6}$. Then
@@ -179,44 +185,45 @@
   \end{enumerate}
 \end{solution}
 
-\begin{remark}
-  The hypothesis is what is wrong. It should compare
-  $\degree{\adjoin{K}{\alpha}}{K}$ with $\degree{L}{K}$, not
-  $\degree{\adjoin{L}{\alpha}}{L}$ with $\degree{L}{K}$: in the tower above
-  those are $6$ and $3$, which share a factor, so the repaired statement never
-  asks about this example.
-\end{remark}
+The hypothesis is what is wrong. It should compare
+$\degree{\adjoin{K}{\alpha}}{K}$ with $\degree{L}{K}$, not
+$\degree{\adjoin{L}{\alpha}}{L}$ with $\degree{L}{K}$: in the tower above
+those are $6$ and $3$, which share a factor, so the repaired statement never
+asks about this example.
 
-\begin{problem}{04.6}
+\begin{problem}[Prime degree is simple]{04.6}
   Suppose that $\degree{L}{K}$ is a prime number. Show that $\ext{L}{K}$ is
   simple.
 \end{problem}
 \begin{solution}
+\boardplan{Goal: $L = \adjoin{K}{\alpha}$ for one $\alpha$.
+Route: (1) by 4.1 only $L$ and $K$ lie between. (2) take $\alpha = \ell \notin K$. (3) $\adjoin{K}{\alpha}$ is strictly bigger than $K$, so it is $L$.}
   \begin{enumerate}
     \item $\degree{L}{K} = p$. $L$ and $K$ are the only intermediate fields
       (Exercise 4.1).
-    \item Note $\adjoin{K}{\alpha}$ is by definition the smallest subfield
-      containing $\alpha \in L$ and all $k \in K$.
-    \item Pick $\alpha = \ell$ where $\ell \notin K$, which exists since
-      $\degree{L}{K} > 1$. Note $K \subsetneq \adjoin{K}{\alpha}$.
+    \item $\adjoin{K}{\alpha}$ is the smallest subfield containing $\alpha \in L$
+      and all $k \in K$.
+    \item Pick $\alpha = \ell$ with $\ell \notin K$, which exists since
+      $\degree{L}{K} > 1$. Then $K \subsetneq \adjoin{K}{\alpha}$.
     \item So $\adjoin{K}{\alpha}$ must be $L$, the only other intermediate
       subfield between $K$ and $L$.
   \end{enumerate}
 \end{solution}
 
-\begin{problem}{04.7}
+\begin{problem}[Algebraic over a countable field]{04.7}
   Show that if $\ext{L}{K}$ is algebraic and $K$ is countable then $L$ is
   countable. Show that there exist real numbers which are transcendental over
   the rationals.
 \end{problem}
 \begin{solution}
+\boardplan{Goal: $K$ countable gives $L$ countable; hence transcendental reals exist.
+Route: (1) $\polyring{K}{x}$ is a countable union of countable sets. (2) $L$ is the countable union of the finite root sets $R_{f}$. (3) apply to $\QQ \subseteq \RR$ and contradict the uncountability of $\RR$.}
   \begin{enumerate}
     \item \textbf{First half: $K$ countable implies $\polyring{K}{x}$
       countable.} Fix $n$. A polynomial of degree exactly $n$ is a list of
-      coefficients $k_{0}, k_{1}, \dots, k_{n}$ drawn from $K$ with
-      $k_{n} \neq 0$, so the polynomials of degree exactly $n$ form a set of
-      $(n+1)$-tuples drawn from $K$, and the set of $n$-tuples drawn from a
-      countable set is countable.
+      coefficients $k_{0}, k_{1}, \dots, k_{n}$ in $K$ with $k_{n} \neq 0$, so
+      the polynomials of degree exactly $n$ form a set of $(n+1)$-tuples from
+      $K$, and the set of such tuples from a countable set is countable.
     \item The zero polynomial has no degree, so
       \[
         \polyring{K}{x}
@@ -237,10 +244,9 @@
         L = \bigcup_{\substack{f \in \polyring{K}{x} \\ f \neq 0}} R_{f},
       \]
       because $\ext{L}{K}$ is algebraic, so every $\ell \in L$ is a root of
-      some non-zero $f \in \polyring{K}{x}$ and therefore lies in that $R_{f}$.
-    \item This is a countable union of finite sets --- the index set
-      $\polyring{K}{x} \setminus \set{0}$ is countable, and finite sets are
-      countable --- and is hence countable.
+      some non-zero $f \in \polyring{K}{x}$ and so lies in that $R_{f}$.
+    \item This is a countable union of finite sets, since
+      $\polyring{K}{x} \setminus \set{0}$ is countable, and is hence countable.
     \item \textbf{Second half: a transcendental real exists.} Suppose not. Then
       every real number is algebraic over $\QQ$, that is, $\ext{\RR}{\QQ}$ is
       algebraic.
@@ -251,7 +257,7 @@
   \end{enumerate}
 \end{solution}
 
-\begin{problem}{04.8}
+\begin{problem}[Transcendental images and preimages]{04.8}
   Suppose that $\ext{L}{K}$ is an extension, that $\alpha$ is an element of
   $L$ which is transcendental over $K$, and that $f$ is a non-constant element
   of $\polyring{K}{x}$. Show that $f(\alpha)$ is transcendental over $K$. Show
@@ -259,11 +265,13 @@
   then $\beta$ is transcendental over $K$.
 \end{problem}
 \begin{solution}
+\boardplan{Goal: $f(\alpha)$ and $\beta$ are transcendental.
+Route: (1) an algebraic relation on $f(\alpha)$ composes with $f$ to one on $\alpha$. (2) an algebraic $\beta$ puts $\alpha = f(\beta)$ in a finite extension. (3) each contradicts the transcendence of $\alpha$.}
   \begin{enumerate}
-    \item \textbf{First half.} Suppose there were a non-zero
-      $g \in \polyring{K}{x}$ with $g(f(\alpha)) = 0$.
-    \item Then $\alpha$ is algebraic over $K$, since
-      $g \circ f \in \polyring{K}{x}$ and is non-zero.
+    \item \textbf{First half.} Suppose a non-zero $g \in \polyring{K}{x}$ has
+      $g(f(\alpha)) = 0$.
+    \item Then $\alpha$ is algebraic over $K$, since $g \circ f \in
+      \polyring{K}{x}$ is non-zero.
     \item But $\alpha$ is transcendental over $K$, a contradiction. Hence
       $f(\alpha)$ is transcendental over $K$.
     \item \textbf{Second half.} Suppose $\beta$ were algebraic over $K$. Then
@@ -271,8 +279,8 @@
       extension of $K$ is algebraic over $K$.
     \item Now $f = c_{n}x^{n} + \dots + c_{1}x + c_{0}$ with every $c_{i} \in K$,
       and $\adjoin{K}{\beta}$ is a field containing $K$ and $\beta$, so it is
-      closed under multiplication --- each $c_{i}\beta^{i} \in
-      \adjoin{K}{\beta}$ --- and under addition, so the sum is too. Hence
+      closed under multiplication and addition; each $c_{i}\beta^{i}$ lies in
+      it, and so does the sum. Hence
       \[
         \alpha = f(\beta) \in \adjoin{K}{\beta},
       \]
@@ -282,37 +290,41 @@
   \end{enumerate}
 \end{solution}
 
-\begin{problem}{04.9}
+\begin{problem}[Product of transcendentals]{04.9}
   Suppose that $a$ and $b$ are complex numbers which are transcendental over
   $\QQ$. Is $ab$ transcendental over $\QQ$?
 \end{problem}
 \begin{solution}
+\boardplan{Goal: no, not necessarily.
+Route: (1) take $a = \pi$, $b = 1/\pi$. (2) both are transcendental. (3) their product is $1$, a root of $x - 1$.}
   \begin{enumerate}
     \item \textbf{No.} The product of two transcendental numbers need not be
       transcendental.
     \item Take $a = \pi$ and $b = 1/\pi$. Both are transcendental over $\QQ$:
       $\pi$ by Lindemann's theorem, and $1/\pi$ by the reversal argument quoted
       above.
-    \item Their product is $ab = 1$, which is a root of $x - 1$, a non-zero
-      polynomial in $\polyring{\QQ}{x}$. So $ab$ is algebraic over $\QQ$.
+    \item Their product is $ab = 1$, a root of $x - 1$, a non-zero polynomial in
+      $\polyring{\QQ}{x}$. So $ab$ is algebraic over $\QQ$.
     \item The same thing in general: in any extension $\ext{L}{K}$, both $a$ and
       $b$ can lie outside $K$ while $ab$ lies inside it.
   \end{enumerate}
 \end{solution}
 
-\begin{problem}{04.10}
+\begin{problem}[Transcendental plus algebraic is not simple]{04.10}
   Suppose that $\ext{\adjoin{K}{\alpha, \beta}}{K}$ is an extension, that
   $\alpha$ is algebraic over $K$, but not in $K$, and that $\beta$ is
   transcendental over $K$. Show that $\ext{\adjoin{K}{\alpha, \beta}}{K}$ is
   not simple.
 \end{problem}
 \begin{solution}
+\boardplan{Goal: no single generator exists.
+Route: (1) suppose $\adjoin{K}{\gamma} = \adjoin{K}{\alpha,\beta}$. (2) $\gamma$ algebraic makes $\beta$ algebraic: impossible. (3) $\gamma$ transcendental makes it algebraic over $K$ via the tower: impossible.}
   \begin{enumerate}
     \item Suppose, for a contradiction, that the extension is simple: there is a
       single $\gamma \in \adjoin{K}{\alpha,\beta}$ with
       $\adjoin{K}{\gamma} = \adjoin{K}{\alpha,\beta}$.
-    \item Over $K$, the element $\gamma$ is either algebraic or transcendental,
-      and there is no third case, so both must be ruled out.
+    \item Over $K$, $\gamma$ is either algebraic or transcendental, and there is
+      no third case, so both must be ruled out.
     \item \textbf{Case 1: $\gamma$ algebraic over $K$.} Then
       $\degree{K(\gamma)}{K}$ is finite, and every element of a finite
       extension of $K$ is algebraic over $K$.
@@ -325,8 +337,7 @@
         K \subseteq \adjoin{K}{\alpha} \subseteq \adjoin{K}{\alpha,\gamma}.
       \]
     \item First, $\degree{K(\alpha)}{K}$ is finite, because $\alpha$ is
-      algebraic over $K$ and so has a minimal polynomial over $K$ of which it is
-      a root.
+      algebraic over $K$ and so has a minimal polynomial over $K$.
     \item Second, $\degree{K(\alpha,\gamma)}{K(\alpha)}$ is finite. Since
       $\adjoin{K}{\gamma} = \adjoin{K}{\alpha,\beta}$ we have
       $\alpha \in \adjoin{K}{\gamma}$, so
@@ -336,9 +347,9 @@
       \]
       and hence $f(\gamma) - \alpha g(\gamma) = 0$.
     \item The polynomial $f(x) - \alpha g(x)$ lies in $\polyring{K(\alpha)}{x}$
-      and is not the zero polynomial: if it were, then $f_i = \alpha g_i$ for
-      every $i$, and picking one index $i$ with $g_i \neq 0$ gives
-      $\alpha = f_i / g_i \in K$, contradicting $\alpha \notin K$.
+      and is not zero: if it were, then $f_i = \alpha g_i$ for every $i$, and
+      picking one index $i$ with $g_i \neq 0$ gives $\alpha = f_i / g_i \in K$,
+      contradicting $\alpha \notin K$.
     \item So $\gamma$ is a root of a non-zero polynomial over
       $\adjoin{K}{\alpha}$, i.e.\ $\gamma$ is algebraic over
       $\adjoin{K}{\alpha}$, and therefore has a minimal polynomial over
@@ -362,11 +373,13 @@
   \end{enumerate}
 \end{solution}
 
-\begin{problem}{04.11}
+\begin{problem}[Algebraicity is needed for Theorem 4.8]{04.11}
   Show that the condition that $\ext{L}{K}$ is algebraic cannot be dropped
   from Theorem 4.8.
 \end{problem}
 \begin{solution}
+\boardplan{Goal: a non-algebraic extension where Theorem 4.8 fails.
+Route: (1) take $L = \adjoin{K}{t}$, $t$ transcendental, and $\tau$ sending $t$ to $t^{2}$. (2) suppose $t = f(t^{2})/g(t^{2})$. (3) compare parities of powers of $t$.}
   \begin{enumerate}
     \item Let $L = \adjoin{K}{t}$ with $t$ transcendental over $K$, and let
       $\tau : L \to L$ be given by
@@ -381,8 +394,8 @@
         \qquad\text{so}\qquad
         f(t^{2}) = t\,g(t^{2}).
       \]
-    \item Every non-zero term of $f(t^{2})$ carries an even power of $t$.
-      Similarly, every term of $t\,g(t^{2})$ carries an odd power of $t$.
+    \item Every non-zero term of $f(t^{2})$ carries an even power of $t$;
+      every term of $t\,g(t^{2})$ carries an odd power of $t$.
     \item Since $t$ is transcendental over $K$, two polynomial expressions in
       $t$ are equal only when their coefficients agree power by power. No even
       power on the left can be matched by an odd power on the right, so all

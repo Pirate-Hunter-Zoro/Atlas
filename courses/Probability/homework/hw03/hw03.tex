@@ -1,300 +1,312 @@
-\documentclass[12pt]{article}
-\usepackage{coursemacros}
+% board-engine: xelatex
+\documentclass[14pt]{extarticle}
+\usepackage{accessible}
 
 \title{Homework 03}
 \author{Mikey Ferguson}
 \date{\today}
 
-\setcounter{tocdepth}{1}
 \begin{document}
 \maketitle
+\problemnav
 
-\tableofcontents
-\newpage
-
-\begin{problem}{1}
-  If $X$ and $Y$ are both discrete, show that
-  \[
-    \sum_{x} p_{X \mid Y}(x \mid y) = 1
-  \]
-  for all $y$ such that $p_Y(y) > 0$.
+\begin{problem}[Conditional masses sum to one]{1}
+If $X$ and $Y$ are both discrete, show that
+\[
+  \sum_{x} p_{X \mid Y}(x \mid y) = 1
+\]
+for all $y$ such that $p_Y(y) > 0$.
 \end{problem}
 \begin{solution}
-  \begin{enumerate}
-    \item Fix $y$ with $p_Y(y) > 0$. By the chain rule,
-      \[
-        p(x,y) = p_X(x)\,p_{Y \mid X}(y \mid x).
-      \]
-    \item Divide by the marginal:
-      \[
-        \sum_{x} p_{X \mid Y}(x \mid y)
-          = \frac{1}{p_Y(y)} \sum_{x} p_X(x)\,p_{Y \mid X}(y \mid x)
-          = \frac{1}{p_Y(y)} \sum_{x} p(x,y)
-          = \frac{p_Y(y)}{p_Y(y)} = 1. \qedsymbol
-      \]
-  \end{enumerate}
+\boardplan{Goal: show the conditional masses of $X$ add to one at each $y$.
+Route: (1) fix $y$, write the chain rule. (2) divide by the marginal. (3) those masses sum to $p_Y(y)$.}
+\begin{enumerate}
+  \item Fix $y$ with $p_Y(y) > 0$. By the chain rule,
+    \[
+      p(x,y) = p_X(x)\,p_{Y \mid X}(y \mid x).
+    \]
+  \item Divide by the marginal:
+    \[
+      \sum_{x} p_{X \mid Y}(x \mid y)
+        = \frac{1}{p_Y(y)} \sum_{x} p_X(x)\,p_{Y \mid X}(y \mid x)
+        = \frac{1}{p_Y(y)} \sum_{x} p(x,y)
+        = \frac{p_Y(y)}{p_Y(y)} = 1. \qedsymbol
+    \]
+\end{enumerate}
 \end{solution}
 
-\begin{problem}{7}
-  Suppose $p(x,y,z)$, the joint probability mass function of the random variables
-  $X$, $Y$ and $Z$, is given by
-  \[
-    \begin{array}{ll}
-      p(1,1,1) = \tfrac{1}{8},  & p(2,1,1) = \tfrac{1}{4},\\[2pt]
-      p(1,1,2) = \tfrac{1}{8},  & p(2,1,2) = \tfrac{3}{16},\\[2pt]
-      p(1,2,1) = \tfrac{1}{16}, & p(2,2,1) = 0,\\[2pt]
-      p(1,2,2) = 0,             & p(2,2,2) = \tfrac{1}{4}.
-    \end{array}
-  \]
-  What is $\EEc{X}{Y = 2}$? What is $\EEc{X}{Y = 2, Z = 1}$?
+\begin{problem}[Two conditional expectations]{7}
+Suppose $p(x,y,z)$, the joint probability mass function of the random variables
+$X$, $Y$ and $Z$, is given by
+\[
+  \begin{array}{ll}
+    p(1,1,1) = \tfrac{1}{8},  & p(2,1,1) = \tfrac{1}{4},\\[2pt]
+    p(1,1,2) = \tfrac{1}{8},  & p(2,1,2) = \tfrac{3}{16},\\[2pt]
+    p(1,2,1) = \tfrac{1}{16}, & p(2,2,1) = 0,\\[2pt]
+    p(1,2,2) = 0,             & p(2,2,2) = \tfrac{1}{4}.
+  \end{array}
+\]
+What is $\EEc{X}{Y = 2}$? What is $\EEc{X}{Y = 2, Z = 1}$?
 \end{problem}
 \begin{solution}
-  \begin{enumerate}
-    \item The cells with $y = 2$ are $p(1,2,1) = \tfrac{1}{16}$, $p(1,2,2) = 0$,
-      $p(2,2,1) = 0$, $p(2,2,2) = \tfrac14$, so
-      \[
-        p_{X,Y}(1,2) = \tfrac{1}{16}, \qquad p_{X,Y}(2,2) = \tfrac{4}{16}, \qquad p_Y(2) = \tfrac{5}{16}.
-      \]
-    \item Normalise to get the conditional:
-      \[
-        p_{X \mid Y}(1 \mid 2) = 0.2, \qquad p_{X \mid Y}(2 \mid 2) = 0.8.
-      \]
-    \item Hence
-      \[
-        \EEc{X}{Y = 2} = 0.2 \cdot 1 + 0.8 \cdot 2 = 1.8.
-      \]
-    \item Adding $Z = 1$ leaves $p(1,2,1) = \tfrac{1}{16}$ and $p(2,2,1) = 0$.
-      All the mass is on $X = 1$, so
-      \[
-        \EEc{X}{Y = 2,\, Z = 1} = 1.
-      \]
-  \end{enumerate}
+\boardplan{Goal: both conditional means of $X$.
+Route: (1) sum the $y = 2$ cells. (2) normalise for $\EEc{X}{Y=2}$. (3) restrict to $Z = 1$.}
+\begin{enumerate}
+  \item The cells with $y = 2$ are $p(1,2,1) = \tfrac{1}{16}$, $p(1,2,2) = 0$,
+    $p(2,2,1) = 0$, $p(2,2,2) = \tfrac14$, so
+    \[
+      p_{X,Y}(1,2) = \tfrac{1}{16}, \qquad p_{X,Y}(2,2) = \tfrac{4}{16}, \qquad p_Y(2) = \tfrac{5}{16}.
+    \]
+  \item Normalise to get the conditional:
+    \[
+      p_{X \mid Y}(1 \mid 2) = 0.2, \qquad p_{X \mid Y}(2 \mid 2) = 0.8.
+    \]
+  \item Hence
+    \[
+      \EEc{X}{Y = 2} = 0.2 \cdot 1 + 0.8 \cdot 2 = 1.8.
+    \]
+  \item Adding $Z = 1$ leaves $p(1,2,1) = \tfrac{1}{16}$ and $p(2,2,1) = 0$.
+    All the mass is on $X = 1$, so
+    \[
+      \EEc{X}{Y = 2,\, Z = 1} = 1.
+    \]
+\end{enumerate}
 \end{solution}
 
-\begin{problem}{9/10}
-  The sheet assigns either one of these.
+\begin{problem}[Independence leaves the mean]{9/10}
+The sheet assigns either one of these.
 
-  \textbf{9.} Show in the discrete case that if $X$ and $Y$ are independent, then
-  \[
-    \EEc{X}{Y = y} = \EE{X} \qquad \text{for all } y.
-  \]
+\textbf{9.} Show in the discrete case that if $X$ and $Y$ are independent, then
+\[
+  \EEc{X}{Y = y} = \EE{X} \qquad \text{for all } y.
+\]
 
-  \textbf{10.} Suppose $X$ and $Y$ are independent continuous random variables.
-  Show that
-  \[
-    \EEc{X}{Y = y} = \EE{X} \qquad \text{for all } y.
-  \]
+\textbf{10.} Suppose $X$ and $Y$ are independent continuous random variables.
+Show that
+\[
+  \EEc{X}{Y = y} = \EE{X} \qquad \text{for all } y.
+\]
 \end{problem}
 \begin{solution}
-  \begin{enumerate}
-    \item Fix $y$ with $p_Y(y) > 0$. Independence gives $p(x,y) = p_X(x)\,p_Y(y)$.
-    \item Divide by the marginal:
-      \[
-        p_{X \mid Y}(x \mid y) = \frac{p_X(x)\,p_Y(y)}{p_Y(y)} = p_X(x).
-      \]
-    \item Then
-      \[
-        \EEc{X}{Y = y} = \sum_{x} x\, p_X(x) = \EE{X}. \qedsymbol
-      \]
-  \end{enumerate}
+\boardplan{Goal: independence makes the conditional mean of $X$ equal the unconditional one.
+Route: (1) fix $y$, factor the joint. (2) divide by the marginal. (3) the conditional mass is $p_X$.}
+\begin{enumerate}
+  \item Fix $y$ with $p_Y(y) > 0$. Independence gives $p(x,y) = p_X(x)\,p_Y(y)$.
+  \item Divide by the marginal:
+    \[
+      p_{X \mid Y}(x \mid y) = \frac{p_X(x)\,p_Y(y)}{p_Y(y)} = p_X(x).
+    \]
+  \item Then
+    \[
+      \EEc{X}{Y = y} = \sum_{x} x\, p_X(x) = \EE{X}. \qedsymbol
+    \]
+\end{enumerate}
 \end{solution}
 
-\begin{problem}{12}
-  The joint density of $X$ and $Y$ is given by
-  \[
-    f(x,y) = \frac{e^{-x/y} e^{-y}}{y}, \qquad 0 < x < \infty,\ \ 0 < y < \infty.
-  \]
-  Show $\EEc{X}{Y = y} = y$.
+\begin{problem}[Conditional mean from a density]{12}
+The joint density of $X$ and $Y$ is given by
+\[
+  f(x,y) = \frac{e^{-x/y} e^{-y}}{y}, \qquad 0 < x < \infty,\ \ 0 < y < \infty.
+\]
+Show $\EEc{X}{Y = y} = y$.
 \end{problem}
 \begin{solution}
-  \begin{enumerate}
-    \item Fix $y > 0$. The marginal of $Y$ is
-      \[
-        f_Y(y) = \frac{e^{-y}}{y}\int_0^{\infty} e^{-x/y}\,dx
-               = \frac{e^{-y}}{y}\Bigl[-y e^{-x/y}\Bigr]_0^{\infty} = e^{-y}.
-      \]
-    \item The conditional expectation is
-      \[
-        \EEc{X}{Y = y} = \int_0^{\infty} x\,\frac{f(x,y)}{f_Y(y)}\,dx
-          = \frac{1}{y} \int_0^{\infty} x e^{-x/y}\,dx.
-      \]
-    \item Integrate by parts with $u = x$, $dv = e^{-x/y}\,dx$, $v = -y e^{-x/y}$:
-      \[
-        \EEc{X}{Y = y}
-          = \frac{1}{y}\left( \Bigl[-x y e^{-x/y}\Bigr]_0^{\infty}
-              + \Bigl[-y^2 e^{-x/y}\Bigr]_0^{\infty} \right)
-          = \frac{1}{y}\bigl(0 + y^2\bigr) = y,
-      \]
-      where $\lim_{x\to\infty} xy\,e^{-x/y} = 0$ by L'H\^opital. \qedsymbol
-  \end{enumerate}
+\boardplan{Goal: the conditional mean of $X$ at $y$ is $y$.
+Route: (1) integrate out $x$ for $f_Y$. (2) form the conditional density. (3) integrate $x$ by parts.}
+\begin{enumerate}
+  \item Fix $y > 0$. The marginal of $Y$ is
+    \[
+      f_Y(y) = \frac{e^{-y}}{y}\int_0^{\infty} e^{-x/y}\,dx
+             = \frac{e^{-y}}{y}\Bigl[-y e^{-x/y}\Bigr]_0^{\infty} = e^{-y}.
+    \]
+  \item The conditional expectation is
+    \[
+      \EEc{X}{Y = y} = \int_0^{\infty} x\,\frac{f(x,y)}{f_Y(y)}\,dx
+        = \frac{1}{y} \int_0^{\infty} x e^{-x/y}\,dx.
+    \]
+  \item Integrate by parts with $u = x$, $dv = e^{-x/y}\,dx$, $v = -y e^{-x/y}$:
+    \[
+      \EEc{X}{Y = y}
+        = \frac{1}{y}\left( \Bigl[-x y e^{-x/y}\Bigr]_0^{\infty}
+            + \Bigl[-y^2 e^{-x/y}\Bigr]_0^{\infty} \right)
+        = \frac{1}{y}\bigl(0 + y^2\bigr) = y,
+    \]
+    where $\lim_{x\to\infty} xy\,e^{-x/y} = 0$ by L'H\^opital. \qedsymbol
+\end{enumerate}
 \end{solution}
 
-\begin{problem}{22}
-  Suppose that independent trials, each of which is equally likely to have any of
-  $m$ possible outcomes, are performed until the same outcome occurs $k$
-  consecutive times. If $N$ denotes the number of trials, show that
-  \[
-    \EE{N} = \frac{m^{k} - 1}{m - 1}.
-  \]
+\begin{problem}[Expected run of $k$ repeats]{22}
+Suppose that independent trials, each of which is equally likely to have any of
+$m$ possible outcomes, are performed until the same outcome occurs $k$
+consecutive times. If $N$ denotes the number of trials, show that
+\[
+  \EE{N} = \frac{m^{k} - 1}{m - 1}.
+\]
 \end{problem}
 \begin{solution}
-  \begin{enumerate}
-    \item \emph{Base, $k = 1$.} $N_1 = 1 = \frac{m - 1}{m - 1}$.
-    \item \emph{Step.} Assume $\EE{N_n} = \frac{m^n - 1}{m - 1}$ and let
-      $\mu = \EE{N_{n+1}}$. Condition on the trial after the run first reaches
-      length $n$: it matches with probability $\frac1m$, and otherwise, with
-      probability $\frac{m-1}{m}$, it starts a new run of length $1$, so we are
-      back where we started:
-      \[
-        \mu = \frac{1}{m}\left( \frac{m^n - 1}{m - 1} + 1 \right)
-            + \frac{m - 1}{m}\left( \frac{m^n - 1}{m - 1} + \mu \right).
-      \]
-    \item Collect $\mu$ on the left and multiply by $m$:
-      \[
-        \mu = \frac{m^n - 1}{m - 1} + 1 + (m^n - 1)
-            = \frac{(m^n - 1)\,m + m - 1}{m - 1}
-            = \frac{m^{n+1} - 1}{m - 1}. \qedsymbol
-      \]
-  \end{enumerate}
+\boardplan{Goal: expected waiting time for $k$ equal outcomes in a row.
+Route: (1) base case $k = 1$. (2) condition on the trial after a run of length $n$. (3) solve the recursion.}
+\begin{enumerate}
+  \item \emph{Base, $k = 1$.} $N_1 = 1 = \frac{m - 1}{m - 1}$.
+  \item \emph{Step.} Assume $\EE{N_n} = \frac{m^n - 1}{m - 1}$ and let
+    $\mu = \EE{N_{n+1}}$. Condition on the trial after the run first reaches
+    length $n$: it matches with probability $\frac1m$, and otherwise, with
+    probability $\frac{m-1}{m}$, it starts a new run of length $1$, so we are
+    back where we started:
+    \[
+      \mu = \frac{1}{m}\left( \frac{m^n - 1}{m - 1} + 1 \right)
+          + \frac{m - 1}{m}\left( \frac{m^n - 1}{m - 1} + \mu \right).
+    \]
+  \item Collect $\mu$ on the left and multiply by $m$:
+    \[
+      \mu = \frac{m^n - 1}{m - 1} + 1 + (m^n - 1)
+          = \frac{(m^n - 1)\,m + m - 1}{m - 1}
+          = \frac{m^{n+1} - 1}{m - 1}. \qedsymbol
+    \]
+\end{enumerate}
 \end{solution}
 
-\begin{problem}{31}
-  Each element in a sequence of binary data is either $1$ with probability $p$
-  or $0$ with probability $1 - p$. A maximal subsequence of consecutive values
-  having identical outcomes is called a \emph{run}. For instance, if the outcome
-  sequence is $1,1,0,1,1,1,0$, the first run is of length $2$, the second is of
-  length $1$, and the third is of length $3$.
+\begin{problem}[Expected length of runs]{31}
+Each element in a sequence of binary data is either $1$ with probability $p$
+or $0$ with probability $1 - p$. A maximal subsequence of consecutive values
+having identical outcomes is called a \emph{run}. For instance, if the outcome
+sequence is $1,1,0,1,1,1,0$, the first run is of length $2$, the second is of
+length $1$, and the third is of length $3$.
 
-  (a) Find the expected length of the first run.
+(a) Find the expected length of the first run.
 
-  (b) Find the expected length of the second run.
+(b) Find the expected length of the second run.
 \end{problem}
 \begin{solution}
-  \begin{enumerate}
-    \item Let $L_1, L_2$ be the first and second run lengths. The geometric
-      mean is $\sum_{i\ge1} i\,q^{i-1}(1-q) = \frac{1}{1-q}$.
-    \item \emph{(a)} A first run of length $i$ is $i$ zeros then a one, or $i$
-      ones then a zero:
-      \[
-        \EE{L_1} = \sum_{i=1}^{\infty} i\big((1-p)^i p + p^i(1-p)\big)
-                 = (1-p)\cdot\frac{1}{p} + p\cdot\frac{1}{1-p}
-                 = \frac{1-p}{p} + \frac{p}{1-p}.
-      \]
-    \item \emph{(b)} The second run's symbol is the opposite of the first's:
-      \[
-        P(L_2 = i) = p^2 (1-p)^{i-1} + (1-p)^2 p^{i-1}.
-      \]
-    \item Hence
-      \[
-        \EE{L_2} = p\sum_{i=1}^{\infty} i(1-p)^{i-1} p + (1-p)\sum_{i=1}^{\infty} i\,p^{i-1}(1-p)
-                 = \frac{p}{p} + \frac{1-p}{1-p} = 2.
-      \]
-  \end{enumerate}
+\boardplan{Goal: expected lengths of the first and second runs.
+Route: (1) geometric mean. (2) sum over first-run lengths. (3) the second run has the opposite symbol.}
+\begin{enumerate}
+  \item Let $L_1, L_2$ be the first and second run lengths. The geometric
+    mean is $\sum_{i\ge1} i\,q^{i-1}(1-q) = \frac{1}{1-q}$.
+  \item \emph{(a)} A first run of length $i$ is $i$ zeros then a one, or $i$
+    ones then a zero:
+    \[
+      \EE{L_1} = \sum_{i=1}^{\infty} i\big((1-p)^i p + p^i(1-p)\big)
+               = (1-p)\cdot\frac{1}{p} + p\cdot\frac{1}{1-p}
+               = \frac{1-p}{p} + \frac{p}{1-p}.
+    \]
+  \item \emph{(b)} The second run's symbol is the opposite of the first's:
+    \[
+      P(L_2 = i) = p^2 (1-p)^{i-1} + (1-p)^2 p^{i-1}.
+    \]
+  \item Hence
+    \[
+      \EE{L_2} = p\sum_{i=1}^{\infty} i(1-p)^{i-1} p + (1-p)\sum_{i=1}^{\infty} i\,p^{i-1}(1-p)
+               = \frac{p}{p} + \frac{1-p}{1-p} = 2.
+    \]
+\end{enumerate}
 \end{solution}
 
-\begin{problem}{37}
-  A manuscript is sent to a typing firm consisting of typists $A$, $B$ and $C$.
-  If it is typed by $A$, then the number of errors made is a Poisson random
-  variable with mean $2.6$; if typed by $B$, then the number of errors is a
-  Poisson random variable with mean $3$; and if typed by $C$, then it is a
-  Poisson random variable with mean $3.4$. Let $X$ denote the number of errors
-  in the typed manuscript. Assume that each typist is equally likely to do the
-  work.
+\begin{problem}[Typing errors mean and variance]{37}
+A manuscript is sent to a typing firm consisting of typists $A$, $B$ and $C$.
+If it is typed by $A$, then the number of errors made is a Poisson random
+variable with mean $2.6$; if typed by $B$, then the number of errors is a
+Poisson random variable with mean $3$; and if typed by $C$, then it is a
+Poisson random variable with mean $3.4$. Let $X$ denote the number of errors
+in the typed manuscript. Assume that each typist is equally likely to do the
+work.
 
-  (a) Find $\EE{X}$.
+(a) Find $\EE{X}$.
 
-  (b) Find $\Var(X)$.
+(b) Find $\Var(X)$.
 \end{problem}
 \begin{solution}
-  \begin{enumerate}
-    \item Let the typist be $A$, $B$ or $C$, each with probability $\tfrac13$;
-      the means are $\lambda = 2.6, 3, 3.4$.
-    \item \emph{(a)}
-      \[
-        \EE{X} = \tfrac13(2.6 + 3 + 3.4) = 3.
-      \]
-    \item \emph{(b)} Given the typist, $X$ is Poisson, so
-      $\EE{X^2 \mid \cdot} = \lambda + \lambda^2$:
-      \[
-        \EE{X^2} = \tfrac13\big[(2.6 + 2.6^2) + (3 + 9) + (3.4 + 3.4^2)\big] = \tfrac{908}{75}.
-      \]
-    \item Therefore
-      \[
-        \Var(X) = \tfrac{908}{75} - 9 = \tfrac{233}{75} \approx 3.11.
-      \]
-  \end{enumerate}
+\boardplan{Goal: mean and variance of the error count.
+Route: (1) average the Poisson means. (2) second moments are $\lambda + \lambda^2$. (3) subtract the mean squared.}
+\begin{enumerate}
+  \item Let the typist be $A$, $B$ or $C$, each with probability $\tfrac13$;
+    the means are $\lambda = 2.6, 3, 3.4$.
+  \item \emph{(a)}
+    \[
+      \EE{X} = \tfrac13(2.6 + 3 + 3.4) = 3.
+    \]
+  \item \emph{(b)} Given the typist, $X$ is Poisson, so
+    $\EE{X^2 \mid \cdot} = \lambda + \lambda^2$:
+    \[
+      \EE{X^2} = \tfrac13\big[(2.6 + 2.6^2) + (3 + 9) + (3.4 + 3.4^2)\big] = \tfrac{908}{75}.
+    \]
+  \item Therefore
+    \[
+      \Var(X) = \tfrac{908}{75} - 9 = \tfrac{233}{75} \approx 3.11.
+    \]
+\end{enumerate}
 \end{solution}
 
-\begin{problem}{40}
-  A prisoner is trapped in a cell containing three doors. The first door leads
-  to a tunnel that returns him to his cell after two days of travel. The second
-  leads to a tunnel that returns him to his cell after three days of travel. The
-  third door leads immediately to freedom.
+\begin{problem}[Prisoner with three doors]{40}
+A prisoner is trapped in a cell containing three doors. The first door leads
+to a tunnel that returns him to his cell after two days of travel. The second
+leads to a tunnel that returns him to his cell after three days of travel. The
+third door leads immediately to freedom.
 
-  (a) Assuming that the prisoner will always select doors $1$, $2$ and $3$ with
-  probabilities $0.5$, $0.3$, $0.2$, what is the expected number of days until
-  he reaches freedom?
+(a) Assuming that the prisoner will always select doors $1$, $2$ and $3$ with
+probabilities $0.5$, $0.3$, $0.2$, what is the expected number of days until
+he reaches freedom?
 
-  (b) Assuming that the prisoner is always equally likely to choose among those
-  doors that he has not used, what is the expected number of days until he
-  reaches freedom? (In this version, for instance, if the prisoner initially
-  tries door $1$, then when he returns to the cell, he will now select only from
-  doors $2$ and $3$.)
+(b) Assuming that the prisoner is always equally likely to choose among those
+doors that he has not used, what is the expected number of days until he
+reaches freedom?
 
-  (c) For parts (a) and (b) find the variance of the number of days until the
-  prisoner reaches freedom.
+(c) For parts (a) and (b) find the variance of the number of days until the
+prisoner reaches freedom.
 \end{problem}
 \begin{solution}
-  \begin{enumerate}
-    \item Let $X$ be the days until freedom and $D$ the first door.
-    \item \emph{(a)} Given $D=1$, $X \sim 2 + X$; given $D=2$, $X \sim 3 + X$;
-      given $D=3$, $X = 0$. With $\mu = \EE{X}$:
-      \[
-        \mu = 0.5(2+\mu) + 0.3(3+\mu) \iff 0.2\mu = 1.9 \iff \mu = 9.5 \text{ days}.
-      \]
-    \item \emph{(b)} After door 1 he picks door 2 or 3 with probability
-      $\tfrac12$ each; symmetrically after door 2:
-      \[
-        \mu = \tfrac13\left(2 + \tfrac12\cdot 3\right) + \tfrac13\left(3 + \tfrac12\cdot 2\right) + \tfrac13\cdot 0
-            = 2.5 \text{ days}.
-      \]
-    \item \emph{(c)} Let $S = \EE{X^2}$. For (a), conditioning on the first door
-      as for $\mu$:
-      \[
-        S = 0.5\,\EE{(2+X)^2} + 0.3\,\EE{(3+X)^2} + 0.2\cdot 0.
-      \]
-    \item Expanding each square and using linearity:
-      \[
-        (2+X)^2 = 4 + 2\cdot 2X + X^2 = 4 + 4X + X^2 \implies \EE{(2+X)^2} = 4 + 4\mu + S,
-      \]
-      \[
-        (3+X)^2 = 9 + 2\cdot 3X + X^2 = 9 + 6X + X^2 \implies \EE{(3+X)^2} = 9 + 6\mu + S.
-      \]
-    \item So
-      \[
-        S = 0.5(4 + 4\mu + S) + 0.3(9 + 6\mu + S) \iff 0.2S = 4.7 + 3.8\mu = 40.8 \iff S = 204,
-      \]
-      \[
-        \Var(X) = 204 - 9.5^2 = 113.75.
-      \]
-    \item For (b), each path's probability is the product of its door choices:
-      \[
-        P(X=5) = \tfrac13\cdot\tfrac12\cdot 2 = \tfrac13 \quad (\text{doors } 1,2,3 \text{ or } 2,1,3),
-      \]
-      \[
-        P(X=2) = \tfrac13\cdot\tfrac12 = \tfrac16 \quad (\text{doors } 1,3), \qquad
-        P(X=3) = \tfrac13\cdot\tfrac12 = \tfrac16 \quad (\text{doors } 2,3),
-      \]
-      \[
-        P(X=0) = \tfrac13 \quad (\text{door } 3).
-      \]
-    \item Then
-      \[
-        S = \tfrac13\cdot 25 + \tfrac16\cdot 4 + \tfrac16\cdot 9 = \tfrac{21}{2},
-        \qquad
-        \Var(X) = \tfrac{21}{2} - \tfrac{25}{4} = \tfrac{17}{4}.
-      \]
-  \end{enumerate}
+\boardplan{Goal: mean and variance of the days to freedom, both door rules.
+Route: (1) first-step equations for the mean. (2) condition the second moment. (3) enumerate paths for (b).}
+\begin{enumerate}
+  \item Let $X$ be the days until freedom and $D$ the first door.
+  \item \emph{(a)} Given $D=1$, $X \sim 2 + X$; given $D=2$, $X \sim 3 + X$;
+    given $D=3$, $X = 0$. With $\mu = \EE{X}$:
+    \[
+      \mu = 0.5(2+\mu) + 0.3(3+\mu) \iff 0.2\mu = 1.9 \iff \mu = 9.5 \text{ days}.
+    \]
+  \item \emph{(b)} After door 1 he picks door 2 or 3 with probability
+    $\tfrac12$ each; symmetrically after door 2:
+    \[
+      \mu = \tfrac13\left(2 + \tfrac12\cdot 3\right) + \tfrac13\left(3 + \tfrac12\cdot 2\right) + \tfrac13\cdot 0
+          = 2.5 \text{ days}.
+    \]
+  \item \emph{(c)} Let $S = \EE{X^2}$. For (a), conditioning on the first door
+    as for $\mu$:
+    \[
+      S = 0.5\,\EE{(2+X)^2} + 0.3\,\EE{(3+X)^2} + 0.2\cdot 0.
+    \]
+  \item Expanding each square and using linearity:
+    \[
+      (2+X)^2 = 4 + 2\cdot 2X + X^2 = 4 + 4X + X^2 \implies \EE{(2+X)^2} = 4 + 4\mu + S,
+    \]
+    \[
+      (3+X)^2 = 9 + 2\cdot 3X + X^2 = 9 + 6X + X^2 \implies \EE{(3+X)^2} = 9 + 6\mu + S.
+    \]
+  \item So
+    \[
+      S = 0.5(4 + 4\mu + S) + 0.3(9 + 6\mu + S) \iff 0.2S = 4.7 + 3.8\mu = 40.8 \iff S = 204,
+    \]
+    \[
+      \Var(X) = 204 - 9.5^2 = 113.75.
+    \]
+  \item For (b), each path's probability is the product of its door choices:
+    \[
+      P(X=5) = \tfrac13\cdot\tfrac12\cdot 2 = \tfrac13 \quad (\text{doors } 1,2,3 \text{ or } 2,1,3),
+    \]
+    \[
+      P(X=2) = \tfrac13\cdot\tfrac12 = \tfrac16 \quad (\text{doors } 1,3), \qquad
+      P(X=3) = \tfrac13\cdot\tfrac12 = \tfrac16 \quad (\text{doors } 2,3),
+    \]
+    \[
+      P(X=0) = \tfrac13 \quad (\text{door } 3).
+    \]
+  \item Then
+    \[
+      S = \tfrac13\cdot 25 + \tfrac16\cdot 4 + \tfrac16\cdot 9 = \tfrac{21}{2},
+      \qquad
+      \Var(X) = \tfrac{21}{2} - \tfrac{25}{4} = \tfrac{17}{4}.
+    \]
+\end{enumerate}
 \end{solution}
 
 \end{document}

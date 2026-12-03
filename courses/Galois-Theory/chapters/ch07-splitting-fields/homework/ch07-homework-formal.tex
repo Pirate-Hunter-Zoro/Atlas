@@ -1,0 +1,969 @@
+% board-engine: pdflatex
+\documentclass[11pt]{article}
+\usepackage{formal}
+\title{Chapter 07 Homework --- The Galois correspondence and cyclotomic fields (Problems 13--23)}
+\author{Mike Ferguson}
+\date{\today}
+
+\begin{document}
+\maketitle
+\problemnav
+
+\textbf{Standing assumptions.} For a finite Galois extension $K/F$, the maps $H\mapsto K^H$ and $L\mapsto \operatorname{Gal}(K/L)$ are mutually inverse, inclusion-reversing bijections between the subgroups of $\operatorname{Gal}(K/F)$ and the intermediate fields of $K/F$, with $[K:K^H]=|H|$. Also $L/F$ is Galois exactly when $\operatorname{Gal}(K/L)$ is normal in $\operatorname{Gal}(K/F)$, and then $\operatorname{Gal}(L/F)\cong \operatorname{Gal}(K/F)/\operatorname{Gal}(K/L)$. Always $\zeta_n=e^{2\pi i/n}$, and all fields are subfields of $\CC$ unless stated otherwise.
+
+\textbf{Bird's eye view.} 13: cyclic case, subfields totally ordered. 14: the worked $n=7$ lattice. 15: the real subfield, degree $\varphi(n)/2$. 16: Galois is not transitive. 17: the $D_4$ model of $x^4-2$. 18: the Gauss sum and the quadratic subfield. 19: every quadratic field is cyclotomic. 20--21: $|\operatorname{Gal}(K/F)|\le[K:F]$, two proofs. 22: the fundamental theorem. 23: cyclotomic polynomials and irreducibility.
+
+\begin{problem}[Subfields of $\QQ(\zeta_p)$]{13}
+  Let $p$ be an odd prime, $\zeta=\zeta_p$, $K=\QQ(\zeta)$ and $G=\operatorname{Gal}(K/\QQ)$.
+  \begin{enumerate}[label=(\alph*)]
+    \item Show that $G$ is cyclic of order $p-1$.
+    \item Show that for each divisor $d$ of $p-1$ there is exactly one intermediate field $K_d$ with $[K_d:\QQ]=d$, and that every such $K_d$ is Galois over $\QQ$ with cyclic Galois group.
+    \item Take $p=13$. Check that $2$ is a primitive root modulo $13$, and use it to list every subgroup of $(\ZZ/13\ZZ)^\times$ together with the degree over $\QQ$ of the corresponding fixed field.
+    \item Let $H\le G$ be the subgroup of index $d$, viewed inside $(\ZZ/p\ZZ)^\times$, and set $\eta_H=\sum_{a\in H}\zeta^a$ (a \emph{Gaussian period}). Show that $K_d=\QQ(\eta_H)$. \emph{Hint:} $\zeta,\zeta^2,\dots,\zeta^{p-1}$ is a $\QQ$-basis of $K$.
+  \end{enumerate}
+\end{problem}
+\begin{solution}
+\boardplan{Goal: $K_d=\QQ(\eta_H)$ for the coset periods, all $d$.\\
+Route: (1) $G$ cyclic by a primitive root, so one $K_d$ each $d$, all Galois.\\
+(2) Periods on distinct cosets are distinct via $\Phi_p$-divisibility.\\
+(3) The degree-$d$ polynomial $m$ of the periods is irreducible, so $\QQ(\eta_H)=K_d$.}
+\textbf{(a)}
+\begin{enumerate}
+  \item The minimal polynomial of $\zeta$ over $\QQ$ is
+  \[ \Phi_p(x)=\sum_{i=1}^{p}x^{i-1}=x^{p-1}+\dots+x+1, \]
+  with roots $\zeta,\zeta^2,\dots,\zeta^{p-1}$. Each $\sigma\in G$ sends $\zeta$ to a root, and each root $\zeta^k$, $k\in\{1,\dots,p-1\}$, has exactly one $\sigma_k\in G$ with $\sigma_k(\zeta)=\zeta^k$. Hence $|G|=p-1$.
+  \item Since $(\ZZ/p\ZZ)^\times$ is cyclic, take a primitive root $g$ modulo $p$. The automorphism $\sigma_g$ with $\sigma_g(\zeta)=\zeta^g$ satisfies $\sigma_g^{\,j}(\zeta)=\zeta^{g^j}$, and $\sigma_g^{\,p-1}(\zeta)=\zeta^{g^{p-1}}=\zeta$ by Fermat's little theorem.
+  \item For $\sigma_k\in G$ the element $k$ is $g^n\bmod p$ for some $n$, so $\sigma_g^{\,n}(\zeta)=\zeta^{g^n}=\zeta^k=\sigma_k(\zeta)$. An element of $G$ is determined by its value at $\zeta$, so $\sigma_g^{\,n}=\sigma_k$. Thus $G=\langle\sigma_g\rangle$ is cyclic of order $p-1$.
+\end{enumerate}
+
+\textbf{(b)}
+\begin{enumerate}
+  \item A subgroup $H\le G$ has index $[G:H]=|G|/|H|$, so the subgroup of order $(p-1)/d$ has index $d$.
+  \item The fixed field is $K^H=\{k\in K:\sigma(k)=k \text{ for every }\sigma\in H\}$, and $[K:K^H]=|H|$.
+  \item A cyclic group has exactly one subgroup of each order dividing its order. So $G$ has one subgroup $H$ of order $(p-1)/d$, whose fixed field $K^H=K_d$ is the unique one, with $[K_d:\QQ]=d$.
+  \item Every subgroup of a cyclic group is normal, so $H\unlhd G$ and $K_d=K^H$ is Galois over $\QQ$ with group $G/H$, a quotient of $G$ and therefore cyclic.
+\end{enumerate}
+
+\textbf{(d)} \emph{The case $p=13$, $d=2$.} Let $H=\{1,3,4,9,10,12\}$ be the nonzero squares mod $13$ and $N=\{2,5,6,7,8,11\}$ the nonsquares, with $\eta_H=\sum_{a\in H}\zeta^a$ and $\eta_N=\sum_{b\in N}\zeta^b$.
+\begin{enumerate}
+  \item Since $3\in H$ and $H$ is a subgroup, multiplication by $3$ permutes $H$, so $\sigma_3(\eta_H)=\eta_H$. Since $2\notin H$, $\sigma_2(\eta_H)=\eta_N$: the exponents $2,6,8,18,20,24$ reduce to $2,6,8,5,7,11$, which is $N$. And $\sigma_2^2=\sigma_4$ with $4\in H$, so $\sigma_2^2(\eta_H)=\eta_H$. The stabilizer of $\eta_H$ is exactly $H$, and its orbit is $\{\eta_H,\eta_N\}$.
+  \item The periods are distinct. If $\eta_H=\eta_N$, the difference has coefficient $+1$ on $\zeta^a$ for $a\in H$ and $-1$ for $a\in N$; these twelve rational coefficients are not all zero, so the difference cannot vanish, since $\zeta,\dots,\zeta^{12}$ is a $\QQ$-basis of $K$.
+  \item The orbit has size $[G:H]=2$, so $[\QQ(\eta_H):\QQ]=2$. Since $H$ fixes $\eta_H$, $\QQ(\eta_H)\subseteq K^H$, and both have degree $2$ over $\QQ$; hence $\QQ(\eta_H)=K^H=K_2$, which proves the claim for $p=13$, $d=2$.
+  \item The case also gives $\eta_H+\eta_N=-1$, since $H\cup N=\{1,\dots,12\}$ and $\sum_{i=1}^{12}\zeta^i=-1$; and $3N=N$ because $3\in H$. For the product, $m_0=0$ and $m_1=3$; the map $(a,b)\mapsto(2b,2a)$ sends $S_t$ one-to-one onto $S_{2t}$ with inverse $(c,d)\mapsto(7d,7c)$, so $m_{2t}=m_t$. Since $2$ has order $12$ mod $13$, every nonzero $t$ has $m_t=3$, accounting for the $36$ pairs. Hence $\eta_H\eta_N=3\sum_{i=1}^{12}\zeta^i=-3$, and $\eta_H,\eta_N$ are the roots of $x^2+x-3$.
+  \item \emph{General $H$ of index $d$.} Let $\eta_H=\sum_{a\in H}\zeta^{a}$ and, for a coset $aH$, write $\eta_{aH}=\sum_{h\in H}\zeta^{ah}$, so $\sigma_a(\eta_H)=\eta_{aH}$.
+  \item \emph{The periods are distinct.} Suppose $\eta_{aH}=\eta_{bH}$ with $aH\ne bH$, and let
+  \[ P(x)=\sum_{h\in H}x^{ah}-\sum_{h\in H}x^{bh}. \]
+  Then $P(\zeta)=0$, with coefficients $+1$ on $aH$, $-1$ on $bH$, and $0$ elsewhere. Since $\Phi_p$ is the minimal polynomial of $\zeta$, $\Phi_p$ divides $P$; both have degree at most $p-1$, so $P=c\,\Phi_p$. The cosets $aH$ and $bH$ are disjoint and nonempty, so $P$ has a coefficient $+1$ and a coefficient $-1$; hence $P\ne0$ and $c\ne0$. But every coefficient of $c\,\Phi_p$ equals $c$, which cannot be both $+1$ and $-1$. So distinct cosets give distinct periods.
+  \item Let $m(x)=\prod_{aH\in G/H}(x-\eta_{aH})$, whose coefficients are the elementary symmetric functions of the periods. Each $\sigma\in G$ permutes the periods, so it fixes every coefficient, and they lie in $K^{G}$. Since $K/\QQ$ is Galois, $[K:K^{G}]=|G|=p-1$, so $K^{G}=\QQ$. Hence $m\in\QQ[x]$ is monic of degree $d$ with $m(\eta_H)=0$.
+  \item Suppose $m=fg$ with $f,g\in\QQ[x]$ monic of positive degree, and let $\alpha$ be a period with $f(\alpha)=0$. Every period is $\sigma(\alpha)$ for some $\sigma\in G$, and an automorphism fixing $\QQ$ commutes with evaluation of a rational-coefficient polynomial, so $f(\sigma(\alpha))=\sigma(f(\alpha))=0$: every period is a root of $f$. Hence $\deg f\ge d$, while $f\mid m$ gives $\deg f\le d$. So $f=m$, $g$ is constant, and $m$ is irreducible over $\QQ$.
+  \item Therefore $[\QQ(\eta_H):\QQ]=d$. Since $H$ fixes $\eta_H$, $\QQ(\eta_H)\subseteq K^{H}=K_d$, and both have degree $d$ over $\QQ$, so $\QQ(\eta_H)=K_d$.
+\end{enumerate}
+\end{solution}
+
+\begin{problem}[Lattice for $\QQ(\zeta_7)$]{14}
+  Let $\zeta=\zeta_7$ and $K=\QQ(\zeta)$.
+  \begin{enumerate}[label=(\alph*)]
+    \item Show that $3$ is a primitive root modulo $7$, and deduce that $\operatorname{Gal}(K/\QQ)=\langle\sigma\rangle$ where $\sigma(\zeta)=\zeta^3$.
+    \item Let $\alpha=\zeta+\zeta^2+\zeta^4$ and $\beta=\zeta^3+\zeta^5+\zeta^6$. Show that $\alpha+\beta=-1$ and $\alpha\beta=2$, and deduce that the unique quadratic subfield of $K$ is $\QQ(\sqrt{-7})$.
+    \item Let $\eta=\zeta+\zeta^{-1}=2\cos(2\pi/7)$. Show that the minimal polynomial of $\eta$ over $\QQ$ is $x^3+x^2-2x-1$, and that $\QQ(\eta)$ is the unique cubic subfield of $K$.
+    \item Draw the lattice of intermediate fields of $K/\QQ$, and beside it the lattice of subgroups of $\operatorname{Gal}(K/\QQ)$ drawn \emph{upside down} (trivial subgroup at the top). Label every edge with the degree or index it represents, and match each subgroup with its fixed field.
+  \end{enumerate}
+\end{problem}
+\begin{solution}
+\boardplan{Goal: the full lattice for $\QQ(\zeta_7)$, degrees $2$ and $3$.\\
+Route: (1) $3$ generates $(\ZZ/7)^\times$, so $G=\langle\sigma\rangle$.\\
+(2) $x^2+x+2$ gives $2\sin$: the quadratic $\QQ(\sqrt{-7})$.\\
+(3) elementary symmetric functions of $\eta$ give $x^3+x^2-2x-1$; draw both lattices.}
+\textbf{(a)}
+\begin{enumerate}
+  \item The cyclic subgroups of the residues modulo $7$ are
+  \[
+  \langle 2\rangle=\{2,4,1\},\qquad \langle 3\rangle=\{3,2,6,4,5,1\},\qquad \langle 5\rangle=\{5,4,6,2,3,1\}.
+  \]
+  So $2$ has order $3$ and $3$, $5$ have order $6$.
+  \item Take $\sigma(\zeta)=\zeta^{3}$. Since $3$ has order $6$, the powers $\sigma,\sigma^{2},\dots,\sigma^{6}$ send $\zeta$ to $\zeta^{3},\zeta^{2},\zeta^{6},\zeta^{4},\zeta^{5},\zeta^{1}$, which are the six elements $\sigma_{3},\sigma_{2},\sigma_{6},\sigma_{4},\sigma_{5},\sigma_{1}$ of $\operatorname{Gal}(K/\QQ)$. Hence $\langle\sigma\rangle=\operatorname{Gal}(K/\QQ)$.
+\end{enumerate}
+
+\textbf{(b)}
+\begin{enumerate}
+  \item $\alpha$ and $\beta$ list each of $\zeta,\zeta^{2},\dots,\zeta^{6}$ exactly once, so
+  \[
+  \alpha+\beta=\zeta+\zeta^{2}+\cdots+\zeta^{6}=-1,
+  \]
+  because $\zeta$ is a root of $\Phi_7=x^{6}+x^{5}+\cdots+x+1$ and $\zeta\neq1$.
+  \item Expanding $\alpha\beta$ gives nine products, with exponents reduced modulo $7$:
+  \[
+  \zeta^{4},\ \zeta^{6},\ 1,\ \zeta^{5},\ 1,\ \zeta,\ 1,\ \zeta^{2},\ \zeta^{3}.
+  \]
+  Three are $\zeta^{7}=1$, and the other six are $\alpha+\beta$. Hence
+  \[
+  \alpha\beta=3+(\alpha+\beta)=3-1=2.
+  \]
+  \item Since $\alpha+\beta=-1$ and $\alpha\beta=2$, the monic quadratic with roots $\alpha,\beta$ is
+  \[
+  (x-\alpha)(x-\beta)=x^{2}-(\alpha+\beta)x+\alpha\beta=x^{2}+x+2.
+  \]
+  With $a=1$, $b=1$, $c=2$, the quadratic formula gives
+  \[
+  x=\frac{-1\pm\sqrt{1-8}}{2}=\frac{-1\pm\sqrt{-7}}{2},
+  \]
+  so the roots are $\frac{-1+\sqrt{-7}}{2}$ and $\frac{-1-\sqrt{-7}}{2}$. Either may be called $\alpha$; the root with positive imaginary part matches the positive sum of sines in $\alpha=\zeta+\zeta^{2}+\zeta^{4}$. Since $\sqrt{-7}\notin\QQ$, the polynomial is irreducible and $\QQ(\alpha)=\QQ(\sqrt{-7})$ has degree $2$ over $\QQ$.
+  \item $\QQ(\sqrt{-7})$ is the only subfield of $K$ of degree $2$ over $\QQ$. By (a), $G=\langle\sigma\rangle$ is cyclic of order $6$, and a cyclic group has at most one subgroup of a given order; so $G$ has exactly one subgroup of order $3$, namely $\{e,\sigma^{2},\sigma^{4}\}$. A subfield $L$ with $[L:\QQ]=2$ corresponds to a subgroup $H\le G$ with $|H|=3$. Only one such $H$ exists, so only one such field, and $\QQ(\sqrt{-7})$ is it.
+\end{enumerate}
+
+\textbf{(c)}
+\begin{enumerate}
+  \item The six values $\sigma^{k}(\eta)$, with exponents reduced modulo $7$, are
+  \[
+  \sigma^{0}(\eta)=\zeta+\zeta^{6},\quad
+  \sigma^{1}(\eta)=\zeta^{3}+\zeta^{4},\quad
+  \sigma^{2}(\eta)=\zeta^{2}+\zeta^{5},
+  \]
+  \[
+  \sigma^{3}(\eta)=\zeta^{6}+\zeta,\quad
+  \sigma^{4}(\eta)=\zeta^{4}+\zeta^{3},\quad
+  \sigma^{5}(\eta)=\zeta^{5}+\zeta^{2}.
+  \]
+  The rule is $\sigma^{k}(\zeta)=\zeta^{3^{k}}$ with $3^{k}$ reduced modulo $7$; since $3^{3}=27\equiv6$, $\sigma^{3}(\zeta)=\zeta^{6}$. And $\sigma^{k}(\eta)=\sigma^{k}(\zeta)+(\sigma^{k}(\zeta))^{-1}$.
+  \item The list collapses to three elements, each twice: $\eta=\zeta+\zeta^{6}$ at $k=0,3$; $\zeta^{3}+\zeta^{4}$ at $k=1,4$; $\zeta^{2}+\zeta^{5}$ at $k=2,5$. So the stabilizer of $\eta$ is $\{\sigma^{0},\sigma^{3}\}$ of order $2$, and $[\QQ(\eta):\QQ]=6/2=3$. The three distinct values are the conjugates of $\eta$.
+  \item The conjugates contain each of $\zeta,\zeta^{2},\dots,\zeta^{6}$ once, so
+  \[
+  \eta+\sigma(\eta)+\sigma^{2}(\eta)=\zeta+\zeta^{2}+\cdots+\zeta^{6}=-1,
+  \]
+  because $\zeta$ is a root of $\Phi_7=x^{6}+\cdots+x+1$ and $\zeta\ne1$. The sum of the roots is $-1$, so the coefficient of $x^{2}$ in the cubic is $1$.
+  \item The first pairwise product is
+  \[
+  \eta\,\sigma(\eta)=(\zeta+\zeta^{6})(\zeta^{3}+\zeta^{4})=\zeta^{4}+\zeta^{5}+\zeta^{9}+\zeta^{10}=\zeta^{2}+\zeta^{3}+\zeta^{4}+\zeta^{5},
+  \]
+  four distinct powers, so no terms combine.
+  \item The second is
+  \[
+  \eta\,\sigma^{2}(\eta)=(\zeta+\zeta^{6})(\zeta^{2}+\zeta^{5})=\zeta^{3}+\zeta^{6}+\zeta^{8}+\zeta^{11}=\zeta+\zeta^{3}+\zeta^{4}+\zeta^{6},
+  \]
+  and the third is
+  \[
+  \sigma(\eta)\,\sigma^{2}(\eta)=(\zeta^{3}+\zeta^{4})(\zeta^{2}+\zeta^{5})=\zeta^{5}+\zeta^{8}+\zeta^{6}+\zeta^{9}=\zeta+\zeta^{2}+\zeta^{5}+\zeta^{6}.
+  \]
+  \item Adding term by term, each of $\zeta,\zeta^{2},\dots,\zeta^{6}$ occurs twice, so
+  \[
+  \eta\sigma(\eta)+\eta\sigma^{2}(\eta)+\sigma(\eta)\sigma^{2}(\eta)=2(\zeta+\zeta^{2}+\cdots+\zeta^{6})=-2,
+  \]
+  and the coefficient of $x$ is $-2$.
+  \item The product of all three is
+  \[
+  \begin{aligned}
+  \eta\eta_1\eta_2&=(\zeta+\zeta^{6})(\zeta^{5}+\zeta+\zeta^{6}+\zeta^{2})\\
+  &=\zeta^{6}+\zeta^{2}+1+\zeta^{3}+\zeta^{4}+1+\zeta^{5}+\zeta\\
+  &=2+(\zeta+\zeta^{2}+\cdots+\zeta^{6})=2-1=1.
+  \end{aligned}
+  \]
+  Two of the eight products are $\zeta^{7}=1$; the other six are $\zeta,\zeta^{2},\dots,\zeta^{6}$, whose sum is $-1$. So the constant term is $-1$, and the minimal polynomial is
+  \[
+  x^{3}-(\eta+\sigma(\eta)+\sigma^{2}(\eta))x^{2}+(\eta\sigma(\eta)+\eta\sigma^{2}(\eta)+\sigma(\eta)\sigma^{2}(\eta))x-\eta\sigma(\eta)\sigma^{2}(\eta)
+  =x^{3}+x^{2}-2x-1.
+  \]
+  \item For the uniqueness, let $L\subseteq K$ have $[L:\QQ]=3$ and let $N$ be the subgroup of $G$ fixing $L$. Then
+  \[
+  [L:\QQ]=[G:N]=3.
+  \]
+  Only one subgroup of $G$ has index $3$, namely $H=\langle\sigma^{3}\rangle=\{\sigma_1,\sigma_6\}$, so $N=H$ and $L=K^{H}=\QQ(\eta)$. Hence every cubic subfield of $K$ is $\QQ(\eta)$.
+\end{enumerate}
+
+\textbf{(d)}
+\begin{center}
+\begin{tikzpicture}[scale=1, every node/.style={inner sep=2pt}, font=\small]
+  \node (K) at (0,3)      {$\QQ(\zeta_{7})$};
+  \node (P) at (-2.8,1.5) {$\QQ(\zeta_{7}+\zeta_{7}^{-1})$};
+  \node (R) at (2.8,1.5)  {$\QQ(\sqrt{-7})$};
+  \node (Q) at (0,0)      {$\QQ$};
+  \draw (K) -- node[above left] {$2$} (P);
+  \draw (K) -- node[above right] {$3$} (R);
+  \draw (P) -- node[below left] {$3$} (Q);
+  \draw (R) -- node[below right] {$2$} (Q);
+
+  \node (S1) at (7.6,2.7)  {$\langle\sigma_{1}\rangle$};
+  \node (S6) at (5.6,0.8)  {$\langle\sigma_{6}\rangle$};
+  \node (S2) at (9.6,0.8)  {$\langle\sigma_{2}\rangle$};
+  \node (S3) at (7.6,-1.0) {$\langle\sigma_{3}\rangle=\operatorname{Gal}(\QQ(\zeta_{7})/\QQ)$};
+  \draw (S1) -- node[above left] {index $2$} (S6);
+  \draw (S1) -- node[above right] {index $3$} (S2);
+  \draw (S6) -- node[below left] {index $3$} (S3);
+  \draw (S2) -- node[below right] {index $2$} (S3);
+
+  \draw[dashed] (K) -- (S1);
+  \draw[dashed] (P) -- (S6);
+  \draw[dashed] (R) -- (S2);
+  \draw[dashed] (Q) -- (S3);
+  \node[font=\scriptsize] at (0,-0.55) {fixed by all of $\operatorname{Gal}(\QQ(\zeta_{7})/\QQ)$};
+\end{tikzpicture}
+\end{center}
+\end{solution}
+
+\begin{problem}[Real subfield of a cyclotomic field]{15}
+  Let $n\ge3$, $\zeta=\zeta_n$, $K=\QQ(\zeta)$, and $K^+=\QQ(\zeta+\zeta^{-1})$.
+  \begin{enumerate}[label=(\alph*)]
+    \item Show that complex conjugation restricts to an automorphism $c$ of $K$ with $c(\zeta)=\zeta^{-1}$, and that $c$ has order $2$.
+    \item Show that $\zeta$ is a root of $x^2-(\zeta+\zeta^{-1})x+1\in K^+[x]$, and deduce that $K^+=K^{\langle c\rangle}=K\cap\RR$ and $[K:K^+]=2$.
+    \item Deduce that $[K^+:\QQ]=\varphi(n)/2$ and that $K^+=\QQ(\cos(2\pi/n))$.
+    \item Take $n=5$. Show that $K^+=\QQ(\sqrt5)$, and deduce the exact value $\cos(2\pi/5)=\tfrac14(\sqrt5-1)$.
+  \end{enumerate}
+\end{problem}
+\begin{solution}
+\boardplan{Goal: $K^+=K\cap\RR$, degree $\varphi(n)/2$, and $K^+=\QQ(\sqrt5)$ for $n=5$.\\
+Route: (1) $x^2-sx+1$ is an irreducible quadratic over $K^+$, so $[K:K^+]=2$.\\
+(2) $c$ fixes $K^+$ only, so $K^+=K^{\langle c\rangle}=K\cap\RR$.\\
+(3) degree $\varphi(n)/2$; for $n=5$ solve $s^2+s-1=0$.}
+\textbf{(b)}
+\begin{enumerate}
+  \item Write $s=\zeta+\zeta^{-1}$. Since $\zeta^{-1}\zeta=1$, substituting $x=\zeta$ gives
+  \[
+  \zeta^{2}-s\zeta+1=\zeta^{2}-\zeta^{2}-\zeta^{-1}\zeta+1=0.
+  \]
+  Both coefficients $s$ and $1$ lie in $K^{+}=\QQ(s)$, so this is a monic quadratic over $K^{+}$ with root $\zeta$. Its coefficients are real: $s=2\cos(2\pi/n)$ is real, and every element of $K^{+}=\QQ(s)$ is a rational function of $s$ with rational coefficients.
+  \item So every element of $K^{+}$ is real, while $\zeta\notin\RR$ for $n\ge3$, hence $\zeta\notin K^{+}$. Let $m$ be the minimal polynomial of $\zeta$ over $K^{+}$. Then $m$ divides $x^{2}-sx+1$, so $\deg m\le2$, and $\deg m\ne1$ because a root of a linear polynomial over $K^{+}$ lies in $K^{+}$. Thus $\deg m=2$, $m=x^{2}-sx+1$, and $[K:K^{+}]=2$.
+  \item For the fixed field: $c$ fixes every real and rational number, in particular $s$, so it fixes all of $K^{+}=\QQ(s)$, giving $K^{+}\subseteq K^{\langle c\rangle}$. Conversely, $K^{+}$ contains the coefficients of $m$, so $\zeta$ satisfies a monic quadratic over $K^{\langle c\rangle}$ and $[K:K^{\langle c\rangle}]\le2$. That index is not $1$: if $K^{\langle c\rangle}=K$ then $c$ is the identity, but $c(\zeta)=\zeta^{-1}\ne\zeta$ because $\zeta^{2}\ne1$ for $n\ge3$. The tower $K^{+}\subseteq K^{\langle c\rangle}\subseteq K$ gives
+  \[
+  2=[K:K^{+}]=[K:K^{\langle c\rangle}]\,[K^{\langle c\rangle}:K^{+}],
+  \]
+  and the first factor is $2$, so the second is $1$ and $K^{\langle c\rangle}=K^{+}$.
+  \item Finally $K^{+}=K\cap\RR$, by two inclusions. $K^{+}=\QQ(s)\subseteq\RR$ because the generator is real, and $K^{+}\subseteq K$ is plain, so $K^{+}\subseteq K\cap\RR$. For the reverse, an $x\in K\cap\RR$ satisfies $c(x)=x$, so $x\in K^{\langle c\rangle}=K^{+}$. Hence $K^{+}=K\cap\RR$.
+\end{enumerate}
+
+\textbf{(c)}
+\begin{enumerate}
+  \item The degree tower is $[K:\QQ]=[K:K^{+}][K^{+}:\QQ]$, with $[K:\QQ]=\varphi(n)$ and $[K:K^{+}]=2$, so
+  \[
+  [K^{+}:\QQ]=\frac{\varphi(n)}{2}.
+  \]
+  \item And $K^{+}=\QQ(\zeta+\zeta^{-1})$ with $\zeta+\zeta^{-1}=2\cos(2\pi/n)$, so
+  \[
+  \QQ(2\cos(2\pi/n))=\QQ(\cos(2\pi/n)).
+  \]
+\end{enumerate}
+
+\textbf{(d)}
+\begin{enumerate}
+  \item With $n=5$, $\zeta^{-1}=\zeta^{4}$, so
+  \[
+  s=\zeta+\zeta^{-1}=\zeta+\zeta^{4}=2\cos(2\pi/5).
+  \]
+  \item Squaring,
+  \[
+  s^{2}=\zeta^{2}+2\zeta^{5}+\zeta^{8}=\zeta^{2}+2+\zeta^{3},
+  \]
+  so $\zeta^{3}+\zeta^{2}=s^{2}-1$, while $\zeta^{4}+\zeta=s$. The relation $\zeta^{4}+\zeta^{3}+\zeta^{2}+\zeta+1=0$ becomes
+  \[
+  s+(s^{2}-1)=0,
+  \]
+  that is $s^{2}+s-1=0$, with roots $\tfrac{-1\pm\sqrt5}{2}$.
+  \item The element $s$ is the plus root. Since $2\pi/5$ lies in the first quadrant, $2\cos(2\pi/5)>0$, so $s>0$, while $\tfrac{-1-\sqrt5}{2}<0$. Hence
+  \[
+  s=\frac{-1+\sqrt5}{2},\qquad \cos(2\pi/5)=\frac{s}{2}=\frac{\sqrt5-1}{4}.
+  \]
+  \item For the field, $s=\tfrac{-1+\sqrt5}{2}\in\QQ(\sqrt5)$, so $K^{+}=\QQ(s)\subseteq\QQ(\sqrt5)$. Conversely $\sqrt5=2s+1$, so $\sqrt5\in K^{+}$ and $\QQ(\sqrt5)\subseteq K^{+}$. Therefore $K^{+}=\QQ(\sqrt5)$.
+\end{enumerate}
+\end{solution}
+
+\begin{problem}[Galois is not transitive]{16}
+  Let $\alpha=\sqrt[4]{2}\in\RR$.
+  \begin{enumerate}[label=(\alph*)]
+    \item Show that $[\QQ(\alpha):\QQ]=4$ and that $\QQ(\sqrt2)$ is an intermediate field.
+    \item Show that $\QQ(\sqrt2)/\QQ$ and $\QQ(\alpha)/\QQ(\sqrt2)$ are both Galois.
+    \item Show that $\QQ(\alpha)/\QQ$ is \emph{not} Galois, in two ways: by computing $\Aut(\QQ(\alpha)/\QQ)$, and by exhibiting an irreducible polynomial over $\QQ$ with a root in $\QQ(\alpha)$ that does not split there.
+    \item Find the smallest extension of $\QQ(\alpha)$ that is Galois over $\QQ$, and compute its degree.
+  \end{enumerate}
+\end{problem}
+\begin{solution}
+\boardplan{Goal: $\QQ(\alpha)/\QQ$ is not Galois; the Galois closure is $\QQ(\alpha,i)$ of degree $8$.\\
+Route: (1) Eisenstein gives $[\QQ(\alpha):\QQ]=4$; each step is Galois.\\
+(2) $\pm\alpha i\notin\QQ(\alpha)$, so $|\operatorname{Gal}|\le2<4$.\\
+(3) normality forces all four roots and $i$ into any Galois $L$.}
+\textbf{(a)}
+\begin{enumerate}
+  \item $x^{4}-2$ is irreducible over $\QQ$ by Eisenstein at $p=2$, so the minimal polynomial of $\alpha$ has degree $4$ and
+  \[
+  [\QQ(\alpha):\QQ]=4.
+  \]
+  \item Also $\sqrt[4]{2}\cdot\sqrt[4]{2}=\sqrt2\in\QQ(\alpha)$, so
+  \[
+  \QQ(\sqrt2)\subseteq\QQ(\alpha).
+  \]
+\end{enumerate}
+
+\textbf{(b)}
+\begin{enumerate}
+  \item \emph{$\QQ(\sqrt2)$ over $\QQ$.} The polynomial $x^{2}-2$ has roots $\pm\sqrt2$, and
+  \[
+  \QQ(-\sqrt2,\sqrt2)=\QQ(\sqrt2)
+  \]
+  since $-\sqrt2\in\QQ(\sqrt2)$.
+  \item \emph{$\QQ(\alpha)$ over $\QQ(\sqrt2)$.} The polynomial $x^{2}-\sqrt2$ has roots $\sqrt[4]{2}$ and $-\sqrt[4]{2}$, which are $\alpha$ and $-\alpha$, and each lies in $\QQ(\alpha)$. Hence
+  \[
+  \QQ(\alpha,-\alpha)=\QQ(\alpha).
+  \]
+\end{enumerate}
+
+\textbf{(c)}
+\begin{enumerate}
+  \item \emph{First way.} The roots of $x^{4}-2$ are $\pm\alpha$ and $\pm\alpha i$. The first two lie in $\QQ(\alpha)$ and the last two do not. So
+  \[
+  |\operatorname{Gal}(\QQ(\alpha)/\QQ)|\le 2!=2,
+  \]
+  and
+  \[
+  2<4=[\QQ(\alpha):\QQ],
+  \]
+  so $\QQ(\alpha)/\QQ$ is not Galois.
+  \item \emph{Second way.} $x^{4}-2\in\QQ[x]$, but $\pm\sqrt[4]{2}\,i=\pm\alpha i\notin\QQ(\alpha)$, so $\QQ(\alpha)/\QQ$ is not Galois.
+\end{enumerate}
+
+\textbf{(d)}
+\begin{enumerate}
+  \item The splitting field of $x^{4}-2$ is $\QQ(\alpha,i)$: it is generated by $\alpha$ and $i$, and the four roots $\pm\alpha,\pm i\alpha$ all lie in it. So $\QQ(\alpha,i)$ is Galois over $\QQ$, and it remains to show it is the smallest such field containing $\QQ(\alpha)$.
+  \item For the degree, the tower $\QQ\subseteq\QQ(\alpha)\subseteq\QQ(\alpha,i)$ gives
+  \[
+  [\QQ(\alpha,i):\QQ]=[\QQ(\alpha,i):\QQ(\alpha)]\,[\QQ(\alpha):\QQ]=2\cdot4=8.
+  \]
+  The second factor is $4$ from (a). The first is $2$: $i$ satisfies $x^{2}+1\in\QQ(\alpha)[x]$, and $i\notin\QQ(\alpha)$ because $\QQ(\alpha)\subseteq\RR$, so $x^{2}+1$ is the minimal polynomial of $i$ over $\QQ(\alpha)$.
+  \item The same total appears through $\QQ(i)$. Since $[\QQ(i):\QQ]=2$ with minimal polynomial $x^{2}+1$, the tower $\QQ\subseteq\QQ(i)\subseteq\QQ(\alpha,i)$ gives $[\QQ(\alpha,i):\QQ(i)]=8/2=4$, so $4\cdot2=8$ as well.
+  \item Now let $L$ be Galois over $\QQ$ with $\QQ(\alpha)\subseteq L$. $x^{4}-2$ is irreducible over $\QQ$ by Eisenstein at $2$, so it is the minimal polynomial of $\alpha$. A Galois extension is normal, so $L$ contains every root in $\CC$ of the minimal polynomial over $\QQ$ of each of its elements. Applied to $\alpha$, this puts all four roots $\pm\alpha,\pm i\alpha$ of $x^{4}-2$ in $L$; in particular $i\alpha\in L$.
+  \item Also $\alpha\in L$ and $\alpha\ne0$, so $\alpha^{-1}\in L$, hence
+  \[
+  i=i\alpha\cdot\alpha^{-1}\in L.
+  \]
+  With $\alpha$ and $i$ both in $L$, $\QQ(\alpha,i)\subseteq L$. So every Galois extension of $\QQ$ containing $\QQ(\alpha)$ contains $\QQ(\alpha,i)$, and $\QQ(\alpha,i)$ is one. Therefore it is the smallest such extension, of degree $8$.
+\end{enumerate}
+\end{solution}
+
+\begin{problem}[Galois group of $x^4-2$]{17}
+  \textit{The Galois group of $x^4-2$}\par
+  Let $\alpha=\sqrt[4]{2}$ and $E=\QQ(\alpha,i)$, so $[E:\QQ]=8$ by Problem 16.
+  \begin{enumerate}[label=(\alph*)]
+    \item Show that there is a $\sigma\in\operatorname{Gal}(E/\QQ)$ with $\sigma(\alpha)=i\alpha$ and $\sigma(i)=i$, and let $\tau$ be complex conjugation. Show that $\sigma$ has order $4$, that $\tau$ has order $2$, and that $\tau\sigma\tau^{-1}=\sigma^{-1}$. Conclude $\operatorname{Gal}(E/\QQ)\cong D_4$, the symmetries of a square.
+    \item The three subgroups of order $4$ are $\langle\sigma\rangle$, $\langle\sigma^2,\tau\rangle$ and $\langle\sigma^2,\sigma\tau\rangle$. Show their fixed fields are $\QQ(i)$, $\QQ(\sqrt2)$ and $\QQ(\sqrt{-2})$ respectively.
+    \item The five subgroups of order $2$ are $\langle\sigma^2\rangle$, $\langle\tau\rangle$, $\langle\sigma^2\tau\rangle$, $\langle\sigma\tau\rangle$ and $\langle\sigma^3\tau\rangle$. Show that their fixed fields are $\QQ(i,\sqrt2)$, $\QQ(\alpha)$, $\QQ(i\alpha)$, $\QQ((1+i)\alpha)$ and $\QQ((1-i)\alpha)$ respectively. \emph{Hint:} it is enough to check that each listed field is fixed by the subgroup and has degree $4$ over $\QQ$; for the last two, look at the images under $\langle\sigma\rangle$.
+    \item Draw the lattice of all ten intermediate fields of $E/\QQ$. Which of them are Galois over $\QQ$? Reconcile your answer with Problem 16.
+  \end{enumerate}
+\end{problem}
+\begin{solution}
+\boardplan{Goal: $\operatorname{Gal}(E/\QQ)\cong D_4$, fixed fields, and the full lattice.\\
+Route: (1) $\sigma\colon\alpha\mapsto i\alpha$ has order $4$; $\tau\sigma\tau^{-1}=\sigma^{-1}$.\\
+(2) each subgroup fixes the listed field of the right degree, so it is $E^H$.\\
+(3) draw the lattice; a field is Galois iff its subgroup is normal.}
+\textbf{(a)}
+\begin{enumerate}
+  \item For existence, $\alpha$ and $i\alpha$ are both roots of $x^{4}-2$. Put $K=\QQ(i)$, so $E=K(\alpha)$ is the splitting field of $x^{4}-2$ over $K$ and
+  \[
+  [K(\alpha):K]=\frac{[E:\QQ]}{[\QQ(i):\QQ]}=\frac{8}{2}=4.
+  \]
+  The polynomial $x^{4}-2$ is monic of degree $4$ over $K$, vanishes at $\alpha$, and is therefore the minimal polynomial of $\alpha$ over $K$. Corollary 2 of Theorem 7.5 gives $\sigma\in\operatorname{Aut}(E/K)$ with $\sigma(\alpha)=i\alpha$. It fixes $K$ and $\QQ$, so it lies in $\operatorname{Gal}(E/\QQ)$.
+  \item Now $\sigma^{4}(\alpha)=i^{4}\alpha=\alpha$ and $\sigma^{4}(i)=i$, and $\alpha,i$ generate $E$, so $\sigma^{4}=e$. Since
+  \[
+  \sigma^{2}(\alpha)=i^{2}\alpha=-\alpha,
+  \]
+  $\sigma^{2}\ne e$, so $|\sigma|=4$.
+  \item Complex conjugation $\tau$ satisfies $\tau^{2}=e$, and $\tau\ne e$ because $\tau(i)=-i$; hence $|\tau|=2$. As $\tau^{-1}=\tau$,
+  \[
+  \tau\sigma\tau^{-1}(i)=\tau\sigma(-i)=\tau(-i)=i=\sigma^{-1}(i),
+  \]
+  and
+  \[
+  \tau\sigma\tau^{-1}(i\alpha)=\tau\sigma(-i\alpha)=\tau\bigl(\sigma(-i)\sigma(\alpha)\bigr)=\tau\bigl((-i)(i\alpha)\bigr)=\tau(\alpha)=\alpha=\sigma^{-1}(i\alpha).
+  \]
+  The elements $i$ and $i\alpha$ generate $E$, because $\alpha=(i\alpha)/i$, so $\tau\sigma\tau^{-1}=\sigma^{-1}$.
+  \item Every word in $\sigma$ and $\tau$ reduces, using $\tau\sigma\tau^{-1}=\sigma^{-1}$, to one of eight forms $\sigma^{a}\tau^{b}$ with $0\le a<4$, $0\le b<2$. These are distinct. If $\sigma^{a}\tau^{b}=\sigma^{a'}\tau^{b'}$, evaluating at $i$ gives
+  \[
+  (-1)^{b}i=\sigma^{a}\tau^{b}(i)=\sigma^{a'}\tau^{b'}(i)=(-1)^{b'}i,
+  \]
+  so $b\equiv b'\pmod 2$; evaluating at $\alpha$ gives
+  \[
+  i^{a}\alpha=\sigma^{a}\tau^{b}(\alpha)=\sigma^{a'}\tau^{b'}(\alpha)=i^{a'}\alpha,
+  \]
+  so $a\equiv a'\pmod 4$.
+  \item Finally, send $r\mapsto\sigma$ and $s\mapsto\tau$, where $D_{4}=\langle r,s\mid r^{4}=s^{2}=1,\ srs=r^{-1}\rangle$. The relations hold, giving a homomorphism $D_{4}\to\operatorname{Gal}(E/\QQ)$ whose image contains the eight distinct elements above. Since $|D_{4}|=|\operatorname{Gal}(E/\QQ)|=8$, it is an isomorphism.
+\end{enumerate}
+
+\textbf{(b)}
+\begin{enumerate}
+  \item For $H=\langle\sigma\rangle$: $\sigma(i)=i$, so $\QQ(i)\subseteq E^{H}$.
+  \item For $H=\langle\sigma^{2},\tau\rangle$: an element is $\sigma^{2k}\tau^{j}$, and
+  \[
+  \sigma^{2k}\tau^{j}(\sqrt2)=\sigma^{2k}(\sqrt2)=\bigl(\sigma^{2k}(\alpha)\bigr)^{2}=(i^{2k}\alpha)^{2}=i^{4k}\sqrt2=\sqrt2,
+  \]
+  so $\QQ(\sqrt2)\subseteq E^{H}$.
+  \item For $H=\langle\sigma^{2},\sigma\tau\rangle$: an element is $\sigma^{2k}(\sigma\tau)^{j}=\sigma^{2k+j}\tau^{j}$ with $j=0$ or $1$, and
+  \[
+  \sigma^{2k+j}\tau^{j}(i\sqrt2)=(-1)^{j}i^{1+4k+2j}\sqrt2=i\sqrt2,
+  \]
+  because $i^{4k}=1$ and $i^{2j}=(-1)^{j}$. Hence $\QQ(i\sqrt2)=\QQ(\sqrt{-2})\subseteq E^{H}$.
+  \item Each $H$ has order $4$, so
+  \[
+  [E:E^{H}]=|H|=4
+  \]
+  and $[E^{H}:\QQ]=8/4=2$. Each field $\QQ(i)$, $\QQ(\sqrt2)$, $\QQ(\sqrt{-2})$ has degree $2$ over $\QQ$, with minimal polynomials $x^{2}+1$, $x^{2}-2$, $x^{2}+2$. A containment between fields of the same finite degree is equality.
+\end{enumerate}
+
+\textbf{(d)}
+\begin{center}
+\usetikzlibrary{shapes.geometric}
+\begin{tikzpicture}[scale=0.75, font=\small]
+\tikzset{galois/.style={draw=green!50!black, ellipse, thick, inner sep=2pt}}
+\node[galois] (E) at (-1.4,6) {$E$};
+\node[galois] (ia2) at (-8,4.2) {$\QQ(i,\alpha^2)$};
+\node (a) at (-4.8,4.2) {$\QQ(\alpha)$};
+\node (ia) at (-1.6,4.2) {$\QQ(i\alpha)$};
+\node (pia) at (1.9,4.2) {$\QQ((1+i)\alpha)$};
+\node (mia) at (5.7,4.2) {$\QQ((1-i)\alpha)$};
+\node[galois] (i) at (-7.3,2.3) {$\QQ(i)$};
+\node[galois] (a2) at (-2.6,2.3) {$\QQ(\alpha^2)$};
+\node[galois] (ia22) at (2.6,2.3) {$\QQ(i\alpha^2)$};
+\node[galois] (Q) at (-1.9,0.5) {$\QQ$};
+\draw (E) -- node[above,font=\scriptsize]{$2$} (ia2);
+\draw (E) -- node[above,font=\scriptsize]{$2$} (a);
+\draw (E) -- node[above,font=\scriptsize]{$2$} (ia);
+\draw (E) -- node[above,font=\scriptsize]{$2$} (pia);
+\draw (E) -- node[above,font=\scriptsize]{$2$} (mia);
+\draw (ia2) -- node[above,font=\scriptsize]{$2$} (i);
+\draw (ia2) -- node[above,font=\scriptsize]{$2$} (a2);
+\draw (a) -- node[above,font=\scriptsize]{$2$} (a2);
+\draw (ia) -- node[above,font=\scriptsize]{$2$} (a2);
+\draw (pia) -- node[above,font=\scriptsize]{$2$} (ia22);
+\draw (mia) -- node[above,font=\scriptsize]{$2$} (ia22);
+\draw (i) -- node[below,font=\scriptsize]{$2$} (Q);
+\draw (a2) -- node[right,font=\scriptsize]{$2$} (Q);
+\draw (ia22) -- node[below,font=\scriptsize]{$2$} (Q);
+\end{tikzpicture}
+\end{center}
+\begin{enumerate}
+  \item All ten intermediate fields appear, every edge joins fields whose degrees differ by $2$, and the green ellipses mark the fields Galois over $\QQ$.
+  \item The four quartics are not Galois. They are fixed by $\langle\tau\rangle$, $\langle\sigma^{2}\tau\rangle$, $\langle\sigma\tau\rangle$, $\langle\sigma^{3}\tau\rangle$, and none of these subgroups of order $2$ is normal in $D_{4}$. The other six are fixed by $\langle\sigma\rangle$, $\langle\sigma^{2},\tau\rangle$, $\langle\sigma^{2},\sigma\tau\rangle$, $\langle\sigma^{2}\rangle$, the trivial subgroup and $D_{4}$ itself, all normal.
+  \item In particular $\QQ(\alpha)$ is not Galois over $\QQ$, although $E$ is Galois over $\QQ$ and over $\QQ(\alpha)$. Of the fields on the diagram containing $\QQ(\alpha)$, only $\QQ(\alpha)$ and $E$ do, and only $E$ is Galois over $\QQ$. So the smallest Galois extension of $\QQ$ containing $\QQ(\alpha)$ is $E=\QQ(\alpha,i)$, the conclusion of Problem 16(d).
+\end{enumerate}
+\end{solution}
+
+\begin{problem}[Gauss sum quadratic subfield]{18}
+  Let $p$ be an odd prime, $\zeta=\zeta_p$, and write $\left(\frac ap\right)$ for the Legendre symbol ($+1$ if $a$ is a nonzero square mod $p$, $-1$ if not). Define the Gauss sum \[ g=\sum_{k=1}^{p-1}\left(\frac kp\right)\zeta^k. \]
+  \begin{enumerate}[label=(\alph*)]
+    \item Show that $\QQ(\zeta_p)$ has exactly one quadratic subfield.
+    \item Show that $\sigma_a(g)=\left(\frac ap\right)g$ for every $a\in(\ZZ/p\ZZ)^\times$, where $\sigma_a(\zeta)=\zeta^a$.
+    \item Show that $g^2=\left(\frac{-1}{p}\right)p=(-1)^{(p-1)/2}p$. \emph{Hint:} write $l=km$ in the double sum and sum over $k$ first.
+    \item Conclude that the quadratic subfield of $\QQ(\zeta_p)$ is $\QQ(\sqrt{p^*})$ with $p^*=(-1)^{(p-1)/2}p$. Check this against Problem 14 for $p=7$, and compute it for $p=5$ and $p=13$.
+  \end{enumerate}
+\end{problem}
+\begin{solution}
+\boardplan{Goal: the unique quadratic subfield of $\QQ(\zeta_p)$ is $\QQ(\sqrt{p^*})$.\\
+Route: (1) cyclic $G$ has one index-$2$ subgroup, so one quadratic subfield.\\
+(2) $\sigma_a(g)=(\frac ap)g$, so $g$ is fixed by exactly the squares.\\
+(3) $g^2=p^*$ with $g$ of degree $2$, so $\QQ(g)=\QQ(\sqrt{p^*})$.}
+\textbf{(a)}
+\begin{enumerate}
+  \item The Galois group is $\operatorname{Gal}(\QQ(\zeta_p)/\QQ)\cong(\ZZ/p\ZZ)^\times$, cyclic of order $p-1$.
+  \item A cyclic group has exactly one subgroup of each index dividing its order, so there is exactly one subgroup $H\le G$ of index $2$.
+  \item If $H\le G$ fixes $K$ with $\QQ\subseteq K\subseteq\QQ(\zeta_p)$, then $[G:H]=[K:\QQ]$.
+  \item So only one such $K$ exists, since only one such $H\le G$ exists and $G$ is cyclic because $p$ is prime.
+\end{enumerate}
+
+\textbf{(b)}
+\begin{enumerate}
+  \item Recall $g=\sum_{k=1}^{p-1}\left(\frac{k}{p}\right)\zeta^{k}$ and $\sigma_a(\zeta)=\zeta^{a}$. Then
+  \[
+  \sigma_a(g)=\sum_{k=1}^{p-1}\sigma_a\!\left(\frac{k}{p}\right)\sigma_a(\zeta^{k})=\sum_{k=1}^{p-1}\left(\frac{k}{p}\right)\zeta^{ka}.
+  \]
+  \item Substituting $l=ak$, so $k=a^{-1}l$:
+  \[
+  \sigma_a(g)=\sum_{l=1}^{p-1}\left(\frac{a^{-1}l}{p}\right)\zeta^{l}=\sum_{l=1}^{p-1}\left(\frac{a^{-1}}{p}\right)\left(\frac{l}{p}\right)\zeta^{l}=\left(\frac{a^{-1}}{p}\right)g,
+  \]
+  the factor coming out because the symbols commute with the powers of $\zeta$.
+  \item Finally
+  \[
+  \left(\frac{a^{-1}}{p}\right)=\left(\frac{a}{p}\right)^{-1}=\left(\frac{a}{p}\right),
+  \]
+  since the symbol is a homomorphism from $\ZZ/p\ZZ$ into $\{1,-1\}$. Hence $\sigma_a(g)=\left(\frac{a}{p}\right)g$.
+\end{enumerate}
+
+\textbf{(c)}
+\begin{enumerate}
+  \item The claim is $g^{2}=\left(\frac{-1}{p}\right)p=(-1)^{(p-1)/2}p$. Write $g$ as a product of two sums and substitute $l=km$:
+  \[
+  g^{2}=\sum_{k=1}^{p-1}\left(\frac{k}{p}\right)\zeta^{k}\sum_{m=1}^{p-1}\left(\frac{m}{p}\right)\zeta^{m}=\sum_{k=1}^{p-1}\left(\frac{k}{p}\right)\zeta^{k}\sum_{m=1}^{p-1}\left(\frac{km}{p}\right)\zeta^{km}.
+  \]
+  For fixed $k$, multiplication by $k$ permutes the nonzero residues modulo $p$, so this changes nothing. The symbols multiply, $\left(\frac{km}{p}\right)=\left(\frac{k}{p}\right)\left(\frac{m}{p}\right)$, and $\zeta^{k}\zeta^{km}=\zeta^{k(1+m)}$:
+  \[
+  g^{2}=\sum_{k=1}^{p-1}\left(\frac{k}{p}\right)^{2}\sum_{m=1}^{p-1}\left(\frac{m}{p}\right)\zeta^{k(1+m)}=\sum_{k=1}^{p-1}\sum_{m=1}^{p-1}\left(\frac{m}{p}\right)\zeta^{k(1+m)},
+  \]
+  because the symbol takes only the values $\pm1$.
+  \item Summing over $k$ first,
+  \[
+  g^{2}=\sum_{m=1}^{p-1}\left(\frac{m}{p}\right)\sum_{k=1}^{p-1}\zeta^{k(1+m)}.
+  \]
+  When $m=p-1$ the inner sum is $p-1$, since every term is $1$; otherwise it is $-1$.
+\end{enumerate}
+
+\textbf{(d)}
+\begin{enumerate}
+  \item $g^{2}=p^{*}$, and (b) gives $\sigma_a(g)=\left(\frac ap\right)g$ for every $a\in(\ZZ/p\ZZ)^\times$.
+  \item If $g\in\QQ$ then $\sigma_a(g)=g$ for every $a$, so $\left(\frac ap\right)=1$ for every $a$: every nonzero $a$ would be a square modulo $p$.
+  \item That is not so. For odd $p$ exactly half of $1,\dots,p-1$ are squares, so some $a$ has $\left(\frac ap\right)=-1$, and then $\sigma_a(g)=-g\neq g$. Hence $g\notin\QQ$.
+  \item So $[\QQ(g):\QQ]=2$: $g^{2}-p^{*}=0$ gives at most $2$, and $g\notin\QQ$ rules out $1$.
+  \item By (a), $\QQ(\zeta_p)$ has only one quadratic subfield, and $\QQ(g)\subseteq\QQ(\zeta_p)$ because $g$ is a sum of powers of $\zeta$. So $\QQ(g)$ is that subfield, and since $g^{2}=p^{*}$,
+  \[
+  \QQ(g)=\QQ(\sqrt{p^{*}}).
+  \]
+\end{enumerate}
+\end{solution}
+
+\begin{problem}[Quadratic fields are cyclotomic]{19}
+  Every quadratic field is $\QQ(\sqrt m)$ for a unique squarefree integer $m\ne0,1$; fix such an $m$.
+  \begin{enumerate}[label=(\alph*)]
+    \item Show that $\QQ(\zeta_a)\subseteq\QQ(\zeta_b)$ whenever $a\mid b$.
+    \item Show that $\QQ(i)$, $\QQ(\sqrt2)$ and $\QQ(\sqrt{-2})$ all lie inside $\QQ(\zeta_8)$.
+    \item Show that $\QQ(\sqrt m)\subseteq\QQ(\zeta_N)$ for $N=4|m|$.
+    \item For $m=3$, follow your proof of (c) to write $\sqrt3$ as a polynomial in $\zeta_{12}$, and check that the result agrees with $2\cos(\pi/6)=\zeta_{12}+\zeta_{12}^{-1}$.
+  \end{enumerate}
+\end{problem}
+\begin{solution}
+\boardplan{Goal: $\QQ(\sqrt m)\subseteq\QQ(\zeta_N)$ with $N=4|m|$.\\
+Route: (1) if $a\mid b$ then $\zeta_b^{\,c}$ is a primitive $a$-th root, so $\QQ(\zeta_a)\subseteq\QQ(\zeta_b)$.\\
+(2) $i,\sqrt2,\sqrt{-2}\in\QQ(\zeta_8)$. (3) factor $m$ into primes, use 18(d) on each, then $m=3$.}
+\textbf{(a)}
+\begin{enumerate}
+  \item Suppose $0<k<a$ and $\zeta_b^{\,ck}=1$. Since $a\mid b$, write $b=ac$. Then $b\mid ck$ means $ac\mid ck$, so $a\mid k$, contradicting $0<k<a$. Hence $\zeta_b^{\,c}$ has order $a$.
+  \item So $\zeta_b^{\,c}$ is a primitive $a$-th root of unity, and every primitive $a$-th root generates the same field over $\QQ$ as $\zeta_a$, since the $a$-th roots of unity are exactly the powers of either. Hence $\QQ(\zeta_b^{\,c})=\QQ(\zeta_a)$.
+  \item Also $\zeta_b^{\,c}=\underbrace{\zeta_b\cdot\zeta_b\cdots\zeta_b}_{c\text{ times}}$, so $\zeta_b^{\,c}\in\QQ(\zeta_b)$, and
+  \[
+  \QQ(\zeta_a)=\QQ(\zeta_b^{\,c})\subseteq\QQ(\zeta_b).
+  \]
+\end{enumerate}
+
+\textbf{(b)}
+\begin{enumerate}
+  \item $\zeta_8=e^{i\pi/4}$ and $\zeta_8^2=e^{i\pi/2}=i$, so $\QQ(i)\subseteq\QQ(\zeta_8)$.
+  \item $(\zeta_8+\zeta_8^{-1})=\sqrt2$, so $\QQ(\sqrt2)\subseteq\QQ(\zeta_8)$.
+  \item $(\zeta_8+\zeta_8^{3})=i\sqrt2=\sqrt{-2}$, so $\QQ(\sqrt{-2})\subseteq\QQ(\zeta_8)$.
+\end{enumerate}
+
+\textbf{(c)}
+\begin{enumerate}
+  \item Write $m=\pm\prod_{p\mid m}p$. Then
+  \[
+  \sqrt m=i^{k}\sqrt{\prod_{p\mid m}p}=i^{k}\prod_{p\mid m}\sqrt p,
+  \]
+  where $k=1$ if $m<0$ and $k=0$ otherwise. Each factor lies in some $\QQ(\sqrt p)$, so it remains to put $i$ and each $\sqrt p$ inside $\QQ(\zeta_N)$, with $N=4|m|$.
+  \item If $n\mid N$, then $\zeta_N^{N/n}$ is a primitive $n$-th root of unity, so $\zeta_N^{N/n}=\zeta_n^{a}$ with $\gcd(a,n)=1$. Choose $t,u$ with $at=nu+1$. Then $\zeta_n=(\zeta_N^{N/n})^{t}$, so $\QQ(\zeta_n)\subseteq\QQ(\zeta_N^{N/n})$; the reverse inclusion holds by (a), so $\QQ(\zeta_n)=\QQ(\zeta_N^{N/n})\subseteq\QQ(\zeta_N)$.
+  \item Now $4\mid N$ gives $i=\zeta_4\in\QQ(\zeta_4)\subseteq\QQ(\zeta_N)$. For odd $p\mid m$ we have $p\mid N$ and $4p\mid N$. If $p\equiv1\pmod4$, then $p^{*}=p$, and 18(d) gives $\sqrt p\in\QQ(\zeta_p)\subseteq\QQ(\zeta_N)$. If $p\equiv3\pmod4$, then $p^{*}=-p$, and 18(d) gives $\sqrt{-p}\in\QQ(\zeta_p)\subseteq\QQ(\zeta_{4p})\subseteq\QQ(\zeta_N)$; since $i\in\QQ(\zeta_{4p})$ and $\sqrt p$ is one of $\pm i\sqrt{-p}$, also $\sqrt p\in\QQ(\zeta_N)$. For $p=2$, $8\mid N$ when $2\mid m$, and (b) gives $\sqrt2\in\QQ(\zeta_8)\subseteq\QQ(\zeta_N)$.
+  \item Each factor of $i^{k}\prod_{p\mid m}\sqrt p$ lies in $\QQ(\zeta_N)$, and $\QQ(\zeta_N)$ is a field, so the product lies there. Hence $\sqrt m\in\QQ(\zeta_N)$ and $\QQ(\sqrt m)\subseteq\QQ(\zeta_N)$.
+\end{enumerate}
+
+\textbf{(d)}
+\begin{enumerate}
+  \item $\sqrt3=\dfrac{\zeta_{12}^{2}}{\zeta_{12}^{3}}+\dfrac{\zeta_{12}^{4}}{\zeta_{12}^{3}}=\zeta_{12}^{-1}+\zeta_{12}=\zeta_{12}^{11}+\zeta_{12}$, which is $x^{11}+x$ at $x=\zeta_{12}$, and that equals $\sqrt3$.
+\end{enumerate}
+\end{solution}
+
+\begin{problem}[Embeddings and Galois size]{20}
+  Let $K/F$ be a finite extension and $L$ any field. For a field homomorphism $\phi\colon F\to L$, write $\operatorname{Emb}_\phi(K,L)$ for the set of homomorphisms $\psi\colon K\to L$ with $\psi|_F=\phi$, the extensions of $\phi$ to $K$. For $h\in F[x]$, write $\phi(h)$ for the polynomial obtained by applying $\phi$ to the coefficients.
+
+  \textbf{(a)} Let $\alpha\in K$ have minimal polynomial $m$ over $F$. Show that $\psi\mapsto\psi(\alpha)$ is a bijection from $\operatorname{Emb}_\phi(F(\alpha),L)$ to the set of roots of $\phi(m)$ in $L$. Conclude that $|\operatorname{Emb}_\phi(F(\alpha),L)|\le[F(\alpha):F]$, with equality if and only if $\phi(m)$ has $\deg m$ distinct roots in $L$.
+
+  \textbf{(b)} Show by induction on $[K:F]$ that $|\operatorname{Emb}_\phi(K,L)|\le[K:F]$.
+
+  \textbf{(c)} Deduce that $|\operatorname{Gal}(K/F)|\le[K:F]$.
+
+  \textbf{(d)} Now suppose $K$ is the splitting field over $F$ of some $f\in F[x]$, and that $\phi(f)$ splits into linear factors in $L$. Show that $|\operatorname{Emb}_\phi(K,L)|=[K:F]$ exactly.
+
+  \textbf{(e)} Conclude that a Galois extension satisfies $|\operatorname{Gal}(K/F)|=[K:F]$.
+\end{problem}
+\begin{solution}
+\boardplan{Goal: $|\operatorname{Emb}_\phi(K,L)|\le[K:F]$, with equality for splitting fields.\\
+Route: (1) $\psi\mapsto\psi(\alpha)$ bijects extensions to roots of $\phi(m)$.\\
+(2) induct on $[K:F]$, summing over a simple step. (3) $L=K$ gives the Galois bound.\\
+(4) for split $\phi(f)$ the equality is exact; (5) a Galois extension has $|\operatorname{Gal}|=[K:F]$.}
+\textbf{(a)}
+\begin{enumerate}
+  \item \emph{The map.} Let $\alpha\in K$ have minimal polynomial $m\in F[x]$. The map
+  \[
+  \gamma\colon\operatorname{Emb}_\phi(F(\alpha),L)\longrightarrow\{r\in L\mid\phi(m)(r)=0\}=R,\qquad \gamma(\psi)=\psi(\alpha),
+  \]
+  is a bijection.
+  \item \emph{Injectivity.} Let $\psi_1,\psi_2\in\operatorname{Emb}_\phi(F(\alpha),L)$ with $\psi_1(\alpha)=\psi_2(\alpha)$. For $h\in F[x]$,
+  \[
+  \psi_1(h(\alpha))=h(\psi_1(\alpha))=h(\psi_2(\alpha))=\psi_2(h(\alpha)),
+  \]
+  because $\psi_1,\psi_2$ are homomorphisms agreeing on $F$. They agree on $\alpha$, hence on all of $F(\alpha)$, so $\psi_1=\psi_2$.
+  \item \emph{The image lies in $R$.} Write $m=\sum_i c_i x^i$ with $c_i\in F$. Since $m(\alpha)=0$ and $\psi$ agrees with $\phi$ on each $c_i\in F$,
+  \[
+  \psi(m(\alpha))=\psi(0)\quad\Longrightarrow\quad\phi(m)(\psi(\alpha))=0,
+  \]
+  so $\gamma(\psi)=\psi(\alpha)\in R$.
+  \item \emph{Surjectivity.} Let $\phi(m)(r)=0$. Since $\alpha$ is algebraic over $F$, each $u\in F(\alpha)$ is $g(\alpha)$ for some $g\in F[x]$. If $g(\alpha)=h(\alpha)$, then $(g-h)(\alpha)=0$, so $g-h=mq$ since $m$ is the minimal polynomial. Then
+  \[
+  \phi(g)(r)-\phi(h)(r)=\phi(m)(r)\phi(q)=0,
+  \]
+  so $\psi(u)=\phi(g)(r)$ is independent of the representation $u=g(\alpha)$.
+  \item \emph{The defining formula.} For $u=\sum_i c_i\alpha^i$ with $c_i\in F$,
+  \[
+  \psi(u)=\psi\Big(\sum_i c_i\alpha^i\Big)=\sum_i\psi(c_i)\psi(\alpha^i)=\sum_i\phi(c_i)r^i.
+  \]
+  \item \emph{Agreement with $\phi$.} If $x\in F$, then $x=\sum_i c_i$ with every $c_i\in F$ except the constant one, so $\psi(x)=\phi(x)$.
+  \item \emph{$\psi$ is a ring homomorphism.} Additivity follows from the summation formula. Also $\psi(1)=\phi(1)=1$ and $\psi(0)=\phi(0)=0$. For multiplicativity, write $a=\sum_i a_i\alpha^i$ and $b=\sum_j b_j\alpha^j$ with $a_i,b_j\in F$. Then $ab=\sum_i\sum_j a_ib_j\alpha^{i+j}$, and
+  \begin{align*}
+  \psi(ab)&=\psi\Big(\sum_i\sum_j a_ib_j\alpha^{i+j}\Big)
+  =\sum_i\sum_j\phi(a_i)\phi(b_j)\psi(\alpha^{i+j})\\
+  &=\sum_i\sum_j\phi(a_i)\phi(b_j)r^{i+j}
+  =\Big(\sum_i\phi(a_i)r^i\Big)\Big(\sum_j\phi(b_j)r^j\Big)
+  =\psi(a)\psi(b).
+  \end{align*}
+  \item \emph{$\psi(\alpha)=r$.} Take $\alpha=1\cdot\alpha$, with $c_1=1$ and all other $c_i=0$. Then $\psi(\alpha)=\phi(1)r=r$. Hence $\gamma(\psi)=r$, so $\gamma$ is surjective and therefore bijective.
+  \item \emph{The inequality.} Since $\gamma$ is a bijection, $|\operatorname{Emb}_\phi(F(\alpha),L)|=|R|$. By definition $[F(\alpha):F]=\deg m$, and a nonzero polynomial of degree $\deg m$ has at most $\deg m$ roots, so $|R|\le\deg m$:
+  \[
+  |\operatorname{Emb}_\phi(F(\alpha),L)|\le[F(\alpha):F].
+  \]
+  \item \emph{Equality.} Equality holds exactly when $|R|=\deg m$; that is, exactly when $\phi(m)$ has $\deg m$ distinct roots in $L$.
+\end{enumerate}
+
+\textbf{(b)} Induction on $n=[K:F]$.
+\begin{enumerate}
+  \item \emph{Base case, $n=1$.} Then $K=F$, the only element of $\operatorname{Emb}_\phi(K,L)$ is $\phi$, and $|\operatorname{Emb}_\phi(K,L)|=1=[K:F]$.
+  \item \emph{Inductive step, $n>1$.} Then $F\subsetneq K$, so there is $\alpha\in K\setminus F$; let $m$ be its minimal polynomial. By (a),
+  \[
+  |\operatorname{Emb}_\phi(F(\alpha),L)|\le\deg m=[F(\alpha):F].
+  \]
+  If $F(\alpha)=K$ we are done. Otherwise $[F(\alpha):F]<[K:F]$ and
+  \[
+  [K:F]=[K:F(\alpha)]\,[F(\alpha):F].
+  \]
+  \item For each $\phi^*\colon F(\alpha)\to L$, the induction hypothesis gives
+  \[
+  |\operatorname{Emb}_{\phi^*}(K,L)|\le[K:F(\alpha)].
+  \]
+  Then
+  \[
+  \begin{aligned}
+  |\operatorname{Emb}_\phi(K,L)|
+  &=\sum_{\phi^*\in\operatorname{Emb}_\phi(F(\alpha),L)}|\operatorname{Emb}_{\phi^*}(K,L)|\\
+  &\le|\operatorname{Emb}_\phi(F(\alpha),L)|\max_{\phi^*}\{|\operatorname{Emb}_{\phi^*}(K,L)|\}\\
+  &\le[F(\alpha):F]\,[K:F(\alpha)]=[K:F].
+  \end{aligned}
+  \]
+\end{enumerate}
+
+\textbf{(c)}
+\begin{enumerate}
+  \item Take $L=K$ and let $\phi\colon F\to K$ be the inclusion, so $\phi(a)=a$ for $a\in F$. Then
+  \[
+  \operatorname{Emb}_\phi(K,K)=\{\psi\colon K\to K\text{ homomorphism}\mid a\in F\Rightarrow\psi(a)=\phi(a)\}=\operatorname{Gal}(K/F).
+  \]
+  \item Since $|\operatorname{Emb}_\phi(K,K)|\le[K:F]$,
+  \[
+  |\operatorname{Gal}(K/F)|\le[K:F].
+  \]
+\end{enumerate}
+
+\textbf{(d)} Now $K$ is the splitting field over $F$ of some $f\in F[x]$, and $\phi(f)$ splits in $L$. Part (b) gives $\le$, so it remains to prove equality, by induction on $[K:F]$.
+\begin{enumerate}
+  \item \emph{Base case.} If $K=F$, the only element of $\operatorname{Emb}_\phi(K,L)$ is $\phi$, so $|\operatorname{Emb}_\phi(K,L)|=1=[K:F]$.
+  \item \emph{Inductive step.} Let $\alpha\in K\setminus F$ with minimal polynomial $m$. By (a), $\operatorname{Emb}_\phi(F(\alpha),L)$ is in bijection with the roots of $\phi(m)$ in $L$, so it is enough to show that $\phi(m)$ has $\deg m$ distinct roots in $L$. Since $m\mid f$ and $\phi$ is a homomorphism, $\phi(m)\mid\phi(f)$. The polynomial $\phi(f)$ splits into linear factors, hence so does $\phi(m)$, and the roots of $\phi(m)$ are distinct. Thus
+  \[
+  |\operatorname{Emb}_\phi(F(\alpha),L)|=\deg m=[F(\alpha):F].
+  \]
+  \item For each $\phi^*\in\operatorname{Emb}_\phi(F(\alpha),L)$, the inductive hypothesis gives $[K:F(\alpha)]$ embeddings extending $\phi^*$. Summing over the fibres,
+  \[
+  |\operatorname{Emb}_\phi(K,L)|
+  =\sum_{\phi^*\in\operatorname{Emb}_\phi(F(\alpha),L)}|\operatorname{Emb}_{\phi^*}(K,L)|
+  =[F(\alpha):F]\,[K:F(\alpha)]=[K:F].
+  \]
+  This completes the induction and proves $|\operatorname{Emb}_\phi(K,L)|=[K:F]$.
+\end{enumerate}
+
+\textbf{(e)}
+\begin{enumerate}
+  \item Take $\phi$ to be the inclusion $F\to K$. Write $K=F(\alpha)$ and let $m(x)$ be the minimal polynomial of $\alpha$ over $F$, so $m(\alpha)=0$. Then $f=m$ suffices: $K$ is the splitting field of $m$ over $F$.
+  \item Applying (d) with $L=K$ gives
+  \[
+  |\operatorname{Emb}_\phi(K,K)|=[K:F],
+  \]
+  and (c) identifies $\operatorname{Emb}_\phi(K,K)$ with $\operatorname{Gal}(K/F)$. Hence $|\operatorname{Gal}(K/F)|=[K:F]$.
+\end{enumerate}
+\end{solution}
+
+\begin{problem}[Dedekind's lemma bound]{21}
+  These two facts are the engine behind the fundamental theorem.
+
+  \textbf{(a)} Let $L$ be a field and consider a homogeneous system of $n$ linear equations in $n+1$ unknowns with coefficients in $L$. Recall why it has a nonzero solution. Now let $x=(x_1,\dots,x_{n+1})$ be a nonzero solution with the fewest nonzero coordinates, and let $S=\{j:x_j\neq0\}$. Show that every solution $y$ with $\{j:y_j\neq0\}\subseteq S$ is a scalar multiple of $x$.
+
+  \textbf{(b)} (Dedekind's lemma.) Let $G$ be a group, $L$ a field, and $\chi_1,\dots,\chi_n\colon G\to L^\times$ distinct group homomorphisms. Show that $\chi_1,\dots,\chi_n$ are linearly independent over $L$ as functions $G\to L$: if $c_1\chi_1+\cdots+c_n\chi_n=0$ with $c_i\in L$, then all $c_i=0$.
+
+  \textbf{(c)} (A second proof of Problem 20(c).) Let $K/F$ be a finite extension of degree $d$. Show that $\operatorname{Hom}_F(K,K)$, the $F$-linear maps $K\to K$, is a $K$-vector space of dimension $d$ under $(c\cdot T)(a)=cT(a)$. Then apply (b) to the restrictions of the elements of $\operatorname{Gal}(K/F)$ to $G=K^\times$ and conclude $|\operatorname{Gal}(K/F)|\le d$.
+\end{problem}
+\begin{solution}
+\boardplan{Goal: $|\operatorname{Gal}(K/F)|\le[K:F]$ by linear independence.\\
+Route: (1) a minimal-support solution is a scalar multiple of any solution inside it.\\
+(2) Dedekind: distinct characters are independent.\\
+(3) $\operatorname{Hom}_F(K,K)$ has $K$-dimension $d$, so at most $d$ independent automorphisms.}
+\textbf{(a)}
+\begin{enumerate}
+  \item The system has $n$ equations in $n+1$ unknowns, so it has a nonzero solution. Among nonzero solutions choose $x$ with the fewest nonzero coordinates, and put $S=\{j:x_j\neq0\}$.
+  \item Let $j\in S$ and set $z=y-(y_j/x_j)x$, legitimate because $x_j\neq0$. Since the system is homogeneous and $x,y$ are solutions, $z$ is a solution. Also $z_j=y_j-(y_j/x_j)x_j=0$, so $j\notin S_z$. Since $x$ and $y$ vanish off $S$, their difference $z$ vanishes off $S$ too, so $S_z\subseteq S\setminus\{j\}$, a proper subset of $S$.
+  \item A nonzero $z$ would be a nonzero solution with fewer nonzero coordinates than $x$, contradicting the choice of $x$. Hence $z=0$ and $y=(y_j/x_j)x$.
+\end{enumerate}
+
+\textbf{(b)}
+\begin{enumerate}
+  \item Suppose there is a nontrivial relation $c_1\chi_1+\cdots+c_n\chi_n=0$ with $c_i\in L$, and choose one with the fewest nonzero coefficients. Choose $g\in G$ with $\chi_1(g)\neq\chi_n(g)$. Evaluating at $gx$ and using $\chi_i(gx)=\chi_i(g)\chi_i(x)$,
+  \[
+  c_1\chi_1(g)\chi_1(x)+\cdots+c_n\chi_n(g)\chi_n(x)=0
+  \]
+  for every $x\in G$.
+  \item Multiplying the relation at $x$ by $\chi_1(g)$ gives
+  \[
+  \chi_1(g)c_1\chi_1(x)+\cdots+\chi_1(g)c_n\chi_n(x)=0.
+  \]
+  Subtracting from the first identity,
+  \[
+  c_1\chi_1(g)\chi_1(x)+\cdots+c_n\chi_n(g)\chi_n(x)
+  -\bigl(\chi_1(g)c_1\chi_1(x)+\cdots+\chi_1(g)c_n\chi_n(x)\bigr)=0 .
+  \]
+  \item The $i=1$ terms cancel, leaving the coefficient
+  \[
+  c_n\bigl(\chi_n(g)-\chi_1(g)\bigr)
+  \]
+  of $\chi_n(x)$, nonzero since $c_n\neq0$ and $\chi_n(g)\neq\chi_1(g)$. This is a nontrivial relation with fewer terms than the original, a contradiction. Hence all $c_i=0$.
+\end{enumerate}
+
+\textbf{(c)}
+\begin{enumerate}
+  \item Let $e_1,\dots,e_d$ be a basis of $K$ over $F$. For $T\in\operatorname{Hom}_F(K,K)$ put $v_i=T(e_i)$, so every $a=\sum_i a_i e_i\in K$ satisfies
+  \[
+  T(a)=T\Big(\sum_i a_i e_i\Big)=\sum_i a_i v_i ,
+  \]
+  the map corresponding to the $K$-tuple $(v_1,\dots,v_d)$.
+  \item For $a,b\in K$ and $c\in F$,
+  \[
+  T(a+b)=T\Big(\sum_i (a_i+b_i)e_i\Big)=\sum_i (a_i+b_i)v_i=\sum_i a_i v_i+\sum_i b_i v_i=T(a)+T(b),
+  \]
+  \[
+  T(ca)=T\Big(\sum_i c a_i e_i\Big)=\sum_i c a_i v_i=c\,T(a),
+  \]
+  so $T$ is $F$-linear.
+  \item The correspondence $T\mapsto(v_1,\dots,v_d)$ identifies $\operatorname{Hom}_F(K,K)$ with $K^d$, and
+  \[
+  F^{d^2}\cong K^d\cong\operatorname{Hom}_F(K,K),
+  \]
+  so $\operatorname{Hom}_F(K,K)$ has dimension $d$ over $K$.
+  \item Finally $\operatorname{Gal}(K/F)\subseteq\operatorname{Hom}_F(K,K)$. Restrict each $T\in\operatorname{Gal}(K/F)$ to $G=K^\times$; by (b) these restrictions are linearly independent over $K$. A linearly independent set in a $K$-vector space of dimension $d$ has at most $d$ elements, so
+  \[
+  |\operatorname{Gal}(K/F)|\le d .
+  \]
+\end{enumerate}
+\end{solution}
+
+\begin{problem}[Proof of fundamental theorem]{22}
+  These seven steps prove the fundamental theorem.
+
+  Let $K/F$ be a finite extension with group $G=\operatorname{Gal}(K/F)$. For a subgroup $H\le G$ write $K^H=\{a\in K:\sigma(a)=a\text{ for all }\sigma\in H\}$. The theorem says:
+
+  If $K/F$ is Galois, the maps $H\mapsto K^H$ and $L\mapsto\operatorname{Gal}(K/L)$ are mutually inverse, inclusion-reversing bijections between the subgroups of $G$ and the intermediate fields $F\subseteq L\subseteq K$, with $[K:K^H]=|H|$ and $[K^H:F]=[G:H]$. Moreover $K^H/F$ is Galois if and only if $H\unlhd G$, and then $\operatorname{Gal}(K^H/F)\cong G/H$.
+
+  Steps (a)--(c) hold for any finite extension; from (d) on, assume $K/F$ is Galois.
+
+  \textbf{(a)} (Artin's lemma.) Let $H\le G$ be a subgroup with $|H|=n$. Show that $[K:K^H]\le n$.
+
+  \textbf{(b)} Show that $\operatorname{Gal}(K/K^H)=H$ exactly, and that $[K:K^H]=|H|$.
+
+  \textbf{(c)} (The two definitions of ``Galois'' agree.) Suppose $|\operatorname{Gal}(K/F)|=[K:F]$. Show that $K^G=F$, and that for every $\alpha\in K$ the polynomial $\prod_\beta(x-\beta)$, over the distinct elements $\beta$ of the orbit $G\alpha$, is the minimal polynomial of $\alpha$ over $F$. Conclude that $K$ is a splitting field over $F$.
+
+  \textbf{(d)} Now let $K/F$ be Galois and $L$ an intermediate field. Show that $K/L$ is Galois and that $K^{\operatorname{Gal}(K/L)}=L$.
+
+  \textbf{(e)} Conclude that the two maps are inverse bijections, that they reverse inclusions, and that $[K^H:F]=[G:H]$.
+
+  \textbf{(f)} Show that for $\sigma\in G$ and $H\le G$, $\sigma(K^H)=K^{\sigma H\sigma^{-1}}$. Deduce that if $K^H/F$ is Galois then $H\unlhd G$.
+
+  \textbf{(g)} Conversely, suppose $H\unlhd G$ and let $L=K^H$. Show that restriction $\sigma\mapsto\sigma|_L$ is a well-defined homomorphism $G\to\operatorname{Gal}(L/F)$ with kernel $H$. Use a counting argument to conclude that it is surjective, that $L/F$ is Galois, and that $\operatorname{Gal}(L/F)\cong G/H$.
+\end{problem}
+\begin{solution}
+\boardplan{Goal: the fundamental theorem, steps (a)--(g).\\
+Route: (1) Artin $[K:K^H]\le|H|$; (2) squeeze with 20(c) to get equality.\\
+(3) two definitions of Galois; (4) $K/L$ Galois and fixed field $L$; (5) bijections.\\
+(6) $\sigma(K^H)=K^{\sigma H\sigma^{-1}}$; (7) normal $H$ gives $G/H\cong\operatorname{Gal}(L/F)$.}
+\textbf{(a)}
+\begin{enumerate}
+  \item Suppose $[K:K^H]>n$. Then there are $n+1$ linearly independent elements $k_1,\dots,k_{n+1}$ of $K$, so $\sum_{i=1}^{n+1}a_ik_i=0$ with $a_i\in K^H$ forces $a_i=0$ for all $i$.
+  \item Let $\sigma\in H$. Then
+  \[
+  \sigma\Big(\sum_{i=1}^{n+1}a_ik_i\Big)=\sum_{i=1}^{n+1}a_i\sigma(k_i)=0 .
+  \]
+  Varying $\sigma$ over $H$ gives $n$ equations with $n+1$ unknowns,
+  \[
+  \sigma(k_i)\cdot a=0 ,
+  \]
+  where $\sigma(k_i)$ has shape $n\times(n+1)$ and $a$ has shape $(n+1)\times1$. Through rank--nullity there is a nonzero solution. Take one with the fewest nonzero elements, $a$; its entries $a_1,\dots,a_s$ are nonzero and satisfy $\sigma(k_i)a=0$.
+  \item Let $\sigma\in H$ and set
+  \[
+  c=a_1\sigma(a)-\sigma(a_1)a .
+  \]
+  Then $c_1=0$. Since $\sigma$ sends $0$ to $0$, $c$ is $0$ wherever $a$ is $0$. And $c$ solves $\sigma(k_i)\cdot x=0$ because the $\sigma(a_i)$ are still roots of each row of $\sigma(k_i)x$, since each $a_i$ is a root. It has more zero elements than $a$, so $c$ must be trivial.
+  \item Hence
+  \[
+  a_1\sigma(a_i)-\sigma(a_1)a_i=0,\qquad a_1\neq0,
+  \]
+  that is,
+  \[
+  \sigma(a_i)=\frac{a_i}{a_1}\sigma(a_1).
+  \]
+  But
+  \[
+  \sigma\Big(\frac{a_i}{a_1}\Big)=\frac{\sigma(a_i)}{\sigma(a_1)},
+  \]
+  so $a_i/a_1$ is fixed by all $\sigma$ and lies in $K^H$.
+  \item Recall $\sum_{i=1}^{n+1}a_ik_i=0$, which gives
+  \[
+  k_1+\sum_{i=2}^{n+1}\frac{a_i}{a_1}k_i=0 .
+  \]
+  The coefficients $1,a_2/a_1,\dots,a_{n+1}/a_1$ lie in $K^H$ and are not all zero, so $k_1,\dots,k_{n+1}$ are not linearly independent, a contradiction. So $[K:K^H]\le n$.
+\end{enumerate}
+
+\textbf{(b)}
+\begin{enumerate}
+  \item By definition $H\subseteq\operatorname{Gal}(K/K^H)$, so $|H|\le|\operatorname{Gal}(K/K^H)|$. Problem 20(c) and (a) give
+  \[
+  |H|\le|\operatorname{Gal}(K/K^H)|\le[K:K^H]\le|H| .
+  \]
+  \item All terms are equal. Since $H\subseteq\operatorname{Gal}(K/K^H)$ and the two sets have equal size, $\operatorname{Gal}(K/K^H)=H$; the ends give $[K:K^H]=|H|$.
+\end{enumerate}
+
+\textbf{(c)}
+\begin{enumerate}
+  \item First $F\subseteq K^G$ definitionally, and $[K:K^G]=|G|=[K:F]$. The tower law gives $[K^G:F]=1$, so $F=K^G$.
+  \item Now that $F=K^G$: if the coefficients of $\prod_{\beta\in G\alpha}(x-\beta)$ are fixed by every $\sigma\in G$, then that product is in $F[x]$. For $\sigma\in G$,
+  \[
+  \sigma\Big(\prod_{\beta\in G\alpha}(x-\beta)\Big)=\prod_{\beta\in G\alpha}(x-\sigma(\beta))=\prod_{\beta\in G\alpha}(x-\beta),
+  \]
+  since $\sigma(\beta)=\sigma g(\alpha)$ for some $g\in G$, so this is a reordering of the roots, because $\sigma G=G$. So $\prod_{\beta\in G\alpha}(x-\beta)\in F[x]$.
+  \item That product is the minimal polynomial of $\alpha$: $m_\alpha(x)$ over $F$ has $m_\alpha(\alpha)=0$, giving $m_\alpha(\sigma(\alpha))=0$ for every $\sigma\in G$, hence $m_\alpha(\beta)=0$ for every $\beta\in G\alpha$. So $\prod_{\beta\in G\alpha}(x-\beta)$ divides $m_\alpha(x)$ and is $m_\alpha(x)$.
+  \item Write $K=F(\nu_1,\dots,\nu_n)$, with $n$ finite because $K/F$ is finite. For each $i$, $m_{\nu_i}=\prod_{\beta\in G\nu_i}(x-\beta)$, and each root $\beta=\sigma(\nu_i)$ lies in $K$. So every $m_{\nu_i}$ splits in $K[x]$.
+  \item Let $f(x)=\prod_{i\in N_n}m_{\nu_i}(x)$. Each factor has coefficients in $F$, so $f\in F[x]$, and all its roots lie in $K$. Hence $K$ is a splitting field of $f$ over $F$: by definition of the $\nu_i$, $K$ is the smallest such field containing all the roots of $f$. $\square$
+\end{enumerate}
+
+\textbf{(d)}
+\begin{enumerate}
+  \item Let $F\subseteq L\subseteq K$ with $K/F$ Galois. Since $K$ is the splitting field over $F$ of some $f\in F[x]$ and $F\subseteq L$, we have $K=L(\text{roots of }f)$; so $K$ is the splitting field of $f$ over $L$. Hence $K/L$ is normal by 9.1 and separable in characteristic $0$, so $K/L$ is Galois.
+  \item Put $H=\operatorname{Gal}(K/L)\le\operatorname{Gal}(K/F)=G$. Part (b) gives $[K:K^H]=|H|$, for any subgroup $H\le G$.
+  \item Since $K/L$ is Galois, Problem 20(d) with base field $L$ gives
+  \[
+  [K:L]=|\operatorname{Gal}(K/L)|=|H| .
+  \]
+  \item Hence $[K:K^H]=[K:L]$. Every element of $L$ is fixed by every automorphism fixing $L$, so $L\subseteq K^H\subseteq K$, and the tower law gives $[K^H:L]=1$. So $K^H=L$.
+\end{enumerate}
+
+\textbf{(e)}
+\begin{enumerate}
+  \item Put $\phi_1(H)=K^H$ for a subgroup $H\le G$ and $\phi_2(L)=\operatorname{Gal}(K/L)$ for an intermediate field $F\subseteq L\subseteq K$.
+  \item The two maps are inverse: for a field $L$, $\phi_1(\phi_2(L))=K^{\operatorname{Gal}(K/L)}=L$ by (d); for a subgroup $H$, $\phi_2(\phi_1(H))=\operatorname{Gal}(K/K^H)=H$ by (b).
+  \item The maps reverse inclusions: if $H_1\le H_2\le G$ then $K^{H_2}\subseteq K^{H_1}$, and if $F\subseteq L_1\subseteq L_2\subseteq K$ then $\operatorname{Gal}(K/L_2)\subseteq\operatorname{Gal}(K/L_1)$; both are immediate from the definitions.
+  \item For the index, $[K:F]=|G|$ by 20(e), and $[K:K^H]=|H|$ by (b). The tower law over $F\subseteq K^H\subseteq K$ reads
+  \[
+  [K:F]=[K:K^H][K^H:F],
+  \]
+  so $[K^H:F]=|G|/|H|=[G:H]$, since $G$ is finite and $H\le G$.
+\end{enumerate}
+
+\textbf{(f)}
+\begin{enumerate}
+  \item Suppose $x\in\sigma(K^H)$, say $x=\sigma(y)$ with $y\in K^H$. Let $T\in\sigma H\sigma^{-1}$, say $T=\sigma h\sigma^{-1}$ with $h\in H$. Then
+  \[
+  T(x)=\sigma h\sigma^{-1}(x)=\sigma\big(h(\sigma^{-1}(x))\big)
+  =\sigma\big(h(\sigma^{-1}(\sigma(y)))\big)=\sigma(h(y))=\sigma(y)=x,
+  \]
+  the last equality because $y\in K^H$. So $x\in K^{\sigma H\sigma^{-1}}$, and $\sigma(K^H)\subseteq K^{\sigma H\sigma^{-1}}$.
+  \item Conversely, let $x\in K^{\sigma H\sigma^{-1}}$, so $\sigma h\sigma^{-1}(x)=x$ for every $h\in H$, and put $y=\sigma^{-1}(x)$. Then for every $h\in H$,
+  \[
+  h(y)=h(\sigma^{-1}(x))=\sigma^{-1}\sigma h\sigma^{-1}(x)=\sigma^{-1}(x)=y,
+  \]
+  so $y\in K^H$. But $x=\sigma(y)$, so $x\in\sigma(K^H)$, and $\sigma(K^H)\supseteq K^{\sigma H\sigma^{-1}}$. Hence
+  \[
+  \sigma(K^H)=K^{\sigma H\sigma^{-1}} .
+  \]
+  \item Now suppose $K^H/F$ is Galois and put $L=K^H$. Every $\sigma\in G$ sends $L$ to $L$, so $\sigma(K^H)=K^H$, and the equality above reads
+  \[
+  K^H=K^{\sigma H\sigma^{-1}} .
+  \]
+  Thus $H$ and $\sigma H\sigma^{-1}$ have the same fixed field, hence the same group of automorphisms, so
+  \[
+  H=\sigma H\sigma^{-1}
+  \]
+  for every $\sigma\in G$. That is, $H\unlhd G$.
+\end{enumerate}
+
+\textbf{(g)}
+\begin{enumerate}
+  \item Suppose \(H\unlhd G\) and put \(L=K^H\). Since \(\sigma H\sigma^{-1}=H\) for every \(\sigma\in G\),
+  \[
+  \sigma(L)=\sigma(K^H)=\sigma(K)^{\sigma H\sigma^{-1}}=K^{\sigma H\sigma^{-1}}=K^H=L,
+  \]
+  so \(\sigma\) sends \(L\) to \(L\), and \(\sigma\mapsto\sigma|_L\) is a well-defined map \(G\to\operatorname{Gal}(L/F)\).
+  \item Write \(\psi(\sigma)=\sigma|_L\). Its kernel is
+  \[
+  \ker\psi=H,
+  \]
+  because every \(\sigma\in H\) fixes \(L=K^H\).
+  \item For the count, the first isomorphism theorem gives \(|\psi(G)|=|G|/|H|=[G:H]\), and (e) gives \([G:H]=[L:F]\), so \(|\psi(G)|=[L:F]\). Problem 21 gives \(|\operatorname{Gal}(L/F)|\le[L:F]\), hence
+  \[
+  |\psi(G)|=\frac{|G|}{|H|}\ge|\operatorname{Gal}(L/F)|.
+  \]
+  \item Since \(\psi(G)\subseteq\operatorname{Gal}(L/F)\), also \(|\psi(G)|\le|\operatorname{Gal}(L/F)|\). The two inequalities give
+  \[
+  |\psi(G)|=|\operatorname{Gal}(L/F)|,
+  \]
+  so \(\psi(G)=\operatorname{Gal}(L/F)\), and \(\psi\) is surjective.
+  \item Now \(|\operatorname{Gal}(L/F)|=[L:F]\), so \(L/F\) is Galois by (c). Finally \(\psi\) is a surjective homomorphism with kernel \(H\), so the first isomorphism theorem gives
+  \[
+  \operatorname{Gal}(L/F)\cong G/H . \qquad\square
+  \]
+\end{enumerate}
+\end{solution}
+
+\begin{problem}[Cyclotomic polynomials irreducibility]{23}
+  Cyclotomic polynomials for every $n$.
+
+  For $n\ge1$ define the $n$-th cyclotomic polynomial
+  \[ \Phi_n(x)=\prod_{1\le k\le n,\ \gcd(k,n)=1}(x-\zeta_n^k)\in\CC[x], \]
+  the monic polynomial whose roots are the primitive $n$-th roots of unity. So $\deg\Phi_n=\varphi(n)$, and for $p$ prime, $\Phi_p=x^{p-1}+\cdots+1$ as in Problem 8.
+
+  \textbf{(a)} Show that $x^n-1=\prod_{d\mid n}\Phi_d(x)$, and deduce by induction on $n$ that $\Phi_n\in\ZZ[x]$.
+
+  \textbf{(b)} Prove the following rules, by comparing roots on both sides:
+  \begin{enumerate}[label=(\roman*)]
+  \item if $p$ is prime and $p\mid n$, then $\Phi_{pn}(x)=\Phi_n(x^p)$;
+  \item if $p$ is prime and $p\nmid n$, then $\Phi_{pn}(x)=\Phi_n(x^p)/\Phi_n(x)$;
+  \item if $n\ge3$ is odd, then $\Phi_{2n}(x)=\Phi_n(-x)$.
+  \end{enumerate}
+
+  \textbf{(c)} Use (b) to compute $\Phi_8$, $\Phi_9$, $\Phi_{12}$, $\Phi_{15}$ and $\Phi_{18}$. (You should find that $\Phi_{12}=x^4-x^2+1$.)
+
+  \textbf{(d)} (Irreducibility.) Let $\zeta=\zeta_n$ and let $f$ be its minimal polynomial over $\QQ$, so $\Phi_n=fg$ with $f,g\in\ZZ[x]$ monic by Gauss's lemma. Let $p$ be a prime with $p\nmid n$. Show that $\zeta^p$ is a root of $f$.
+
+  \textbf{(e)} Deduce that $f=\Phi_n$, that is, $\Phi_n$ is irreducible over $\QQ$, and hence that $[\QQ(\zeta_n):\QQ]=\varphi(n)$ and the injection $\operatorname{Gal}(\QQ(\zeta_n)/\QQ)\hookrightarrow(\ZZ/n\ZZ)^\times$ of Problem 7(c) is an isomorphism.
+\end{problem}
+\begin{solution}
+\boardplan{Goal: $x^n-1=\prod_{d\mid n}\Phi_d$, $\Phi_n\in\ZZ[x]$, and $\Phi_n$ irreducible.\\
+Route: (1) compare roots by order, then divide out a monic product to stay in $\ZZ[x]$.\\
+(2) the three recursion rules by comparing roots; (3) compute the five examples.\\
+(4) minimal $f$ has $\zeta^p$ as a root for every $p\nmid n$; (5) all primitive roots are conjugate, so $f=\Phi_n$.}
+\textbf{(a)}
+\begin{enumerate}
+  \item The roots of $x^{n}-1$ of order $d$ are exactly the roots of $\Phi_{d}$: $\Phi_{d}$ is by definition the product of the primitive $d$-th roots, and a primitive $d$-th root is an element of order $d$.
+  \item Every root of $x^{n}-1$ is $\zeta_{n}^{v}$ for some $v$, with order dividing $n$. Conversely, for each divisor $d$ of $n$ a primitive $d$-th root is a root of $x^{n}-1$, since $d\mid n$. So the orders that occur are exactly the divisors of $n$.
+  \item Hence $x^{n}-1$ and $\prod_{d\mid n}\Phi_{d}(x)$ have precisely the same roots. Each such root occurs once on the left, among $\zeta_{n}^{0},\dots,\zeta_{n}^{n-1}$, and once on the right, because it lies in exactly one $\Phi_{d}$. Both are monic with the same roots to the first power, so
+  \[
+  x^{n}-1=\prod_{d\mid n}\Phi_{d}(x).
+  \]
+  \item For the induction, suppose $\Phi_{d}\in\ZZ[x]$ for every $d<n$ with $d\mid n$, and put
+  \[
+  P(x)=\prod_{d\mid n,\ d<n}\Phi_{d}(x)\in\ZZ[x].
+  \]
+  The identity gives $x^{n}-1=P(x)\Phi_{n}(x)$.
+  \item $P(x)$ is monic, so the quotient $(x^{n}-1)/P(x)$ lies in $\ZZ[x]$, and it is $\Phi_{n}(x)$. The base case is $n=1$, where $\Phi_{1}(x)=x-1\in\ZZ[x]$. Therefore $\Phi_{n}\in\ZZ[x]$ for every $n$.
+\end{enumerate}
+\end{solution}
+
+\end{document}

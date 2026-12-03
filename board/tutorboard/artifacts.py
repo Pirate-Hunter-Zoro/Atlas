@@ -45,6 +45,14 @@ QUIET = 120
 # What built output sits beside a source, by the source's extension.
 OUTPUTS = {".tex": (".pdf",), ".md": (".docx", ".pdf")}
 
+# A write-up builds two PDFs from one source: the accessible reading copy
+# beside it, and the formal turn-in copy beside its own `-formal.tex`. The
+# second is built output of that generated source, so End commits it and
+# `status` sees it; the formal source is never walked as a document of the
+# subject (its stem would collide with the accessible one).
+FORMAL = "-formal"
+FORMAL_EXTS = (".tex", ".pdf")
+
 # Never entered by the in-place walk (besides dot dirs and
 # `library.IGNORE`): uploads, the sessions store, and new artifacts.
 SKIP = ("materials", "sessions", DOCS)
@@ -295,19 +303,41 @@ def for_session(root, sid):
     return [a for a in list(root) if sid in a["sessions"]]
 
 
+def _formal_stems(path):
+    """`<stem>-formal` beside a write-up source, and the write-up's stem
+    beside a formal source; nothing for any other file."""
+    stem, ext = os.path.splitext(str(path))
+    if ext.lower() != ".tex":
+        return []
+    if stem.endswith(FORMAL):
+        return [stem, stem[:-len(FORMAL)]]
+    return [stem + FORMAL]
+
+
 def outputs(path):
-    """The built files beside a source that exist, newest first."""
+    """The built files beside a source that exist, newest first: the
+    write-up's formal PDF is among them, because it is built from the
+    `<stem>-formal.tex` generated beside it."""
     stem, ext = os.path.splitext(path)
     got = [stem + o for o in OUTPUTS.get(ext.lower(), ()) if os.path.isfile(stem + o)]
+    for other in _formal_stems(path):
+        built_here = other + ".pdf"
+        if os.path.isfile(built_here) and built_here not in got:
+            got.append(built_here)
     return sorted(got, key=_mtime, reverse=True)
 
 
 def built(path):
     """Every built file a source can have beside it, there or not: End
     commits one a failed build deleted (`sessions._kept` drops the ones
-    never tracked)."""
+    never tracked). A write-up's formal PDF is one of them, and its formal
+    source and that source's PDF are committed beside it."""
     stem, ext = os.path.splitext(path)
-    return [stem + o for o in OUTPUTS.get(ext.lower(), ())]
+    out = [stem + o for o in OUTPUTS.get(ext.lower(), ())]
+    for other in _formal_stems(path):
+        out.append(other + ".tex")
+        out.append(other + ".pdf")
+    return out
 
 
 # What a source pulls in from a file of its own: LaTeX by command, with its
@@ -330,7 +360,8 @@ def pulled(path):
     bibliography -- that exist inside its own directory, following sub-files
     of sub-files. An overhaul that adds one beside
     the deck has End commit it with the source that names it. Commented-out
-    LaTeX pulls nothing."""
+    LaTeX pulls nothing. A write-up source's `<stem>-formal.tex` is not
+    pulled: it is built from the source, not read by it."""
     here = os.path.dirname(os.path.abspath(path))
     out, seen, todo = [], set(), [(os.path.abspath(path), 0)]
     while todo:
@@ -344,6 +375,8 @@ def pulled(path):
         except OSError:
             continue
         found = []
+        if src.lower().endswith(FORMAL + ".tex"):
+            continue
         if src.lower().endswith(".md"):
             found = [("", m.group(1)) for m in MD_PULL.finditer(text)]
         else:

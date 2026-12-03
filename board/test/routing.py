@@ -100,8 +100,9 @@ course_shot.build = recorder("shot", {"ok": True, "detail": "shot"})
 # ---------------------------------------------------------------------------
 # the fixture: an Atlas tree with three subjects and a session on two of them
 # ---------------------------------------------------------------------------
-SUBJECT = {"A": "courses/Alpha", "B": "projects/Beta"}
-LONE = "projects/Gamma"          # a subject with no session open on it
+SUBJECT = {"A": "courses/Alpha", "B": "courses/Beta"}
+LONE = "courses/Gamma"           # a course with no session open on it
+PROJECT = "projects/Delta"       # a project holds no write-up
 MARK = {"A": "alpha-marker-7f3c", "B": "beta-marker-91d2"}
 DOC = {"A": "alpha-notes", "B": "beta-notes"}
 
@@ -112,7 +113,7 @@ def write(path, text):
         fh.write(text)
 
 
-for who, rel in list(SUBJECT.items()) + [("G", LONE)]:
+for who, rel in list(SUBJECT.items()) + [("G", LONE)] + [("P", PROJECT)]:
     write(os.path.join(atlas, rel, "tutorboard.json"),
           json.dumps({"name": os.path.basename(rel)}))
     if who in DOC:
@@ -345,7 +346,7 @@ DRIVE = {
     ("POST", "/doc/delete", "library"): ("subject", [
         ("/doc/delete", {"id": "nope"}, (404,))]),
     ("POST", "/artifact", "library"): ("subject", [
-        ("/artifact", {"make": "paper", "about": "{mark}"}, OK)]),
+        ("/artifact", {"make": "paper", "about": "{mark}"}, OK, OK, REFUSED)]),
     ("GET", "/materials.json", "library"): ("subject", [("/materials.json", None, OK)]),
     ("POST", "/material/delete", "library"): ("subject", [
         ("/material/delete", {"name": "nope.pdf"}, (404,)),
@@ -660,14 +661,25 @@ status, _, grew = landed("POST", "/artifact?subject=" + SUBJECT["B"],
                          {"make": "deck", "about": "a deck from home"})
 check("a deck asked for from a subject's row lands in its subject's session",
       status == 200 and only(grew, DIR["B"], "[writeup]"))
-had = set(r["id"] for r in sessions.all(atlas))
 status, _, grew = landed("POST", "/artifact?subject=" + LONE,
                          {"make": "paper", "about": "nobody is here"})
-made = [r for r in sessions.all(atlas) if r["id"] not in had]
-check("an ask of a subject with no open session opens one bound to it, titled for it",
-      status == 200 and len(made) == 1 and made[0]["subject"] == LONE
-      and (made[0]["title"] or "").startswith("Gamma: ")
+made = [r for r in sessions.all(atlas) if r["subject"] == LONE]
+check("an ask of a course with no open session opens one bound to it, titled for it",
+      status == 200 and len(made) == 1
+      and (made[0].get("title") or "").startswith("Gamma: ")
       and list(grew) == [sessions.path(made[0]["id"], atlas)])
+
+# A project has no tutor session to route to, so a project's row asks on the
+# project's own workspace: the server refuses before anything is made.
+had = set(r["id"] for r in sessions.all(atlas))
+status, reply, wrote, calls = drive_one(
+    "POST", "/artifact?subject=" + PROJECT,
+    {"make": "paper", "about": "a project holds none"}, "A")
+check("a write-up asked for on a project is refused with the CLI's sentence",
+      status == 400 and json.loads(reply.decode("utf-8")).get("error")
+      == "writeups are for courses only; a project holds no writeup")
+check("and writes no file anywhere, opens no session and queues no turn",
+      not wrote and not calls and set(r["id"] for r in sessions.all(atlas)) == had)
 
 # An unbound session keeps document ink in its own annotations.
 loose = sessions.new("unbound", base=atlas, now=1.7e9 + 6)
@@ -685,7 +697,7 @@ check("an unbound session's document ink stays in the session",
 for path in ("/", "/sw.js", "/manifest.webmanifest", "/static/board.js", "/health",
              "/sessions.json", "/subjects.json", "/notices.json", "/library",
              "/library.json?subject=courses/Alpha",
-             "/library/stamp?subject=projects/Beta", "/paper/abcdef12-1.png"):
+             "/library/stamp?subject=courses/Beta", "/paper/abcdef12-1.png"):
     named = path.split("subject=", 1)[1] + os.sep if "subject=" in path else None
     before = snapshot()
     status, reply = ask("GET", path)
@@ -707,7 +719,7 @@ check("/sessions.json lists both sessions", SID["A"] in listed and SID["B"] in l
 status, reply = ask("GET", "/subjects.json")
 check("/subjects.json lists every subject",
       sorted(s["id"] for s in json.loads(reply.decode("utf-8"))["subjects"])
-      == sorted(list(SUBJECT.values()) + [LONE]))
+      == sorted(list(SUBJECT.values()) + [LONE, PROJECT]))
 check("/subjects.json names no meetings subject",
       "meetings" not in json.loads(reply.decode("utf-8")))
 check("and names no catch-all where the tree has no courses/Random",

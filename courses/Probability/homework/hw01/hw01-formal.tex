@@ -1,0 +1,302 @@
+% board-engine: pdflatex
+\documentclass[11pt]{article}
+\usepackage{formal}
+\title{Homework 01}
+\author{Mikey Ferguson}
+\date{\today}
+
+\begin{document}
+\maketitle
+\problemnav
+
+\begin{problem}[Addition rule for two events]{1}
+Let $E$ and $F$ be events. Using the axioms of probability, prove that
+\[
+  P(E \cup F) = P(E) + P(F) - P(EF).
+\]
+\end{problem}
+
+\begin{solution}
+\boardplan{Goal: split $E$, $F$ and $E \cup F$ into disjoint pieces and add.
+Route: carve $E$ and $F$ by $EF$. Write the union as three disjoint pieces.
+Substitute and cancel.}
+\begin{enumerate}
+  \item Carve $E$ into disjoint pieces:
+    \[
+      E = EF \cup EF^{c},
+    \]
+    so by axiom 3,
+    \[
+      P(E) = P(EF) + P(EF^{c})
+      \iff
+      P(EF^{c}) = P(E) - P(EF).
+    \]
+  \item Similarly, $P(FE^{c}) = P(F) - P(EF)$.
+  \item Since $E \cup F = EF \cup EF^{c} \cup FE^{c}$ is a union of pairwise
+    disjoint sets,
+    \begin{align*}
+      P(E \cup F)
+        &= P\!\left(EF \cup EF^{c} \cup FE^{c}\right) \\
+        &= P(EF) + P(EF^{c}) + P(FE^{c}) \\
+        &= P(EF) + \bigl(P(E) - P(EF)\bigr) + \bigl(P(F) - P(EF)\bigr) \\
+        &= P(E) + P(F) - P(EF). \qedhere
+    \end{align*}
+\end{enumerate}
+\end{solution}
+
+\begin{problem}[Bonferroni's inequality]{8}
+If $P(E) = 0.9$ and $P(F) = 0.8$, show that $P(EF) \geqslant 0.7$. In general,
+show that
+\[
+  P(EF) \geqslant P(E) + P(F) - 1.
+\]
+This is known as Bonferroni's inequality.
+\end{problem}
+
+\begin{solution}
+\boardplan{Goal: bound $P(EF)$ below with the addition rule.
+Route: prove $P(A) \leqslant 1$ from $A \cup A^{c} = \Omega$. Apply it to $P(E \cup F)$.
+Rearrange; insert $0.9$ and $0.8$.}
+\begin{enumerate}
+  \item \emph{Lemma.} For any event $A$, $P(A) \leqslant 1$.
+  \item Since $\Omega = A \cup A^{c}$ is a union of disjoint sets,
+    \[
+      P(\Omega) = 1 = P(A \cup A^{c}) = P(A) + P(A^{c}),
+    \]
+    so
+    \[
+      P(A) + P(A^{c}) = 1
+      \iff
+      P(A) = 1 - P(A^{c})
+      \implies
+      P(A) \leqslant 1,
+    \]
+    since $P(A^{c}) \geqslant 0$ by the first axiom.
+  \item By Problem 1,
+    \[
+      1 \geqslant P(E \cup F) = P(E) + P(F) - P(EF),
+    \]
+    and therefore
+    \[
+      1 + P(EF) \geqslant P(E) + P(F)
+      \iff
+      P(EF) \geqslant P(E) + P(F) - 1 .
+    \]
+  \item With $P(E) = 0.9$ and $P(F) = 0.8$,
+    \[
+      P(EF) \geqslant 0.9 + 0.8 - 1 \geqslant 0.7 .
+    \]
+\end{enumerate}
+\end{solution}
+
+\begin{problem}[Boole's inequality]{10}
+Show that
+\[
+  P\!\left( \bigcup_{i=1}^{n} E_i \right) \leqslant \sum_{i=1}^{n} P(E_i).
+\]
+This is known as Boole's inequality.
+
+\emph{Hint:} Either use Equation (1.2) and mathematical induction, or
+else show that $\bigcup_{i=1}^{n} E_i = \bigcup_{i=1}^{n} F_i$, where
+$F_1 = E_1$, $F_i = E_i \bigcap_{j=1}^{i-1} E_j^{c}$, and use property (iii)
+of a probability.
+\end{problem}
+
+\begin{solution}
+\boardplan{Goal: disjointify the union and bound each piece.
+Route: prove monotonicity $A \subseteq B \Rightarrow P(A) \le P(B)$.
+Build disjoint $F_i$, sum, apply monotonicity. Then induction fills the aside.}
+\begin{enumerate}
+  \item \emph{Lemma.} If $A \subseteq B$ then $P(A) \leqslant P(B)$.
+  \item Since $A \subseteq B$, carve $B = A \cup BA^{c}$, a union of disjoint
+    sets, so
+    \[
+      P(B) = P(A \cup BA^{c}) = P(A) + P(BA^{c}) .
+    \]
+  \item Since $P(BA^{c}) \geqslant 0$ by the first axiom,
+    \[
+      P(A) = P(B) - P(BA^{c}) \leqslant P(B) .
+    \]
+  \item Let
+    \[
+      F_1 = E_1,
+      \qquad
+      F_i = E_i E_1^{c} E_2^{c} \cdots E_{i-1}^{c}
+      \quad (i \geqslant 2).
+    \]
+    Each $F_i \subseteq E_i$, and $F_i$ is defined so that
+    $\bigcup_{i=1}^{n} E_i = \bigcup_{i=1}^{n} F_i$. Further,
+    $i \neq j \implies F_i \cap F_j = \varnothing$. So
+    \[
+      P\!\left( \bigcup_{i=1}^{n} E_i \right)
+      = P\!\left( \bigcup_{i=1}^{n} F_i \right)
+      = \sum_{i=1}^{n} P(F_i) .
+    \]
+  \item Since $F_i \subseteq E_i$ for all $i$, the Lemma gives $P(F_i) \leqslant P(E_i)$,
+    so $\sum_{i=1}^{n} P(F_i) \leqslant \sum_{i=1}^{n} P(E_i)$, and therefore
+    \[
+      P\!\left( \bigcup_{i=1}^{n} E_i \right) \leqslant \sum_{i=1}^{n} P(E_i) .
+    \]
+  \item \emph{Aside.} Clearly $\bigcup_{i=1}^{n} F_i \subseteq \bigcup_{i=1}^{n} E_i$,
+    since $F_i \subseteq E_i$ for all $i$. It remains to prove the other inclusion,
+    $\bigcup_{i=1}^{n} E_i \subseteq \bigcup_{i=1}^{n} F_i$, by induction on $n$.
+  \item \emph{Base case.} For $n = 1$, $\bigcup_{i=1}^{1} E_i = E_1 = F_1 =
+    \bigcup_{i=1}^{1} F_i$.
+  \item \emph{Inductive step.} Assume $\bigcup_{i=1}^{n-1} E_i \subseteq
+    \bigcup_{i=1}^{n-1} F_i$. Let $e \in \bigcup_{i=1}^{n} E_i$. If $e \in F_n$ we are
+    done. If $e \notin F_n = E_n E_1^{c} \cdots E_{n-1}^{c}$, then either $e \notin E_n$,
+    or there exists $i < n$ such that $e \in E_i$.
+  \item In the latter case,
+    \[
+      e \in \bigcup_{i=1}^{n-1} E_i \subseteq \bigcup_{i=1}^{n-1} F_i
+      \subseteq \bigcup_{i=1}^{n} F_i ,
+    \]
+    by the inductive hypothesis. In the former case the latter must still hold,
+    since $e \in \bigcup_{i=1}^{n} E_i$ and $e \notin E_n$ force $e \in E_i$ for some
+    $i < n$.
+\end{enumerate}
+\end{solution}
+
+\begin{problem}[$E$ before $F$]{12}
+Let $E$ and $F$ be mutually exclusive events in the sample space of an
+experiment. Suppose that the experiment is repeated until either event $E$ or
+event $F$ occurs. What does the sample space of this new super experiment look
+like? Show that the probability that event $E$ occurs before event $F$ is
+$P(E) / [P(E) + P(F)]$.
+
+\emph{Hint:} Argue that the probability that the original experiment is
+performed $n$ times and $E$ appears on the $n$th time is
+$P(E) \times (1-p)^{n-1}$, $n = 1, 2, \ldots$, where $p = P(E) + P(F)$. Add
+these probabilities to get the desired answer.
+\end{problem}
+
+\begin{solution}
+\boardplan{Goal: describe the super experiment and sum a geometric series.
+Route: describe outcomes. Probability of $E$ on trial $n$. Sum over $n$,
+geometric series, simplify to $P(E)/(P(E)+P(F))$.}
+\begin{enumerate}
+  \item An outcome of the super experiment is a finite sequence $(o_1, o_2, \dots,
+    o_\ell)$ of outcomes of the original experiment, where $\ell \in \mathbb{N}$,
+    $o_i \in E^{c}F^{c}$ for every $i < \ell$, and $o_\ell \in E \cup F$. The sample
+    space of the super experiment is the set of all such sequences.
+  \item For each $n \geqslant 1$, the original experiment is performed $n$ times and $E$
+    appears on the $n$th time exactly when the first $n-1$ trials produce neither $E$
+    nor $F$ and the $n$th produces $E$, so
+    \[
+      P(\text{$E$ before $F$ on trial $n$}) = P(E^{c}F^{c})^{\,n-1} P(E) .
+    \]
+  \item These events are mutually exclusive across $n$, so by the countable additivity
+    axiom,
+    \begin{align*}
+      P(\text{$E$ before $F$})
+        &= P\!\left( \bigcup_{n=1}^{\infty} \{\text{$E$ before $F$ on trial $n$}\} \right) \\
+        &= \sum_{n=1}^{\infty} P(E^{c}F^{c})^{\,n-1} P(E) \\
+        &= \frac{P(E)}{1 - P(E^{c}F^{c})}
+          = \frac{P(E)}{P(E \cup F)}
+          = \frac{P(E)}{P(E) + P(F)} .
+    \end{align*}
+\end{enumerate}
+\end{solution}
+
+\begin{problem}[Resigned employee from store $C$]{39}
+Stores $A$, $B$, and $C$ have 50, 75, and 100 employees and, respectively, 50,
+60, and 70 percent of these are women. Resignations are equally likely among
+all employees, regardless of sex. One employee resigns and this is a woman.
+What is the probability that she works in store $C$?
+\end{problem}
+
+\begin{solution}
+\boardplan{Goal: evaluate $P(C \mid W)$ by Bayes with a partition denominator.
+Route: write the conditional probability and multiplication rule.
+Substitute counts; split $W$ over the three stores. Reduce to $1/2$.}
+\begin{enumerate}
+  \item Write $C$ for the event that the employee who resigns works in store $C$, and
+    $W$ for the event that the employee who resigns is a woman.
+  \item By the definition of conditional probability and then the multiplication rule,
+    \[
+      P(C \mid W)
+        = \frac{P(C W)}{P(W)}
+        = \frac{P(C)\, P(W \mid C)}{P(W)} .
+    \]
+  \item The resignation is equally likely among all $50 + 75 + 100 = 225$ employees, so
+    $P(C) = 100/225$, and $P(W \mid C) = 0.7$. Splitting $W$ across the three stores
+    gives the denominator:
+    \[
+      P(C \mid W)
+        = \frac{\dfrac{100}{225} \cdot 0.7}
+               {0.5 \cdot \dfrac{50}{225}
+                + 0.6 \cdot \dfrac{75}{225}
+                + 0.7 \cdot \dfrac{100}{225}}
+        = \frac{0.7 \cdot \dfrac{4}{9}}
+               {0.5 \cdot \dfrac{2}{9} + 0.6 \cdot \dfrac{1}{3} + 0.7 \cdot \dfrac{4}{9}}
+        = \frac{\dfrac{14}{45}}{\dfrac{1}{9} + \dfrac{1}{5} + \dfrac{14}{45}} .
+    \]
+  \item Since $\dfrac{1}{9} + \dfrac{1}{5} = \dfrac{14}{45}$,
+    \[
+      P(C \mid W)
+        = \frac{14/45}{14/45 + 14/45}
+        = \frac{1}{2} .
+    \]
+\end{enumerate}
+\end{solution}
+
+\begin{problem}[Pure black rat]{41}
+In a certain species of rats, black dominates over brown. Suppose that a black
+rat with two black parents has a brown sibling.
+\begin{enumerate}
+  \item[(a)] What is the probability that this rat is a pure black rat (as
+    opposed to being a hybrid with one black and one brown gene)?
+  \item[(b)] Suppose that when the black rat is mated with a brown rat, all
+    five of their offspring are black. Now, what is the probability that the
+    rat is a pure black rat?
+\end{enumerate}
+\end{problem}
+
+\begin{solution}
+\boardplan{Goal: find $P(BB \mid \text{self black})$ then update on five black offspring.
+Route: (a) brown sibling forces $Bb$ parents; three black pairs, one $BB$.
+(b) Bayes with likelihoods $(1)^5$ and $(1/2)^5$; reduce to $16/17$.}
+\begin{enumerate}
+  \item Write $B$ for the black gene and $b$ for the brown one, so that a
+    rat is $BB$, $Bb$ or $bb$ and is black exactly when it carries at least one $B$.
+  \item \textbf{(a)} The brown sibling is $bb$, so each parent handed down a $b$; both
+    parents are black, so each also carries a $B$. Both parents are therefore $Bb$.
+  \item The four gene pairs $BB$, $Bb$, $bB$, $bb$ an offspring of $Bb \times Bb$ may
+    receive are equally likely, and conditioning on the rat itself being black leaves
+    the three pairs $BB$, $Bb$, $bB$. Hence
+    \[
+      P(BB \mid \text{$bb$ sibling, parents $Bb$ and $Bb$, self black})
+        = \frac{1}{3} .
+    \]
+  \item \textbf{(b)} By the definition of conditional probability and the multiplication
+    rule,
+    \[
+      P(BB \mid \text{5 black offspring with a $bb$ mate})
+        = \frac{P(BB)\, P(\text{5 black offspring with a $bb$ mate} \mid BB)}
+               {P(\text{5 black offspring with a $bb$ mate})} .
+    \]
+  \item For the denominator, split over the two possibilities for the rat, whose
+    probabilities $1/3$ and $2/3$ come from part (a). A $BB$ rat mated with a $bb$
+    rat produces only $Bb$ offspring, all black; a $Bb$ rat mated with a $bb$ rat
+    produces a black offspring with probability $1/2$ each time. Hence
+    \begin{gather*}
+      P(\text{5 black offspring})
+        = P(\text{5 black offspring} \mid BB)\, P(BB)
+          + P(\text{5 black offspring} \mid Bb)\, P(Bb) \\
+      = (1)^{5}\left(\tfrac{1}{3}\right)
+        + \left(\tfrac{1}{2}\right)^{5}\left(\tfrac{2}{3}\right)
+        = \frac{1}{3} + \frac{2}{96}
+        = \frac{16}{48} + \frac{1}{48}
+        = \frac{17}{48} .
+    \end{gather*}
+  \item Therefore
+    \[
+      P(BB \mid \text{5 black offspring with a $bb$ mate})
+        = \frac{\tfrac{1}{3} \cdot (1)^{5}}{\tfrac{17}{48}}
+        = \frac{48}{51}
+        = \frac{16}{17} .
+    \]
+\end{enumerate}
+\end{solution}
+
+\end{document}

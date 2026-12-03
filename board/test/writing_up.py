@@ -6,10 +6,13 @@
 Everything runs in a temp Atlas (`TUTORBOARD_COURSES`) with its own git
 repository and a temp trash. Nothing touches the real `sessions/`.
 
-  * An unbound session refuses; bound to a synthetic research project, two answers
-    make `docs/<session-slug>/writeup.tex` from the one template and a
-    writeup.pdf holding both. The doc.json lists the session, the sent page is
-    filed into handwritten/, and a fenced code block is set verbatim.
+  * An unbound session refuses; a project refuses every write-up verb, and
+    makes no docs/ directory. A course session's two answers make
+    `docs/<session-slug>/writeup.tex` from the one template and a writeup.pdf
+    holding both, plus a formal 11pt `writeup-formal.pdf` from the generated
+    sibling: the accessible source is 14pt with the accessible package like its
+    template, the formal source 11pt. The doc.json lists the session, the sent
+    page is filed into handwritten/, and a fenced code block is set verbatim.
   * A chapter-course fixture whose session names chapter 7 writes into
     `chapters/ch07-.../homework/ch07-homework.tex` in place, region by region,
     with doc.json written beside it; `board writeup status` reports it,
@@ -75,6 +78,9 @@ from tutorboard.course import homework                            # noqa: E402
 
 HAVE_TEX = tex.have_tex()
 HAVE_TEXT = bool(shutil.which("pdftotext"))
+# The accessible copy needs xelatex and its two faces; without them the
+# write-up builds are skipped, its files still checked.
+HAVE_ACCESSIBLE = bool(shutil.which("xelatex", path=tex.tex_env().get("PATH", "")))
 
 
 def git(*args):
@@ -154,8 +160,8 @@ A fixed statement.
     body = homework.render("A & B_1", "Me")
     check("render fills the title and author, escaped",
           "\\title{A \\& B\\_1}" in body and "\\author{Me}" in body and "@@" not in body)
-    check("and uses coursemacros only where the subject has them",
-          "\\IfFileExists{coursemacros.sty}{\\usepackage{coursemacros}}" in body)
+    check("and loads the accessible style, which requires coursemacros",
+          "\\usepackage{accessible}" in body and "\\documentclass[14pt]{extarticle}" in body)
 
     # --- an unbound session refuses ------------------------------------------
     s1 = sessions.new("Kestrel warmth", base=base)
@@ -165,15 +171,37 @@ A fixed statement.
           code != 0 and "board bind" in out and not os.path.isdir(os.path.join(llm, "docs")),
           out)
 
-    # --- Research-Lab: two answers, one writeup.pdf ------------------------
+    # --- a project holds no write-up ---------------------------------------
     sessions.bind(s1["id"], "projects/Research-Lab", base=base)
+    code, out = board(["writeup", "add", "1"], d1, "Q\n---\nA\n")
+    check("a project write-up is refused, and says why",
+          code != 0 and "writeups are for courses only; a project holds no writeup"
+          in out and not os.path.isdir(os.path.join(llm, "docs")), out)
+    code, out = board(["writeup", "new", "Kestrel"], d1)
+    check("so is `writeup new` on a project",
+          code != 0 and not os.path.isdir(os.path.join(llm, "docs")), out)
+    try:
+        homework.start(llm, {"subject": "projects/Research-Lab"})
+        refused = ""
+    except ValueError as exc:
+        refused = str(exc)
+    check("and homework.start refuses a project directly",
+          "writeups are for courses only" in refused, refused)
+    code, pdf, why = homework.build(llm, d1, {"rel": "", "name": ""})
+    check("and homework.build refuses one too",
+          code != 0 and pdf is None and "writeups are for courses only" in why, why)
+
+    # --- a course's own write-up: both PDFs from one source -----------------
+    sessions.bind(s1["id"], "courses/Algebra-Lab", base=base)
     sent_page(d1, "t0001")
-    code, out = board(["writeup", "add", "warm-pool"], d1,
+    code, out = board(["writeup", "add", "warm-pool", "--no-build"], d1,
                       "Why is the warm pool two jobs?\n---\n"
                       "Because two generations \\emph{overlap}: $n = 2$.\n"
                       "```python\ndef warm(n):\n\treturn [spawn(i) for i in range(n)]  # 100% & $x_1\n```\n")
-    wdir = os.path.join(llm, "docs", "kestrel-warmth")
+    s1dir = os.path.join(gal, "docs", "kestrel-warmth")
+    wdir = s1dir
     wtex = os.path.join(wdir, "writeup.tex")
+    fpdf = os.path.join(wdir, "writeup-formal.pdf")
     check("the first add makes docs/<session-slug>/writeup.tex",
           os.path.isfile(wtex) and "started docs/kestrel-warmth/writeup.tex" in out, out)
     doc = artifacts.read(wdir) or {}
@@ -181,7 +209,7 @@ A fixed statement.
           doc.get("source") == "writeup.tex" and doc.get("sessions") == [s1["id"]], doc)
     rec = sessions.get(s1["id"], base)
     check("session.json's writeup is that source",
-          rec["writeup"] == "projects/Research-Lab/docs/kestrel-warmth/writeup.tex", rec)
+          rec["writeup"] == "courses/Algebra-Lab/docs/kestrel-warmth/writeup.tex", rec)
     check("the sent page is filed into handwritten/",
           os.path.isfile(os.path.join(wdir, "handwritten", "kestrel-warmth-warm-pool.png")))
     text = read(wtex)
@@ -189,19 +217,71 @@ A fixed statement.
           "\\begin{verbatim}\ndef warm(n):\n    return [spawn(i) for i in range(n)]"
           "  # 100% & $x_1\n\\end{verbatim}" in text, text)
     check("and no shell-escape package is anywhere", "minted" not in text)
+    check("the accessible source is 14pt, extarticle, with the accessible package",
+          "\\documentclass[14pt]{extarticle}" in text
+          and "\\usepackage{accessible}" in text
+          and text.startswith("% board-engine: xelatex\n"), text[:200])
+    # The accessible copy needs xelatex, its faces and the course's macros;
+    # the fixture course starts with none of them. Every fixture needs the
+    # macros (the formal copy requires them), so they go in for all three.
+    write(os.path.join(gal, "latex", "coursemacros.sty"),
+          "\\RequirePackage{amsmath}\n\\RequirePackage{amsfonts}\n"
+          "\\newenvironment{problem}[2][]{}{}\n"
+          "\\newenvironment{solution}{}{}\n"
+          "\\newcommand{\\problemnav}{}\n"
+          "\\newcommand{\\boardplan}[1]{}\n")
+    write(os.path.join(llm, "latex", "coursemacros.sty"),
+          "\\RequirePackage{amsmath}\n\\RequirePackage{amsfonts}\n"
+          "\\newenvironment{problem}[2][]{}{}\n"
+          "\\newenvironment{solution}{}{}\n"
+          "\\newcommand{\\problemnav}{}\n"
+          "\\newcommand{\\boardplan}[1]{}\n")
+    write(os.path.join(algo, "latex", "coursemacros.sty"),
+          "\\RequirePackage{amsmath}\n\\RequirePackage{amsfonts}\n"
+          "\\newenvironment{problem}[2][]{}{}\n"
+          "\\newenvironment{solution}{}{}\n"
+          "\\newcommand{\\problemnav}{}\n"
+          "\\newcommand{\\boardplan}[1]{}\n")
+    can_build = HAVE_ACCESSIBLE or HAVE_TEX
 
     code, out = board(["writeup", "add", "fit"], d1,
                       "Which tier fits the H100?\n---\nTier one, by $80 > 70$ GB.\n")
     pdf = os.path.join(wdir, "writeup.pdf")
     words = pdf_text(pdf)
     check("two answers produce a writeup.pdf with both",
-          not HAVE_TEX or (code == 0 and os.path.isfile(pdf)
+          not can_build or (code == 0 and os.path.isfile(pdf)
                            and (not HAVE_TEXT or ("warm pool two jobs" in words
                                                   and "Which tier fits" in words
                                                   and "def warm(n)" in words))),
           out + words[:400])
+    ftex = os.path.join(wdir, "writeup-formal.tex")
+    fwords = pdf_text(fpdf)
+    check("a formal 11pt copy is generated beside it and built",
+          not can_build or (os.path.isfile(fpdf)
+                           and (not HAVE_TEXT or ("Problem warm-pool" in fwords
+                                                  and "Problem fit" in fwords))),
+          out + fwords[:400])
+    check("the formal source is 11pt article with the formal package, its "
+          "title and author taken from the accessible source",
+          read(ftex).startswith("% board-engine: pdflatex")
+          and "\\documentclass[11pt]{article}" in read(ftex)
+          and "\\usepackage{formal}" in read(ftex)
+          and "\\title{Kestrel warmth}" in read(ftex)
+          and read(ftex).count("\\begin{document}") == 1
+          and "Which tier fits the H100?" in read(ftex), read(ftex)[:300])
+    check("the build record names both PDFs",
+          not can_build or (homework.last_build(d1) or {}).get("pdf")
+          == "docs/kestrel-warmth/writeup.pdf"
+          and (homework.last_build(d1) or {}).get("formal_pdf")
+          == "docs/kestrel-warmth/writeup-formal.pdf", homework.last_build(d1))
+    check("the formal PDF is built output of the write-up: End commits it",
+          not can_build or fpdf in artifacts.built(wtex)
+          and fpdf in artifacts.outputs(wtex), artifacts.built(wtex))
+    check("and the formal copy is not listed as a document of its own",
+          not any(d.get("stem") == "writeup-formal" for d in artifacts.list(gal)),
+          [d.get("stem") for d in artifacts.list(gal)])
     check("the write-up reads done once built",
-          not HAVE_TEX or artifacts.status(wdir) == "done", artifacts.status(wdir))
+          not can_build or artifacts.status(wdir) == "done", artifacts.status(wdir))
     code, out = board(["writeup", "add", "fit"], d1, "---\nTier one: $80 > 70$.\n")
     check("a second add on one label rewrites its region, nothing appended",
           "rewrote fit" in out and read(wtex).count("% ===== SOLUTION fit =====") == 1
@@ -216,21 +296,22 @@ A fixed statement.
     code, out = board(["writeup", "add", "broken"], d1,
                       "A broken one\n---\n\\undefinedmacrohere\n")
     check("a failed build exits non-zero and prints the LaTeX error",
-          not HAVE_TEX or (code != 0 and "BUILD FAILED" in out
-                           and "Undefined control sequence" in out), out)
+          not can_build or (code != 0 and "BUILD FAILED" in out
+                            and "Undefined control sequence" in out), out)
     from tutorboard.server import hub, tikz                        # noqa: E402
     repo = sessions.repo(s1["id"], base)
     data = hub.Hub(repo, tikz.TikzWorker(repo)).build()
     banner = (data.get("hw") or {}).get("build") or {}
     check("the payload carries the failure the banner paints, with its reason",
-          not HAVE_TEX or (data.get("hw", {}).get("name") == "kestrel-warmth"
-                           and banner.get("ok") is False
-                           and "Undefined control sequence" in banner.get("detail", "")),
+          not can_build or (data.get("hw", {}).get("name") == "kestrel-warmth"
+                            and banner.get("ok") is False
+                            and "Undefined control sequence"
+                            in banner.get("detail", "")),
           banner)
     code, out = board(["writeup", "add", "broken"], d1, "---\nFixed.\n")
     data = hub.Hub(repo, tikz.TikzWorker(repo)).build()
     check("and fixing it clears it",
-          not HAVE_TEX or ((data.get("hw") or {}).get("build") or {}).get("ok") is True,
+          not can_build or ((data.get("hw") or {}).get("build") or {}).get("ok") is True,
           out)
 
     # --- the chapter course's own set, in place -------------------------------
@@ -251,8 +332,10 @@ A fixed statement.
     check("in place: the statement the sheet has is kept, and nothing is appended",
           after.count("\\begin{problem}{14}") == 1 and "already has" not in after
           and len(after.splitlines()) == len(before.splitlines()))
-    check("no docs/ write-up was made for a session on a set",
-          not os.path.isdir(os.path.join(gal, "docs")))
+    other_rooms = [d for d in os.listdir(os.path.join(gal, "docs"))
+                   if d != "kestrel-warmth"]
+    check("no second docs/ write-up was made for a session on a set",
+          os.path.isdir(s1dir) and not other_rooms, other_rooms)
     hw_dir = os.path.dirname(hw_tex)
     placed = artifacts.read(hw_dir) or {}
     check("doc.json is written in place, listing the session",

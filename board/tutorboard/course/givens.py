@@ -43,11 +43,12 @@ def statement(tex, label):
 
 def statement_in(text, label):
     """`statement` over the text of a write-up already read."""
-    opener = "\\begin{problem}{%s}" % label
-    at = text.find(opener)
-    if at < 0:
+    m = re.search(r"\\begin\{problem\}(?:\s*\[[^\]]*\])?\s*\{%s\}"
+                  % re.escape(label), text)
+    if m is None:
         return None
-    body = text[at + len(opener):]
+    at = m.end()
+    body = text[at:]
     end = body.find("\\end{problem}")
     return (body[:end] if end >= 0 else body).strip("\n")
 

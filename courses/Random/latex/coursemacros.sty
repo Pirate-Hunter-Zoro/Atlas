@@ -1,0 +1,15 @@
+%% coursemacros.sty -- the Random course's shared preamble.
+%% Kept small: the write-up style supplies fonts, geometry and boxes; this
+%% file only gives the body its mathematics and its two environments.
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{coursemacros}[2026/12/05 Random coursework macros]
+\RequirePackage{amsmath}
+\RequirePackage{amssymb}
+\RequirePackage{amsthm}
+\RequirePackage{mathtools}
+\RequirePackage{enumitem}
+\RequirePackage{xcolor}
+\newenvironment{problem}[2][]{\par\medskip\noindent\textbf{Problem #2.}\ }{\par\medskip}
+\newenvironment{solution}{\par\medskip\noindent\textbf{Solution.}\ }{\par\medskip}
+\newcommand{\todo}[1]{\textcolor{red}{\textbf{[TODO: #1]}}}
+\endinput
