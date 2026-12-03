@@ -965,6 +965,18 @@ Route: (1) compare roots by order, then divide out a monic product to stay in $\
   The identity gives $x^{n}-1=P(x)\Phi_{n}(x)$.
   \item $P(x)$ is monic, so the quotient $(x^{n}-1)/P(x)$ lies in $\ZZ[x]$, and it is $\Phi_{n}(x)$. The base case is $n=1$, where $\Phi_{1}(x)=x-1\in\ZZ[x]$. Therefore $\Phi_{n}\in\ZZ[x]$ for every $n$.
 \end{enumerate}
+
+\textbf{(b)(ii)}
+\begin{enumerate}
+  \item Suppose $p\nmid n$. Let $\beta$ be a primitive $pn$-th root. Then $\beta^{p}$ has order $pn/\gcd(pn,p)=n$, so $\beta^{p}$ is a primitive $n$-th root, $\Phi_{n}(\beta^{p})=0$, and $\beta$ is a root of $\Phi_{n}(x^{p})$. Hence $\Phi_{pn}\mid\Phi_{n}(x^{p})$.
+  \item Let $\alpha$ be a primitive $n$-th root. Since $p\nmid n$, $\alpha^{p}$ has order $n$ and is again a primitive $n$-th root, so $\Phi_{n}(\alpha^{p})=0$. Hence $\alpha$ is a root of $\Phi_{n}(x^{p})$, and $\Phi_{n}\mid\Phi_{n}(x^{p})$.
+  \item Every root of $\Phi_{n}(x^{p})$ is a root of $\Phi_{n}$ or of $\Phi_{pn}$. Let $\beta^{p}$ have order $n$ and put $d=\operatorname{ord}(\beta)$; then $d\mid pn$ and $\operatorname{ord}(\beta^{p})=d/\gcd(d,p)=n$. If $p\nmid d$ then $\gcd(d,p)=1$ and $d=n$, so $\beta$ is a primitive $n$-th root; if $p\mid d$ then $\gcd(d,p)=p$ and $d=pn$, so $\beta$ is a primitive $pn$-th root. Hence the roots of $\Phi_{n}(x^{p})$ and of $\Phi_{n}(x)\,\Phi_{pn}(x)$ are the same.
+  \item In characteristic $0$ all these roots are simple: $\Phi_{n}$ divides $x^{n}-1$, $\Phi_{pn}$ divides $x^{pn}-1$, and $\Phi_{n}(x^{p})$ has only simple roots. Both sides are monic with the same simple roots, so
+  \[
+  \Phi_{n}(x^{p})=\Phi_{n}(x)\,\Phi_{pn}(x),
+  \]
+  that is, $\Phi_{pn}(x)=\Phi_{n}(x^{p})/\Phi_{n}(x)$.
+\end{enumerate}
 \end{solution}
 
 \end{document}

@@ -9,17 +9,14 @@
 
 ## Now
 
-Card 0119 (23bii-products-divide) is newest. On t0025-r14 the student closed the last containment of 23(b)(ii): a root α of Φ_{pn} has ord(α)=pn, so ord(α^p)=pn/gcd(pn,p)=n, hence Φ_n(α^p)=0 and α is a root of Φ_n(x^p). Correct, so both root containments now hold.
+Card 0124 (23biii-negate-root-posed) is newest. It credited the student's (b)(ii) argument — both $\Phi_n$ and $\Phi_{pn}$ divide $\Phi_n(x^p)$, same simple roots, both monic — and typed it as `\textbf{(b)(ii)}` appended inside problem 23's existing `\begin{solution}` in the accessible file; `board writeup build` rebuilt both PDFs at 11:59. The card then posed 23(b)(iii): for $n\ge3$ odd, $\Phi_{2n}(x)=\Phi_n(-x)$ by the bijection $\beta\mapsto-\beta$ between primitive $n$-th and $2n$-th roots. First rung asked: show $-\beta$ is a primitive $n$-th root (pinned $\beta^n=-1$ and $(-\beta)^n=1$).
 
-Card 0119 asks for the divisibility: Φ_{pn}(x) divides Φ_n(x^p), on the ground that Φ_{pn} is a product of distinct linear factors and each root of Φ_{pn} is a root of Φ_n(x^p); the same gives Φ_n | Φ_n(x^p). One ask, one line.
-
-After that line: coprime (roots have order n vs pn, disjoint), so Φ_n·Φ_{pn} | Φ_n(x^p); then the degree count — Φ_n(x^p) monic of degree pφ(n), and φ(n)+φ(pn)=φ(n)+(p−1)φ(n)=pφ(n) since gcd(p,n)=1 — forces equality. That closes 23(b)(ii). Then type 23(b) under label 23. Then (iii): odd n, ζ_{2n}↦−ζ_n, compare roots. After (b): 23(c)'s five values (check Φ_12=x⁴−x²+1), then 23(d), 23(e).
-
-State: (a) typed under label 23. 23(b)(i) closed, not typed. 23(b)(ii): forward half, Φ_n→Φ_n(x^p) half, and Φ_{pn}→Φ_n(x^p) half all done; only divisibility + degree count remain before it is typed.
+Then finish 23(b)(iii): the pairing is injective and $\varphi(2n)=\varphi(n)$ for odd $n$ makes it a bijection, so root sets match; both monic, simple, equal. Append `\textbf{(b)(iii)}` in the solution env (never `board writeup add` — see Open decisions). Then (c)'s five values (check $\Phi_{12}=x^4-x^2+1$), then (d), then (e).
 
 ## Open decisions
 
 The board's own fallback still makes `docs/<session>/writeup.tex` for an unbound sitting, so bind each sitting to its homework set before the first add. The sitting is bound to ch07's set. A board-code change making the fallback prefer a homework set waits for a worktree and a pause.
+The ch07 accessible file uses `\begin{solution}` environments, not `% ===== SOLUTION` markers, so `board writeup` reports "no solution region" and `board writeup add 23` would insert a duplicate marker block beside the existing solution. Write-ups here are made by editing the `\begin{solution}` block directly and running `board writeup build` (which regenerates the formal copy). A marker-aware `writeup add` waits for a worktree. Also: 23(b)(i) is closed (cards 0105–0109) but was never typed; region 23 now holds only (a) and (b)(ii), so fold (b)(i) in before calling the turn-in complete.
 
 ## Done recently
 
