@@ -865,6 +865,12 @@ def cmd_writeup(live, args):
               "first", file=sys.stderr)
         return 1
 
+    # A project holds no write-up: the refusal is the same for every verb.
+    refused = _writeup_refused(live.root)
+    if refused:
+        print(refused, file=sys.stderr)
+        return 1
+
     if sub == "use":
         if not rest:
             print("usage: board writeup use <name or path>   (board writeup list "
@@ -989,6 +995,11 @@ def _flag_value(args, name):
         if a == name and i + 1 < len(args):
             return args[i + 1]
     return None
+
+
+def _writeup_refused(root):
+    """A project's refusal sentence, or "" when a write-up may live here."""
+    return homework._course_only(root)
 
 
 def read_hw_build(live):

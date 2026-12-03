@@ -146,7 +146,7 @@ for phrase, why in [
     # A solution six levels deep in prose nobody rereads.
     ("a short numbered sequence of steps",
      "a solution is short numbered steps, not a prose wall"),
-    ("and every problem is in the contents list",
+    ("a short title for the contents",
      "every problem is reachable from the set's contents list"),
     ("no comment on the transcription",
      "a solution says nothing about the transcription"),
@@ -179,6 +179,10 @@ for phrase, blocks, why in [
 for phrase, why in [
     ("a short numbered sequence of steps", "a solution is steps, not a prose wall"),
     ("no comment on the transcription", "the page is not itself transcribed"),
+    ("belongs to a course, never a project", "a project is refused a write-up"),
+    ("opens with `\\boardplan`", "a solution opens with its board plan"),
+    ("14pt opendyslexic", "the reading copy is accessible"),
+    ("11pt plain", "the turn-in copy is formal"),
 ]:
     check("and the block a turn reads states it: " + why,
           phrase in FLAT and phrase in flat(sense.WRITEUP_SENSE))
@@ -237,6 +241,29 @@ for makes in ("paper", "slides"):
 check("a deck and a paper are different asks",
       sense.writeup_sense("paper") != sense.writeup_sense("slides"))
 
+# A project is not a course, and gets no write-up: the block a turn reads
+# refuses one, and the brief a project sitting is handed replaces the write-up
+# rule instead of carrying it.
+check("the write-up block refuses a project",
+      "project gets no write-up" in sense.PROJECT_SENSE
+      and "never a project" in flat(sense.WRITEUP_SENSE))
+_proj = tempfile.mkdtemp(prefix="tutor-project-")
+try:
+    os.makedirs(os.path.join(_proj, "live"))
+    with open(os.path.join(_proj, "tutorboard.json"), "w", encoding="utf-8") as fh:
+        fh.write('{"name": "Parts"}')
+    _prepo = Repo(_proj, os.path.join(_proj, "live"))
+    _prepo.set_state(subject="projects/Parts", session="lecture")
+    _said = sense.session_sense(_prepo)
+    check("a project sitting is told a write-up is a course's",
+          sense.PROJECT_SENSE in _said and sense.WRITEUP_SENSE not in _said)
+    _prepo.set_state(subject="courses/Parts")
+    _said = sense.session_sense(_prepo)
+    check("and a course sitting still gets the write-up rule",
+          sense.PROJECT_SENSE not in _said and sense.WRITEUP_SENSE in _said)
+finally:
+    shutil.rmtree(_proj, ignore_errors=True)
+
 home = tempfile.mkdtemp(prefix="tutor-doing-")
 try:
     root = os.path.join(home, "Course")
@@ -246,7 +273,8 @@ try:
     repo = Repo(root, os.path.join(root, "live"))
 
     def state(**kw):
-        st = {"course": "Course", "session": "lecture"}
+        st = {"course": "Course", "subject": "courses/Course",
+              "session": "lecture"}
         st.update(kw)
         with open(repo.state_path, "w", encoding="utf-8") as fh:
             json.dump(st, fh)

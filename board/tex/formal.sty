@@ -1,0 +1,41 @@
+%% ===========================================================================
+%%  formal.sty -- the turn-in copy of a write-up.
+%%
+%%  The pre-revamp Probability look: 11pt Computer Modern, one-inch margins,
+%%  an italic bold "Problem N." heading for each question, a "Solution."
+%%  heading for each answer, and nothing else. No boxes, no colour, no
+%%  table of contents. The class (11pt article) is set by the generated file.
+%% ===========================================================================
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{formal}[2026/12/02 formal turn-in writeup style]
+
+% The generated file already has `coursemacros` (the body needs its macros);
+% requiring it here too is what keeps this style whole on its own.
+\RequirePackage{coursemacros}
+\RequirePackage{geometry}
+\geometry{margin=1in}
+
+% The problem: a heading, then the statement. The optional short title is
+% ignored -- the formal copy has no box to hang it in.
+\renewenvironment{problem}[2][]{%
+  \par\addvspace{\medskipamount}\medskip%
+  \noindent\textbf{\textit{Problem #2.}}\ \ignorespaces
+}{%
+  \par\addvspace{\medskipamount}%
+}
+
+\renewenvironment{solution}{%
+  \par\addvspace{\smallskipamount}%
+  \noindent\textbf{Solution.}\par\nobreak\addvspace{3pt}%
+}{%
+  \par\addvspace{\smallskipamount}%
+}
+
+% No contents panel in the formal copy; the class's own \tableofcontents is
+% never called.
+\providecommand{\problemnav}{}
+
+% The board's plan becomes a plain paragraph that opens "Strategy.".
+\providecommand{\boardplan}[1]{\par\noindent\textbf{Strategy.} #1\par}
+
+\AtBeginDocument{\@ifundefined{hypersetup}{}{\hypersetup{hidelinks}}}

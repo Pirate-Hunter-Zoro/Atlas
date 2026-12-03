@@ -79,10 +79,16 @@ TEX_TIMEOUT = 180
 SCRATCH = (".aux", ".log", ".out", ".toc", ".nav", ".snm", ".vrb", ".lof",
            ".lot", ".fls", ".fdb_latexmk", ".synctex.gz")
 
-NO_TEX = ("No LaTeX on this machine: pdflatex is in none of the places a TeX "
+NO_TEX = ("No LaTeX on this machine: %s is in none of the places a TeX "
           "gets installed (`board doctor` lists them). Nothing is wrong with "
           "the document -- the source is written and safe, and it will "
           "typeset on a machine that has one.")
+
+# What a source's preamble says about how to compile it. A write-up's
+# accessible copy needs fontspec and OpenDyslexic, so it asks for xelatex.
+_XELATEX_MARK = "% board-engine: xelatex"
+_ACCESSIBLE_RE = re.compile(r"\\usepackage\s*(?:\[[^\]]*\]\s*)?\{\s*accessible\s*\}")
+_HEAD_LINES = 40
 
 _CLASS_RE = re.compile(r"\\documentclass\s*(?:\[[^\]]*\])?\s*\{\s*([^}\s]+)\s*\}")
 
@@ -102,6 +108,20 @@ def document_class(path):
 def tex_kind(path):
     """'beamer' for a deck, 'article' for anything else."""
     return "beamer" if document_class(path) == "beamer" else "article"
+
+
+def engine_for(path):
+    """The TeX engine a `.tex` needs: `xelatex` when its first 40 lines say
+    `% board-engine: xelatex` or load the `accessible` package, else
+    `pdflatex`."""
+    try:
+        with open(path, "r", encoding="utf-8", errors="replace") as fh:
+            head = "".join(fh.readline() for _ in range(_HEAD_LINES))
+    except OSError:
+        return "pdflatex"
+    if _XELATEX_MARK in head or _ACCESSIBLE_RE.search(head):
+        return "xelatex"
+    return "pdflatex"
 
 
 def tex_env_for(source):
@@ -154,17 +174,23 @@ def _box_warnings(log_text):
     return out
 
 
-def build_tex(source, keep_aux=False):
-    """Compile one .tex beside itself. Returns the result dict of `build`."""
+def build_tex(source, keep_aux=False, engine=None, texinputs=()):
+    """Compile one .tex beside itself. Returns the result dict of `build`.
+    `engine` overrides the one the source asks for (`engine_for`);
+    `texinputs` names further directories ahead of the usual ones."""
     src = os.path.abspath(source)
     here, name = os.path.split(src)
     stem = os.path.splitext(src)[0]
     pdf = stem + ".pdf"
     kind = tex_kind(src)
     env = tex_env_for(src)
-    exe = shutil.which("pdflatex", path=env.get("PATH", ""))
+    if texinputs:
+        env["TEXINPUTS"] = os.pathsep.join(
+            list(texinputs) + [env.get("TEXINPUTS", "")])
+    engine = engine or engine_for(src)
+    exe = shutil.which(engine, path=env.get("PATH", ""))
     if not exe:
-        return _result(False, [], NO_TEX, kind)
+        return _result(False, [], NO_TEX % engine, kind)
 
     started = time.time()
     runs, code, printed = 0, 0, ""
@@ -177,8 +203,8 @@ def build_tex(source, keep_aux=False):
                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                 timeout=TEX_TIMEOUT)
         except subprocess.TimeoutExpired:
-            return _result(False, [], "pdflatex ran past %d s on %s"
-                           % (TEX_TIMEOUT, name), kind)
+            return _result(False, [], "%s ran past %d s on %s"
+                           % (engine, TEX_TIMEOUT, name), kind)
         code = p.returncode
         printed = p.stdout.decode("utf-8", "replace")
         if code != 0 or runs >= 3:
@@ -196,8 +222,8 @@ def build_tex(source, keep_aux=False):
         f = stem + ext
         if ext not in keep and os.path.isfile(f) and os.path.getmtime(f) >= started - 1:
             os.remove(f)
-    said = ("built %s (%s, %d pdflatex run%s)"
-            % (os.path.basename(pdf), kind, runs, "" if runs == 1 else "s"))
+    said = ("built %s (%s, %d %s run%s)"
+            % (os.path.basename(pdf), kind, runs, engine, "" if runs == 1 else "s"))
     if boxes:
         # The PDF is there to look at; the deck is not finished.
         return _result(False, [pdf], (
@@ -585,18 +611,23 @@ def _result(ok, built, detail, kind):
     return {"ok": bool(ok), "built": list(built), "detail": detail, "kind": kind}
 
 
-def build(source, formats=None, strict=False, reference_docx=None, keep_aux=False):
+def build(source, formats=None, strict=False, reference_docx=None, keep_aux=False,
+          engine=None, texinputs=()):
     """Build one document beside itself.
 
     Returns {"ok", "built": [paths], "detail": what to show, "kind"}: kind is
     'beamer' or 'article' for a .tex and 'md' for Markdown. `formats` and
-    `strict` apply to Markdown; `keep_aux` keeps a .tex build's `.aux`.
+    `strict` apply to Markdown; `keep_aux` keeps a .tex build's `.aux`;
+    `engine` overrides the one a `.tex` asks for (`engine_for`); `texinputs`
+    names further directories ahead of the usual ones, for a `.tex` compiled
+    outside its subject (a course write-up's formal copy at fixture time).
     """
     if not os.path.isfile(source):
         return _result(False, [], "no such file: %s" % source, None)
     ext = os.path.splitext(source)[1].lower()
     if ext == ".tex":
-        return build_tex(source, keep_aux=keep_aux)
+        return build_tex(source, keep_aux=keep_aux, engine=engine,
+                         texinputs=texinputs)
     if ext == ".md":
         return build_md(source, formats=formats, strict=strict,
                         reference_docx=reference_docx)

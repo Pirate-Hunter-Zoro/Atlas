@@ -1,0 +1,32 @@
+% board-engine: pdflatex
+\documentclass[11pt]{article}
+\usepackage{formal}
+\title{Writeup 20261030-095641}
+\author{Mike Ferguson}
+\date{\today}
+
+\begin{document}
+\maketitle
+\problemnav
+
+The study index is 2025-04-01. Row M17 is one medication row on encounter E4:
+sertraline, start 2025-03-01, end missing, source role unaudited. The legacy
+sliced JSON records this medication as start $-31$, end $0$.
+
+\begin{problem}[Continuation past the index]{m17-continuation-unknown}
+State, in one sentence each, what the evidence model can truthfully say about
+whether M17's sertraline continued past the 2025-04-01 index, and what it must
+refuse to say.
+\end{problem}
+% ===== SOLUTION m17-continuation-unknown =====
+\begin{solution}
+\boardplan{Goal: separate what the row supports from what it cannot support.
+Route: (1) read the known fields. (2) state the one sentence the model may say.
+(3) state the refusal, driven by the missing end date and unaudited role.}
+\begin{enumerate}
+\item I get it, so the only thing we know is when the drug started; not when or if it ended.
+\end{enumerate}
+\end{solution}
+% ===== END SOLUTION m17-continuation-unknown =====
+
+\end{document}

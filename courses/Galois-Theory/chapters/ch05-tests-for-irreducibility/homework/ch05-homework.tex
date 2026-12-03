@@ -1,21 +1,22 @@
-\documentclass[12pt]{article}
-\usepackage{coursemacros}
+% board-engine: xelatex
+\documentclass[14pt]{extarticle}
+\usepackage{accessible}
 
 \title{Chapter 05 Homework --- Tests for irreducibility}
 \author{Mikey Ferguson}
 \date{\today}
 
-\setcounter{tocdepth}{1}
-
 \begin{document}
 \maketitle
-\tableofcontents
+\problemnav
 
-\begin{problem}{05.4}
+\begin{problem}[$f - yg$ is irreducible]{05.4}
   Suppose that $K$ is a field and that $f$ and $g$ are relatively prime in
   $K[x]$. Show that $f-yg$ is irreducible in $K(y)[x]$.
 \end{problem}
 \begin{solution}
+\boardplan{Goal: any factorisation of $f - yg$ has a unit factor.
+Route: (1) clear denominators with Gauss's lemma: $a, b \in K[x][y]$. (2) the degree in $y$ is $1$, so split into $a \in K[x]$ and $b_0 + b_1 y$. (3) $a$ divides both $f$ and $g$, so it is a unit.}
   \begin{enumerate}
     \item Suppose $f - yg = ab$ with $a, b \in K(y)[x]$. We prove that $a$ or
       $b$ is a unit.
@@ -43,7 +44,7 @@
   \end{enumerate}
 \end{solution}
 
-\begin{problem}{05.6}
+\begin{problem}[Eisenstein with a prime in $R$]{05.6}
   Suppose that $R$ is an integral domain and that
   \[
     f = f_0 + f_1 x + \cdots + f_n x^n \in R[x]
@@ -54,6 +55,8 @@
   irreducible in $R[x]$.
 \end{problem}
 \begin{solution}
+\boardplan{Goal: $f = gh$ forces a unit factor.
+Route: (1) reduce mod $p$: $\bar f = \bar f_0$ is a nonzero constant. (2) both reductions $\bar g, \bar h$ are constants. (3) positive degrees force $p^2 \mid f_n$; a constant factor divides every $f_i$, so it is a unit.}
   \begin{enumerate}
     \item Reduce the coefficients of $f$ modulo $p$. Since $p \mid f_i$ for
       $1 \le i \le n$,
@@ -86,11 +89,13 @@
   \end{enumerate}
 \end{solution}
 
-\begin{problem}{05.7}
+\begin{problem}[$x^n - p$ is irreducible]{05.7}
   Show that if $p$ is a prime number then $x^n - p$ is irreducible in
   $\mathbb{Q}[x]$.
 \end{problem}
 \begin{solution}
+\boardplan{Goal: apply Eisenstein at $p$.
+Route: (1) read off the coefficients: $a_0 = -p$, $a_n = 1$, middle ones zero. (2) check the three divisibility conditions. (3) conclude by Eisenstein.}
   \begin{enumerate}
     \item Write
       \[
@@ -107,11 +112,13 @@
   \end{enumerate}
 \end{solution}
 
-\begin{problem}{05.8}
+\begin{problem}[Infinite degree of the algebraic reals]{05.8}
   Let $A$ denote the field of real numbers which are algebraic over
   $\mathbb{Q}$. Show that $[A : \mathbb{Q}] = \infty$.
 \end{problem}
 \begin{solution}
+\boardplan{Goal: $[A : \QQ]$ exceeds every $n$.
+Route: (1) $x^n - 2$ is Eisenstein, so $[\QQ(\sqrt[n]{2}) : \QQ] = n$. (2) $\sqrt[n+1]{2}$ lies in $A$ but not in $\QQ(\sqrt[n]{2})$. (3) so the degree of $A$ is bigger than $n$.}
   \begin{enumerate}
     \item Let $n \in \mathbb{N}$ be arbitrary. We will show $[A : \mathbb{Q}] > n$.
     \item Consider $x^n - 2 \in \mathbb{Q}[x]$. It is irreducible in
@@ -128,15 +135,16 @@
   \end{enumerate}
 \end{solution}
 
-\begin{problem}{05.10}
+\begin{problem}[Irreducibility over $\QQ(i)$]{05.10}
   Show that $x^5 - 4x + 2$ and $x^4 - 4x + 2$ are irreducible over
   $\mathbb{Q}(i)$.
 \end{problem}
 \begin{solution}
-  \textbf{The quintic.}
+\boardplan{Goal: both are irreducible over $\QQ(i)$.
+Route: (1) quintic: Eisenstein gives degree $5$ over $\QQ$; the tower law forces $[\QQ(i,\alpha) : \QQ] = 10$, so degree $5$ over $\QQ(i)$. (2) quartic: a real root $\beta$ has degree $4$; $i \notin \QQ(\beta) \subseteq \RR$ pushes the total to $8$, so degree $4$ over $\QQ(i)$.}
   \begin{enumerate}
-    \item Let $\alpha$ be a root of $x^5 - 4x + 2$. By Eisenstein at $p = 2$
-      this polynomial is irreducible in $\mathbb{Q}[x]$, so
+    \item \textbf{The quintic.} Let $\alpha$ be a root of $x^5 - 4x + 2$. By
+      Eisenstein at $p = 2$ this polynomial is irreducible in $\mathbb{Q}[x]$, so
       \[
         [\mathbb{Q}(\alpha) : \mathbb{Q}] = 5, \qquad
         [\mathbb{Q}(i) : \mathbb{Q}] = 2.
@@ -156,10 +164,9 @@
       $x^5 - 4x + 2$ is irreducible in $\mathbb{Q}(i)[x]$, being the minimal
       polynomial of $\alpha$ over $\mathbb{Q}(i)$.
   \end{enumerate}
-  \textbf{The quartic.}
   \begin{enumerate}
-    \item Eisenstein at $p = 2$ shows $x^4 - 4x + 2$ is irreducible in
-      $\mathbb{Q}[x]$.
+    \item \textbf{The quartic.} Eisenstein at $p = 2$ shows $x^4 - 4x + 2$ is
+      irreducible in $\mathbb{Q}[x]$.
     \item Since $g(0) = 2 > 0$ and $g(1) = -1 < 0$, the intermediate value
       theorem gives a real root $\beta$ of $g(x) = x^4 - 4x + 2$, and
       \[

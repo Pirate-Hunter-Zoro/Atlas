@@ -1,0 +1,82 @@
+% board-engine: pdflatex
+\documentclass[11pt]{article}
+\usepackage{formal}
+\title{Chapter 01 Homework --- Groups, fields and vector spaces}
+\author{Mikey Ferguson}
+\date{\today}
+
+\begin{document}
+\maketitle
+\problemnav
+
+\begin{problem}[Index-two subgroups are normal]{01.3}
+  Suppose that $H$ is a subgroup of $G$ of index $2$. Show that $H$ is a normal
+  subgroup of $G$.
+\end{problem}
+\begin{solution}
+\boardplan{Goal: $g h g^{-1} \in H$ for every $g \in G$, $h \in H$.
+Route: (1) split on $g \in H$ or $g \notin H$. (2) in the second case, rule out $g h g^{-1} \in gH$. (3) only two cosets remain, so $x \in H$.}
+  \begin{enumerate}
+    \item It suffices to show $g h g^{-1} \in H$ for every $g \in G$ and every
+      $h \in H$.
+    \item If $g \in H$, then $g h g^{-1} \in H$ by closure.
+    \item Suppose $g \notin H$. Then $H$ and its one other coset $gH$ are all of
+      $G$; set
+      \[
+        x = g h g^{-1}.
+      \]
+    \item If $x \in gH$, then for some $h_1 \in H$,
+      \[
+        g h g^{-1} = g h_1
+        \iff g^{-1} = h^{-1} h_1
+        \iff g \in H,
+      \]
+      a contradiction.
+    \item So $x \notin gH$; since $H$ and $gH$ partition $G$, $x \in H$. Thus
+      $H \normal G$.
+  \end{enumerate}
+\end{solution}
+
+\begin{problem}[Normality does not pass through]{01.5}
+  Suppose that $H$ is a normal subgroup of $G$ and that $K$ is a normal subgroup
+  of $H$. Is $K$ necessarily a normal subgroup of $G$?
+\end{problem}
+\begin{solution}
+\boardplan{Goal: a counterexample, so no.
+Route: (1) $K$ inside the Klein group $H$ inside $S_4$. (2) $H \normal S_4$ by cycle type, $K \normal H$ since $H$ is abelian. (3) conjugate $K$ by a $4$-cycle to land outside $K$.}
+  No: normality does not pass through. Here is a counterexample.
+  \begin{enumerate}
+    \item Take $G = S_4$ and
+      \[
+        H = \{\, e,\ (1\,2)(3\,4),\ (1\,3)(2\,4),\ (1\,4)(2\,3) \,\}.
+      \]
+    \item Each non-identity element of $H$ is its own inverse, and the product of
+      two distinct non-identity elements is the third, so $H$ is an abelian
+      subgroup.
+    \item $H$ is $e$ together with every element of $S_4$ of cycle type $2+2$,
+      and conjugation preserves cycle type, so
+      \[
+        g H g^{-1} \subseteq H \quad \text{for every } g \in S_4,
+      \]
+      hence $H \normal S_4$.
+    \item Let $K = \{\, e,\ (1\,2)(3\,4) \,\}$. Since $(1\,2)(3\,4)$ is its own
+      inverse, $K$ is a subgroup. For $p \in H$ and $k \in K$,
+      \[
+        p k p^{-1} = k \in K
+      \]
+      because $H$ is abelian, so $K \normal H$.
+    \item Take $g = (1\,2\,3\,4) \in G$ and $k = (1\,2)(3\,4) \in K$. Then
+      $g^{-1} = (2\,1\,4\,3)$ and
+      \[
+        g k g^{-1}
+        = (1\,2\,3\,4)(1\,2)(3\,4)(2\,1\,4\,3)
+        = (1\,2\,3\,4)(1\,2)(2\,1\,3)
+        = (1\,2\,3\,4)(1\,3)
+        = (1\,4)(2\,3),
+      \]
+      and $(1\,4)(2\,3) \notin K$.
+    \item Hence $K$ is not normal in $G$.
+  \end{enumerate}
+\end{solution}
+
+\end{document}

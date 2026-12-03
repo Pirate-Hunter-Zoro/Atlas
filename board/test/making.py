@@ -12,9 +12,11 @@ names, writes it, and runs `board build` on it. What is checked:
     names a `.tex` and beamer;
   * the strip says writing, and the fake turn's write and build flip it to
     done; the paper yields a .docx, the deck a PDF;
-  * an unbound session is refused and makes nothing; from a subject's row
-    (`?subject=`) the ask lands in the newest open session on it and needs a
-    line; an ended session refuses it;
+  * an unbound session is refused and makes nothing; a session bound to a
+    project, or a subject's row on one, is refused with the CLI's sentence and
+    nothing is written or queued; from a course's subject row (`?subject=`) the
+    ask lands in the newest open session on it and needs a line; an ended
+    session refuses it;
   * `/writeup` and `/writeup/scopes` are gone.
 """
 
@@ -129,6 +131,8 @@ def calls(kind=None):
 atlas = os.path.join(box, "atlas")
 beta = os.path.join(atlas, "projects", "Beta")
 write(os.path.join(beta, "tutorboard.json"), json.dumps({"name": "Beta"}))
+alpha = os.path.join(atlas, "courses", "Alpha")
+write(os.path.join(alpha, "tutorboard.json"), json.dumps({"name": "Alpha"}))
 write(os.path.join(atlas, ".gitignore"), "/sessions/\n")
 subprocess.run(["git", "init", "-q", "-b", "main", atlas], check=True)
 subprocess.run(["git", "-C", atlas, "add", "-A"], check=True)
@@ -228,18 +232,36 @@ try:
     status, got = srv.ask("POST", "/s/%s/bind" % SID, {"subject": "projects/Beta"})
     check("the session binds to projects/Beta", status == 200 and got.get("ok"), got)
 
+    # ---- a project holds no write-up ---------------------------------------
+    status, got = srv.ask("POST", "/s/%s/artifact" % SID,
+                          {"make": "paper", "about": "the warmth model"})
+    check("a session bound to a project is refused, and says why",
+          status == 400 and "writeups are for courses only; a project holds no "
+          "writeup" == (got.get("error") or ""), got)
+    check("and the project's docs/ has nothing in it", docs() == [], docs())
+    check("and nothing is queued on the session",
+          not [m for m in inbox(SID) if m.get("signal") == "writeup"])
+    status, got = srv.ask("POST", "/artifact?subject=projects/Beta",
+                          {"make": "paper", "about": "from the row"})
+    check("a subject's row on a project is refused the same way",
+          status == 400 and "writeups are for courses only" in (got.get("error") or "")
+          and docs() == [], got)
+
+    status, got = srv.ask("POST", "/s/%s/bind" % SID, {"subject": "courses/Alpha"})
+    check("the session binds to courses/Alpha", status == 200 and got.get("ok"), got)
+
     # ---- a paper ------------------------------------------------------------
     status, got = srv.ask("POST", "/s/%s/artifact" % SID,
                           {"make": "paper", "about": "the warmth model"})
     check("a paper is asked for", status == 200 and got.get("ok") is True
           and got.get("make") == "paper" and got.get("session") == SID, got)
     slug = got.get("doc") or ""
-    art = os.path.join(beta, "docs", slug)
+    art = os.path.join(alpha, "docs", slug)
     doc = artifacts.read(art) or {}
     check("the doc.json was made first, with source <slug>.md, listing this session",
           slug and doc.get("source") == slug + ".md" and doc.get("sessions") == [SID]
           and doc.get("asked_at"), doc)
-    src = "projects/Beta/docs/%s/%s.md" % (slug, slug)
+    src = "courses/Alpha/docs/%s/%s.md" % (slug, slug)
     check("the reply names the source from the Atlas root", got.get("source") == src, got)
     lines = [m for m in inbox(SID) if m.get("signal") == "writeup"]
     line = lines[-1].get("text", "") if lines else ""
@@ -272,9 +294,9 @@ try:
     # ---- a deck --------------------------------------------------------------
     status, got = srv.ask("POST", "/s/%s/artifact" % SID, {"make": "deck"})
     dslug = got.get("doc") or ""
-    dart = os.path.join(beta, "docs", dslug)
+    dart = os.path.join(alpha, "docs", dslug)
     ddoc = artifacts.read(dart) or {}
-    dsrc = "projects/Beta/docs/%s/%s.tex" % (dslug, dslug)
+    dsrc = "courses/Alpha/docs/%s/%s.tex" % (dslug, dslug)
     check("a deck is asked for, with doc.json naming a .tex",
           status == 200 and dslug and ddoc.get("source") == dslug + ".tex"
           and got.get("source") == dsrc, (got, ddoc))
@@ -292,23 +314,23 @@ try:
           [c.get("out") for c in calls("writeup")][-1:])
 
     # ---- from a subject's row ------------------------------------------------
-    status, got = srv.ask("POST", "/artifact?subject=projects/Beta", {"make": "deck"})
+    status, got = srv.ask("POST", "/artifact?subject=courses/Alpha", {"make": "deck"})
     check("from a subject's row, a line is required: there is no session to default to",
           status == 400 and "about" in (got.get("error") or ""), got)
     n = len(inbox(SID))
-    status, got = srv.ask("POST", "/artifact?subject=projects/Beta",
+    status, got = srv.ask("POST", "/artifact?subject=courses/Alpha",
                           {"make": "paper", "about": "a paper from home"})
     check("from a subject's row, the router hands it to the newest open session on it",
           status == 200 and got.get("session") == SID and len(inbox(SID)) == n + 1
           and "a paper from home" in inbox(SID)[-1].get("text", ""), got)
     check("and its doc.json lists that session",
-          SID in (artifacts.read(os.path.join(beta, "docs", got.get("doc") or "-")) or {})
+          SID in (artifacts.read(os.path.join(alpha, "docs", got.get("doc") or "-")) or {})
           .get("sessions", []))
     status, _ = srv.ask("POST", "/artifact", {"make": "paper", "about": "x"})
     check("unprefixed with no subject named is refused", status == 400)
 
     # ---- what is gone --------------------------------------------------------
-    status, _ = srv.ask("POST", "/writeup/scopes", {"repo": "projects/Beta"})
+    status, _ = srv.ask("POST", "/writeup/scopes", {"repo": "courses/Alpha"})
     check("/writeup/scopes is gone", status == 404)
     status, _ = srv.ask("POST", "/s/%s/writeup" % SID, {"makes": "paper"})
     check("and /writeup with it", status == 404)

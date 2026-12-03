@@ -1,17 +1,16 @@
-\documentclass[12pt]{article}
-\usepackage{coursemacros}
+% board-engine: xelatex
+\documentclass[14pt]{extarticle}
+\usepackage{accessible}
 
 \title{Chapter 03 Homework --- Rings}
 \author{Mikey Ferguson}
 \date{\today}
 
-\setcounter{tocdepth}{1}
-
 \begin{document}
 \maketitle
-\tableofcontents
+\problemnav
 
-\begin{problem}{03.1}
+\begin{problem}[Function ring as a zero ring]{03.1}
   Suppose that $S$ is a set and $R$ is a ring. Let $R^{S}$ denote the set of
   all mappings from $S$ to $R$. Show that $R^{S}$ is a ring, under the
   operations defined by
@@ -22,6 +21,8 @@
   elements $f$ and $g$ in $R^{S}$ for which $fg = 0$.
 \end{problem}
 \begin{solution}
+  \boardplan{Goal: $R^{S}$ is a ring, with zero divisors when $|S|>1$.\\
+    Route: (1) fix pointwise identities, (2) prove distributivity, (3) build two point-supported functions whose product is zero.}
   \begin{enumerate}
     \item Write $f_{1}, f_{0} \in R^{S}$ for the functions
       \[
@@ -48,17 +49,19 @@
   \end{enumerate}
 \end{solution}
 
-\begin{problem}{03.2}
+\begin{problem}[Fractions of a polynomial ring]{03.2}
   Suppose that $R$ is an integral domain, with field of fractions $F$. Show
   that the field of fractions of $R[x_{1},\ldots,x_{n}]$ can be identified
   naturally with $F(x_{1},\ldots,x_{n})$.
 \end{problem}
 
-\begin{problem}{03.3}
+\begin{problem}[Finite integral domains are fields]{03.3}
   Show that an integral domain with a finite number of elements is always a
   field.
 \end{problem}
 \begin{solution}
+  \boardplan{Goal: every non-zero $x$ in a finite integral domain has an inverse.\\
+    Route: the powers $x, x^{2}, \ldots$ must repeat, cancel to get a power equal to $e$, then read off $x^{n-2}$.}
   Let $R$ be a finite integral domain and let $x \in R$ be non-zero.
   \begin{enumerate}
     \item Consider the sequence of powers $x, x^{2}, x^{3}, \ldots$. Every term
@@ -93,7 +96,7 @@
   \end{enumerate}
 \end{solution}
 
-\begin{problem}{03.8}
+\begin{problem}[Evaluation map on polynomials]{03.8}
   Suppose that $K$ is a field. If $f = a_{0} + a_{1}x + \cdots + a_{n}x^{n} \in
   K[x]$ and $k \in K$, let $(\Phi(f))(k) = a_{0} + a_{1}k + \cdots + a_{n}k^{n}$.
   Show that $\Phi$ is a ring homomorphism from $K[x]$ to $K^{K}$. Show that if
@@ -101,6 +104,8 @@
   happens if $K$ is infinite?
 \end{problem}
 \begin{solution}
+  \boardplan{Goal: $\Phi$ is a ring map; for finite $K$ it is onto but not injective.\\
+    Route: check additive and multiplicative halves, build any $h\in K^K$ as a combination of $\delta_k$, then exhibit a non-zero kernel element.}
   Let $f = \sum_{i} a_{i}x^{i}$ and $g = \sum_{i} b_{i}x^{i}$ in $K[x]$.
   \begin{enumerate}
     \item \emph{Additive half.} Let $k \in K$. Then
@@ -163,11 +168,13 @@
   \end{enumerate}
 \end{solution}
 
-\begin{problem}{03.10}
+\begin{problem}[Units of polynomial rings]{03.10}
   What are the units in $R[x]$, where $R$ is an integral domain? What are the
   units in $\mathbb{Z}_{4}[x]$?
 \end{problem}
 \begin{solution}
+  \boardplan{Goal: units of $R[x]$ are constant units; units of $\mathbb{Z}_4[x]$ have odd constant term and coefficients in $\{0,2\}$.\\
+    Route: degree of a product is additive, so a unit is constant; then check $3\cdot 3 = 1$ and $(2x+3)^2 = 1$.}
   \begin{enumerate}
     \item The units in $R[x]$, for $R$ an integral domain, are
       \[
@@ -193,11 +200,13 @@
   \end{enumerate}
 \end{solution}
 
-\begin{problem}{03.11}
+\begin{problem}[Prime element iff quotient domain]{03.11}
   Show that an element $a$ of an integral domain $R$ is prime if and only if
   $R/(a)$ is an integral domain.
 \end{problem}
 \begin{solution}
+  \boardplan{Goal: $a$ prime $\iff R/(a)$ an integral domain.\\
+    Route: forward, show a product of non-zero classes is non-zero; backward, a factorisation $a\mid bc$ gives zero divisors. Handle $a$ a unit.}
   \begin{enumerate}
     \item ($\Rightarrow$) Suppose $a \in R$ is prime. Show $R/(a)$ is an
       integral domain. Consider
@@ -231,7 +240,7 @@
   \end{enumerate}
 \end{solution}
 
-\begin{problem}{03.12}
+\begin{problem}[Irreducible but not prime]{03.12}
   Let $R = \mathbb{Z} + i\sqrt{5}\,\mathbb{Z}$.
   \begin{enumerate}
     \item Show that the units are $1$ and $-1$.
@@ -244,6 +253,8 @@
   \end{enumerate}
 \end{problem}
 \begin{solution}
+  \boardplan{Goal: units are $\pm1$, $2\pm i\sqrt5$ irreducible, $2+i\sqrt5$ not prime.\\
+    Route: use the norm $\varphi$ to pin units and rule out factorisations of $9$, then split $9=(2+i\sqrt5)(2-i\sqrt5)$.}
   \begin{enumerate}
     \item \textbf{(a)} Both $1$ and $-1$ are units, each being its own inverse.
     \item Conversely, suppose $\alpha \in R$ is a unit, so $\alpha\beta = 1$ for
@@ -303,12 +314,14 @@
   \end{enumerate}
 \end{solution}
 
-\begin{problem}{03.14}
+\begin{problem}[Prime elements and prime ideals]{03.14}
   A proper ideal $I$ of a ring $R$ is said to be \emph{prime} if whenever
   $ab \in I$ then either $a \in I$ or $b \in I$. Show that a non-zero element
   $c$ of $R$ is prime if and only if $(c)$ is a prime ideal.
 \end{problem}
 \begin{solution}
+  \boardplan{Goal: $c$ prime $\iff (c)$ prime.\\
+    Route: use $a\in(c)\iff c\mid a$ both ways, and separately note $c$ is not a unit.}
   Throughout, $(c) = \{rc : r \in R\}$, and $a \in (c) \iff c \mid a$.
   \begin{enumerate}
     \item \textbf{($\Rightarrow$)} Suppose $c$ is prime. Let $ab \in (c)$. So
@@ -329,7 +342,7 @@
   \end{enumerate}
 \end{solution}
 
-\begin{problem}{03.15}
+\begin{problem}[Roots and the ideal $(x-a)$]{03.15}
   Suppose that $f = k_{0} + k_{1}x + \cdots + k_{n}x^{n}$ is a non-zero element
   of $K[x]$ (where $K$ is a field). An element $a$ of $K$ is a \emph{root} of
   $f$ if $f(a) = k_{0} + k_{1}a + \cdots + k_{n}a^{n} = 0$. Show that $a$ is a
@@ -337,6 +350,8 @@
   distinct roots.
 \end{problem}
 \begin{solution}
+  \boardplan{Goal: $f(a)=0 \iff (x-a)\mid f$; a degree-$n$ polynomial has at most $n$ roots.\\
+    Route: one direction is evaluating $f=g(x-a)$; the other divides by $x-a$ and evaluates the remainder. Then induct on $n$.}
   Throughout, $K$ is a field, $a \in K$, and $(x-a)$ denotes the principal ideal
   $\{g \cdot (x-a) : g \in K[x]\}$ of $K[x]$, so that $f \in (x-a)$ means
   precisely that $f = g \cdot (x-a)$ for some $g \in K[x]$.
@@ -396,13 +411,15 @@
   \end{enumerate}
 \end{solution}
 
-\begin{problem}{03.17}
+\begin{problem}[The localisation at $p$]{03.17}
   Suppose that $p$ is a prime number. Let $R$ be the set of rationals which can
   be written in the form $r/s$, where $p$ does not divide $s$. Show that $R$ is
   a subring of $\mathbb{Q}$. What are the units in $R$? Show that $R$ is a
   principal ideal domain.
 \end{problem}
 \begin{solution}
+  \boardplan{Goal: $R$ is a ring, its units are those with $p\nmid$ numerator, and every ideal is $(p^m)$.\\
+    Route: check subring axioms, classify units by denominator, then use $x = u\,p^k$ to show each ideal is generated by a least power of $p$.}
   Throughout, $p$ is the fixed prime, and
   \[
     R = \left\{ x \in \mathbb{Q} : x = r/s \text{ for some }
@@ -521,11 +538,13 @@
   \end{enumerate}
 \end{solution}
 
-\begin{problem}{03.25}
+\begin{problem}[Invertible elements and maximal ideals]{03.25}
   Show that an element of a ring $R$ is invertible if and only if it is
   contained in no maximal proper ideal in $R$.
 \end{problem}
 \begin{solution}
+  \boardplan{Goal: $u$ invertible $\iff u$ lies in no maximal proper ideal.\\
+    Route: forward, an ideal containing $u$ absorbs $u^{-1}$, so it is all of $R$; backward, $(u)$ is proper and sits in a maximal ideal.}
   \begin{enumerate}
     \item \textbf{($\Rightarrow$) An invertible element lies in no maximal
       proper ideal.} Suppose $u \in R$ is invertible and that $u \in M$ for some
@@ -555,12 +574,14 @@
   \end{enumerate}
 \end{solution}
 
-\begin{problem}{03.26}
+\begin{problem}[Extensions of prime ideals]{03.26}
   Suppose that $J$ is a proper prime ideal in an integral domain $R$. Show that
   $J[x]$ is prime in $R[x]$. Show that $J[x]$ is not a maximal proper ideal in
   $R[x]$.
 \end{problem}
 \begin{solution}
+  \boardplan{Goal: $J[x]$ is prime but not maximal in $R[x]$.\\
+    Route: minimal-index argument on the coefficients of $x^{i+j}$ shows primeness; then $J[x]\subsetneq J[x]+(x)\subsetneq R[x]$.}
   \begin{enumerate}
     \item \textbf{Part 1: $J[x]$ is prime in $R[x]$.}
     \item \emph{Proper.} Since $J$ is a proper ideal of $R$, there is some

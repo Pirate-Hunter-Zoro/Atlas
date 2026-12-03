@@ -119,18 +119,28 @@ METHOD_SENSE = (
 # read. `board writeup` makes the file the first time.
 WRITEUP_SENSE = (
     "POSE A PROBLEM BEFORE TEACHING IT: `board writeup pose <label>` with "
-    "its statement on stdin writes it if missing. THE WRITE-UP IS PART OF "
-    "THE TURN THAT AGREES AN ANSWER. Once an exercise's answer (never a "
-    "rung's) is agreed, before the next, run `board writeup add <label>` "
-    "with the STATEMENT, a line `---`, then THEIR argument on stdin (a "
-    "quoted heredoc); it writes both, files their newest page and rebuilds "
-    "the PDF. EACH SOLVED PROBLEM OPENS WITH ITS BIRD'S EYE VIEW: the goal "
-    "and route in a few lines; the proof is theirs. Code goes in fenced "
-    "blocks. ONE PROBLEM PER BLOCK; THE SET LISTS ITS PROBLEMS TO JUMP TO "
-    "EACH. A SOLUTION IS A SHORT NUMBERED SEQUENCE OF STEPS, one idea per "
-    "step, math displayed: no prose wall, no comment on the transcription. "
-    "NOTHING THEY DID NOT WRITE. NEVER TELL THEM TO WRITE IT UP. 12pt, clean "
-    "spacing. "
+    "its statement on stdin writes it if missing. THE WRITE-UP BELONGS TO A "
+    "COURSE, NEVER A PROJECT: a project gets no write-up; say so and write "
+    "nothing. THE WRITE-UP IS PART OF THE TURN THAT AGREES AN ANSWER. Once "
+    "an exercise's answer (never a rung's) is agreed, before the next, run "
+    "`board writeup add <label>` with the STATEMENT, a line `---`, then THEIR "
+    "argument on stdin (a quoted heredoc); it writes both, files their newest "
+    "page and rebuilds the PDF. TWO COPIES ARE BUILT: an ACCESSIBLE READING "
+    "COPY, 14pt OpenDyslexic, problems boxed, a contents list and an \"On "
+    "the board\" plan; and a FORMAL TURN-IN COPY, 11pt plain. EVERY SOLUTION "
+    "OPENS WITH `\\boardplan` -- the goal and route, the moves written on "
+    "the board -- THEN A SHORT NUMBERED SEQUENCE OF STEPS, one idea per step, math "
+    "displayed: no prose wall, no comment on the transcription. GIVE EACH "
+    "PROBLEM A SHORT TITLE for the contents. NOTHING THEY DID NOT WRITE. NEVER "
+    "TELL THEM TO WRITE IT UP. "
+)
+
+
+# A subject under projects/ is not a course: no write-up, whatever answers are
+# agreed in a sitting on it.
+PROJECT_SENSE = (
+    "THIS SUBJECT IS A PROJECT, NOT A COURSE: a project gets no write-up. Do "
+    "not pose, add or build one, and tell them a write-up is a course's. "
 )
 
 
@@ -292,6 +302,17 @@ def _sheet_refs(root, sheet):
             "numbers), and pose each from the text it returns; one it calls "
             "not indexed you find in the book yourself, never by guessing."
             % sheet)
+
+
+def is_project(repo):
+    """Is the bound subject under projects/? None when it cannot be told:
+    a bare workspace, or a stored subject not named by its directory."""
+    try:
+        subject = (repo.state() or {}).get("subject") or ""
+    except Exception:                                        # noqa: BLE001
+        return None
+    subject = str(subject).replace(os.sep, "/").strip("/")
+    return subject.startswith("projects/") if subject else None
 
 
 def where_sense(book, root=None, st=None):
@@ -640,9 +661,10 @@ def _session_sense(repo):
     # This line is the whole prompt: it carries the method and the place.
     how = (METHOD_SENSE if kind == "homework"
            else METHOD_SENSE + where_sense(book, repo.root, st))
-    # An agreed answer is written up, in every teach-mode session.
+    # An agreed answer is written up, in every teach-mode course sitting;
+    # a project is told that a write-up is a course's and gets none.
     if config.mode_of(st) != "do":
-        how += WRITEUP_SENSE
+        how += WRITEUP_SENSE if is_project(repo) is False else PROJECT_SENSE
     how += doing
     how += TRACE_SENSE
     how += reading_sense(repo)

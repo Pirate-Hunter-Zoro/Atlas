@@ -1,0 +1,466 @@
+% board-engine: pdflatex
+\documentclass[11pt]{article}
+\usepackage{formal}
+\title{Homework 04}
+\author{Mikey Ferguson}
+\date{\today}
+
+\begin{document}
+\maketitle
+\problemnav
+
+\begin{problem}[Last three days as a state]{2}
+Whether or not it rains today depends on the weather of the last three days.
+Show how this system can be analyzed as a Markov chain. How many states are
+needed?
+\end{problem}
+\begin{solution}
+\boardplan{Goal: turn the 3-day memory into a memoryless state.
+Route: (1) list the days. (2) take the last three days as the state. (3) count $2^3$ states.}
+\begin{enumerate}
+  \item Write the weather day by day, for instance rain, sun, rain, sun, sun.
+  \item Combine the last three days into a single state.
+  \item Each day is rain or sun, so there are $2^3 = 8$ possible states.
+\end{enumerate}
+\end{solution}
+
+\begin{problem}[Rain transition matrix]{3}
+In Exercise 2, suppose that if it has rained for the past three days, then it
+will rain today with probability 0.8; if it did not rain for any of the past
+three days, then it will rain today with probability 0.2; and in any other
+case the weather today will, with probability 0.6, be the same as the weather
+yesterday. Determine $P$ for this Markov chain.
+\end{problem}
+\begin{solution}
+\boardplan{Goal: write the $8\times8$ transition matrix.
+Route: (1) label and index the eight states. (2) fill each row from the shift rule.}
+\begin{enumerate}
+  \item Label the eight states, oldest day first, and index them $0$ to $7$ in
+    that order:
+    \[
+      \begin{gathered} 0:(S,S,S),\quad 1:(S,S,R),\quad 2:(S,R,S),\quad 3:(S,R,R), \\ 4:(R,S,S),\quad 5:(R,S,R),\quad 6:(R,R,S),\quad 7:(R,R,R). \end{gathered}
+    \]
+  \item Then
+    \[
+      P = \begin{pmatrix}
+      .8 & .2 & 0 & 0 & 0 & 0 & 0 & 0 \\
+      0 & 0 & .4 & .6 & 0 & 0 & 0 & 0 \\
+      0 & 0 & 0 & 0 & .6 & .4 & 0 & 0 \\
+      0 & 0 & 0 & 0 & 0 & 0 & .4 & .6 \\
+      .6 & .4 & 0 & 0 & 0 & 0 & 0 & 0 \\
+      0 & 0 & .4 & .6 & 0 & 0 & 0 & 0 \\
+      0 & 0 & 0 & 0 & .6 & .4 & 0 & 0 \\
+      0 & 0 & 0 & 0 & 0 & 0 & .2 & .8
+      \end{pmatrix}.
+    \]
+\end{enumerate}
+\end{solution}
+
+\begin{problem}[Mean of the third step]{5}
+A Markov chain $\{X_n,\ n\ge 0\}$ with states $0,1,2$ has transition
+probability matrix
+\[
+  P=\begin{pmatrix} \tfrac12 & \tfrac13 & \tfrac16 \\[2pt] 0 & \tfrac13 & \tfrac23 \\[2pt] \tfrac12 & 0 & \tfrac12 \end{pmatrix}, \qquad p=\left(\tfrac14,\ \tfrac14,\ \tfrac12\right),
+\]
+where $p$ is the initial distribution, the third entry following from
+$P\{X_0=0\}=P\{X_0=1\}=\tfrac14$. Find $E[X_3]$.
+\end{problem}
+\begin{solution}
+\boardplan{Goal: the mean of $X_3$ from the initial distribution.
+Route: (1) check $P$ is stochastic. (2) raise $P$ to the third power. (3) average the state values.}
+\begin{enumerate}
+  \item Every row of $P$ sums to $1$, so $P$ is a transition matrix and $p$ is
+    a distribution.
+  \item The distribution of $X_3$ is $pP^3$: a $1\times n$ vector times an
+    $n\times n$ matrix three times, which gives a $1\times n$ vector again.
+    Then
+    \[
+      P^2 = \begin{pmatrix} \tfrac13 & \tfrac5{18} & \tfrac7{18} \\[2pt] \tfrac13 & \tfrac19 & \tfrac59 \\[2pt] \tfrac12 & \tfrac16 & \tfrac13 \end{pmatrix}, \qquad
+      P^3 = \begin{pmatrix} \tfrac{13}{36} & \tfrac{11}{54} & \tfrac{47}{108} \\[2pt] \tfrac49 & \tfrac4{27} & \tfrac{11}{27} \\[2pt] \tfrac5{12} & \tfrac29 & \tfrac{13}{36} \end{pmatrix}.
+    \]
+  \item Then
+    \[
+      pP^3 = \left(\tfrac{59}{144},\ \tfrac{43}{216},\ \tfrac{169}{432}\right),
+    \]
+    whose entries sum to $1$.
+  \item For a state taking the value $j$ with probability $P\{X_3=j\}$,
+    \[
+      E[X_3] = P\{X_3=1\} + 2P\{X_3=2\} = \tfrac{43}{216} + 2\cdot\tfrac{169}{432} = \tfrac{53}{54}.
+    \]
+\end{enumerate}
+\end{solution}
+
+\begin{problem}[Classes of four chains]{14}
+Specify the classes of the following Markov chains, and determine whether they
+are transient or recurrent:
+\[
+  \mathbf{P}_1=\begin{pmatrix}0&\tfrac12&\tfrac12\\[2pt]\tfrac12&0&\tfrac12\\[2pt]\tfrac12&\tfrac12&0\end{pmatrix},\qquad
+  \mathbf{P}_2=\begin{pmatrix}0&0&0&1\\[2pt]0&0&0&1\\[2pt]\tfrac12&\tfrac12&0&0\\[2pt]0&0&1&0\end{pmatrix},
+\]
+\[
+  \mathbf{P}_3=\begin{pmatrix}\tfrac12&0&\tfrac12&0&0\\[2pt]\tfrac14&\tfrac12&\tfrac14&0&0\\[2pt]\tfrac12&0&\tfrac12&0&0\\[2pt]0&0&0&\tfrac12&\tfrac12\\[2pt]0&0&0&\tfrac12&\tfrac12\end{pmatrix},\qquad
+  \mathbf{P}_4=\begin{pmatrix}\tfrac14&\tfrac34&0&0&0\\[2pt]\tfrac12&\tfrac12&0&0&0\\[2pt]0&0&1&0&0\\[2pt]0&0&\tfrac13&\tfrac23&0\\[2pt]1&0&0&0&0\end{pmatrix}.
+\]
+\end{problem}
+\begin{solution}
+\boardplan{Goal: classes of four chains and their recurrence.
+Route: (1) draw each chain. (2) group the communicating states. (3) mark closed classes recurrent, leaks transient.}
+\begin{enumerate}
+  \item For $\mathbf{P}_1$ the class is $\{0,1,2\}$, and all its states are
+    recurrent.
+    \begin{center}
+      \begin{tikzpicture}[>={Stealth},shorten >=1pt,every node/.style={circle,draw,minimum size=7mm,inner sep=0pt,font=\small}]
+      \node (n0) at (150:1.4) {$0$};
+      \node (n1) at (30:1.4) {$1$};
+      \node (n2) at (270:1.4) {$2$};
+      \draw[->] (n0) to[bend left=18] (n1);
+      \draw[->] (n1) to[bend left=18] (n0);
+      \draw[->] (n1) to[bend left=18] (n2);
+      \draw[->] (n2) to[bend left=18] (n1);
+      \draw[->] (n2) to[bend left=18] (n0);
+      \draw[->] (n0) to[bend left=18] (n2);
+      \end{tikzpicture}
+    \end{center}
+  \item For $\mathbf{P}_2$ the class is $\{0,1,2,3\}$, and all its states are
+    recurrent.
+    \begin{center}
+      \begin{tikzpicture}[>={Stealth},shorten >=1pt,every node/.style={circle,draw,minimum size=7mm,inner sep=0pt,font=\small}]
+      \node (n0) at (-1.5,1.0) {$0$};
+      \node (n1) at (1.2,1.0) {$1$};
+      \node (n2) at (-0.9,-1.1) {$2$};
+      \node (n3) at (1.5,-0.4) {$3$};
+      \draw[->] (n0) -- (n3);
+      \draw[->] (n1) -- (n3);
+      \draw[->] (n2) -- (n0);
+      \draw[->] (n2) -- (n1);
+      \draw[->] (n3) -- (n2);
+      \end{tikzpicture}
+    \end{center}
+  \item For $\mathbf{P}_3$ the classes are $\{0,2\}$ and $\{3,4\}$, both
+    recurrent, and $\{1\}$, transient.
+    \begin{center}
+      \begin{tikzpicture}[>={Stealth},shorten >=1pt,every node/.style={circle,draw,minimum size=7mm,inner sep=0pt,font=\small}]
+      \node (n0) at (-1.7,0.5) {$0$};
+      \node (n1) at (0,1.4) {$1$};
+      \node (n2) at (1.7,0.5) {$2$};
+      \node (n3) at (-0.7,-1.1) {$3$};
+      \node (n4) at (0.7,-1.1) {$4$};
+      \draw[->] (n0) to[bend left=25] (n2);
+      \draw[->] (n2) to[bend left=25] (n0);
+      \draw[->] (n1) -- (n0);
+      \draw[->] (n1) -- (n2);
+      \draw[->] (n0) to[loop left] (n0);
+      \draw[->] (n1) to[loop above] (n1);
+      \draw[->] (n2) to[loop right] (n2);
+      \draw[->] (n3) to[bend left=20] (n4);
+      \draw[->] (n4) to[bend left=20] (n3);
+      \draw[->] (n3) to[loop left] (n3);
+      \draw[->] (n4) to[loop right] (n4);
+      \end{tikzpicture}
+    \end{center}
+  \item For $\mathbf{P}_4$ the classes are $\{0,1\}$ and $\{2\}$, both
+    recurrent, and $\{3\}$ and $\{4\}$, both transient. State $2$ is recurrent
+    because when you are in it you will always return to it.
+    \begin{center}
+      \begin{tikzpicture}[>={Stealth},shorten >=1pt,every node/.style={circle,draw,minimum size=7mm,inner sep=0pt,font=\small}]
+      \node (n0) at (-1.8,0.8) {$0$};
+      \node (n1) at (0,0.8) {$1$};
+      \node (n2) at (1.8,0.8) {$2$};
+      \node (n4) at (-1.4,-1.2) {$4$};
+      \node (n3) at (0.6,-1.2) {$3$};
+      \draw[->] (n0) to[bend left=20] (n1);
+      \draw[->] (n1) to[bend left=20] (n0);
+      \draw[->] (n0) to[loop left] (n0);
+      \draw[->] (n1) to[loop above] (n1);
+      \draw[->] (n2) to[loop above] (n2);
+      \draw[->] (n3) -- (n2);
+      \draw[->] (n3) to[loop below] (n3);
+      \draw[->] (n4) to[bend left=35] (n0);
+      \end{tikzpicture}
+    \end{center}
+\end{enumerate}
+\end{solution}
+
+\begin{problem}[Flea on a triangle]{34}
+A flea moves around the vertices of a triangle in the following manner:
+whenever it is at vertex $i$ it moves to its clockwise neighbor vertex with
+probability $p_i$ and to the counterclockwise neighbor with probability
+$q_i=1-p_i$, $i=1,2,3$.
+
+(a) Find the proportion of time that the flea is at each of the vertices.
+
+(b) How often does the flea make a counterclockwise move that is then followed
+by five consecutive clockwise moves?
+\end{problem}
+\begin{solution}
+\boardplan{Goal: stationary proportions and the rate of one move pattern.
+Route: (1) write $\alpha P = \alpha$. (2) solve the homogeneous system with the row sum. (3) multiply $\alpha_i$ by the pattern probability.}
+\begin{enumerate}
+  \item Let $\alpha$ be the stationary distribution, so $\alpha P=\alpha$ with
+    \[
+      P=\begin{pmatrix}0&p_0&1-p_0\\ 1-p_1&0&p_1\\ p_2&1-p_2&0\end{pmatrix}.
+    \]
+  \item Writing out $\alpha P=\alpha$ gives
+    \[
+      \alpha_1(1-p_1)+\alpha_2p_2=\alpha_0,\qquad
+      \alpha_0p_0+\alpha_2(1-p_2)=\alpha_1,\qquad
+      \alpha_0(1-p_0)+\alpha_1p_1=\alpha_2.
+    \]
+  \item Carrying the right-hand sides across turns this into the homogeneous
+    system
+    \[
+      \begin{pmatrix}-1&1-p_1&p_2\\ p_0&-1&1-p_2\\ 1-p_0&p_1&-1\end{pmatrix}
+      \begin{pmatrix}\alpha_0\\ \alpha_1\\ \alpha_2\end{pmatrix}
+      =\begin{pmatrix}0\\ 0\\ 0\end{pmatrix}.
+    \]
+  \item Its reduced row echelon form is
+    \[
+      \begin{pmatrix}
+      1&0&-\dfrac{1-p_1+p_1p_2}{1-p_0+p_0p_1}\\[8pt]
+      0&1&-\dfrac{1-p_2+p_0p_2}{1-p_0+p_0p_1}\\[8pt]
+      0&0&0
+      \end{pmatrix}.
+    \]
+  \item Writing $N_0=1-p_1+p_1p_2$, $N_1=1-p_2+p_0p_2$ and
+    $D=1-p_0+p_0p_1$, the two nonzero rows are
+    \[
+      \alpha_0-\frac{N_0}{D}\alpha_2=0,\qquad \alpha_1-\frac{N_1}{D}\alpha_2=0,
+    \]
+    so $\alpha_2=\alpha_0D/N_0$ and $\alpha_1=\alpha_0N_1/N_0$.
+  \item The normalising condition then reads
+    \[
+      \alpha_0\left(1+\frac{N_1}{N_0}+\frac{D}{N_0}\right)=1,
+    \]
+    that is $\alpha_0=N_0/(N_0+N_1+D)$. With
+    $S=N_0+N_1+D=3-p_0-p_1-p_2+p_0p_1+p_1p_2+p_2p_0$,
+    \[
+      \alpha_0=\frac{1-p_1+p_1p_2}{S},\qquad
+      \alpha_1=\frac{1-p_2+p_0p_2}{S},\qquad
+      \alpha_2=\frac{1-p_0+p_0p_1}{S}.
+    \]
+    These are the proportions of time the flea spends at vertices $0$, $1$ and
+    $2$.
+  \item For part (b), condition on the vertex that the counterclockwise move
+    leaves. At vertex $i$ the move is counterclockwise with probability
+    $q_i=1-p_i$, after which the flea sits at $i-1$.
+  \item The five clockwise moves then run
+    \[
+      i-1\to i\to i+1\to i-1\to i\to i+1,
+    \]
+    with probabilities $p_{i-1},p_i,p_{i+1},p_{i-1},p_i$, indices modulo $3$.
+  \item The walk repeats its pattern after three steps, so the product of these
+    five probabilities is $p_{i-1}^2p_i^2p_{i+1}$. Summing over the starting
+    vertex gives the long-run fraction of moves that open such a run:
+    \[
+      \sum_i\alpha_i(1-p_i)p_{i-1}^2p_i^2p_{i+1}
+      =\alpha_0(1-p_0)p_0^2p_2^2p_1+\alpha_1(1-p_1)p_1^2p_0^2p_2+\alpha_2(1-p_2)p_2^2p_1^2p_0.
+    \]
+  \item Substituting $\alpha_i=N_i/S$ and factoring $p_0p_1p_2$ out of each
+    product leaves
+    \[
+      \frac{p_0p_1p_2}{S}\Bigl(N_0p_0p_2(1-p_0)+N_1p_1p_0(1-p_1)+Dp_2p_1(1-p_2)\Bigr),
+    \]
+    with $N_0$, $N_1$, $D$ and $S$ as in part (a).
+\end{enumerate}
+\end{solution}
+
+\begin{problem}[Return on a 12-point circle]{40}
+A particle moves on 12 points situated on a circle. At each step it is equally
+likely to move one step in the clockwise or in the counterclockwise direction.
+Find the mean number of steps for the particle to return to its starting
+position.
+\end{problem}
+\begin{solution}
+\boardplan{Goal: mean return time to the start.
+Route: (1) stationary distribution is uniform. (2) $\pi_i = 1/m_i$. (3) invert $\pi_i$.}
+\begin{enumerate}
+  \item The uniform distribution on the 12 points is the stationary
+    distribution, so $\pi_i = 1/12$ for every $i$.
+  \item Proposition 4.4, in Section 4.4 of Chapter 4 (printed page 204), says
+    that in an irreducible recurrent chain the long-run proportion of time in
+    state $i$ is $\pi_i=1/m_i$, where $m_i$ is the expected number of
+    transitions from $i$ back to $i$.
+  \item So
+    \[
+      m_i = \frac{1}{\pi_i} = 12.
+    \]
+\end{enumerate}
+\end{solution}
+
+\begin{problem}[Taxi profit per trip]{52}
+A taxi driver provides service in two zones of a city. Fares picked up in zone
+A will have destinations in zone A with probability $0.6$ or in zone B with
+probability $0.4$. Fares picked up in zone B will have destinations in zone A
+with probability $0.3$ or in zone B with probability $0.7$. The driver's
+expected profit for a trip entirely in zone A is $6$; for a trip entirely in
+zone B is $8$; and for a trip that involves both zones is $12$. Find the taxi
+driver's average profit per trip.
+\end{problem}
+\begin{solution}
+\boardplan{Goal: long-run profit per trip.
+Route: (1) write the trip matrix and profits. (2) solve the stationary distribution. (3) weight the profits.}
+\begin{enumerate}
+  \item With states $A$ and $B$ the pickup zone, the trips give
+    \[
+      P=\begin{pmatrix}0.6&0.4\\0.3&0.7\end{pmatrix},
+    \]
+    and the four profits are
+    \[
+      AA\to 6,\qquad BB\to 8,\qquad AB\to 12,\qquad BA\to 12.
+    \]
+  \item So
+    \[
+      E[\text{profit}]=6\,p(AA)+8\,p(BB)+12\,p(AB)+12\,p(BA).
+    \]
+  \item With $p(AA)=p_A(0.6)$, $p(BB)=p_B(0.7)$, $p(AB)=p_A(0.4)$ and
+    $p(BA)=p_B(0.3)$,
+    \[
+      E[\text{profit}]=6\,p_A\cdot 0.6+8\,p_B\cdot 0.7+12\,p_A\cdot 0.4+12\,p_B\cdot 0.3.
+    \]
+  \item The stationary distribution solves $[\,p_A\ \ p_B\,]P=[\,p_A\ \ p_B\,]$,
+    that is
+    \[
+      0.6p_A+0.3p_B=p_A,\qquad 0.4p_A+0.7p_B=p_B,
+    \]
+    whose solution is
+    \[
+      p_A=\frac{3}{7},\qquad p_B=\frac{4}{7}.
+    \]
+  \item Substituting,
+    \[
+      E[\text{profit}]=6\cdot\frac37\cdot\frac35+8\cdot\frac47\cdot\frac{7}{10}+12\cdot\frac37\cdot\frac25+12\cdot\frac47\cdot\frac{3}{10}
+      =\frac{54+112+72+72}{35}=\frac{310}{35}=\frac{62}{7}\approx 8.857.
+    \]
+\end{enumerate}
+\end{solution}
+
+\begin{problem}[Enter state 3 before 4]{60}
+The following is the transition probability matrix of a Markov chain with
+states $1,2,3,4$:
+\[
+  P=\begin{pmatrix}.4&.3&.2&.1\\ .2&.2&.2&.4\\ .25&.25&.5&0\\ .2&.1&.4&.3\end{pmatrix}.
+\]
+If $X_0=1$,
+
+(a) find the probability that state 3 is entered before state 4;
+
+(b) find the mean number of transitions until either state 3 or state 4 is
+entered.
+\end{problem}
+\begin{solution}
+\boardplan{Goal: hitting probability and hitting time.
+Route: (1) set boundary values $u_3=1$, $u_4=0$. (2) first-step equations for $u$. (3) first-step equations for $n$.}
+\begin{enumerate}
+  \item For part (a), let $u_i=\Pr(3\text{ before }4\mid \text{start at }i)$,
+    with states $1$--$4$. Then
+    \[
+      u_3=1,\qquad u_4=0.
+    \]
+  \item The first-step equations are
+    \[
+      u_2=0.2u_1+0.2u_2+0.2,\qquad u_1=0.4u_1+0.3u_2+0.2.
+    \]
+  \item Rearranging,
+    \[
+      0.2u_1-0.8u_2=-0.2,\qquad -0.6u_1+0.3u_2=-0.2,
+    \]
+    or, after scaling,
+    \[
+      u_1-4u_2=-1,\qquad -6u_1+3u_2=-2.
+    \]
+  \item The first gives $u_1=4u_2-1$, so the second becomes
+    \[
+      -6(4u_2-1)+3u_2=-2 \;\Longleftrightarrow\; -21u_2=-8,
+    \]
+    hence
+    \[
+      u_2=\frac{8}{21},\qquad u_1=\frac{32}{21}-\frac{21}{21}=\frac{11}{21}.
+    \]
+  \item For part (b), let $n_i$ be the expected number of transitions until
+    state $3$ or state $4$ is entered, given that the chain starts at $i$, with
+    states $1$--$4$. Then
+    \[
+      n_3=0,\qquad n_4=0.
+    \]
+  \item A transition out of state $1$ or state $2$ is taken with certainty, so
+    one step is charged on every branch, plus the steps remaining after it:
+    \[
+      n_1=0.4(n_1+1)+0.3(n_2+1)+0.2\cdot1+0.1\cdot1,\qquad
+      n_2=0.2(n_1+1)+0.2(n_2+1)+0.2\cdot1+0.4\cdot1.
+    \]
+  \item Collecting the constants, using $0.4+0.3+0.2+0.1=1$ and
+    $0.2+0.2+0.2+0.4=1$, gives
+    \[
+      n_1=0.4n_1+0.3n_2+1,\qquad n_2=0.2n_1+0.2n_2+1,
+    \]
+    that is,
+    \[
+      0.6n_1-0.3n_2=1,\qquad -0.2n_1+0.8n_2=1.
+    \]
+  \item Scaling both lines by $10$,
+    \[
+      6n_1-3n_2=10,\qquad -2n_1+8n_2=10.
+    \]
+    Three times the second line added to the first gives $21n_2=40$, hence
+    \[
+      n_2=\frac{40}{21},\qquad n_1=\frac{10+3\cdot\frac{40}{21}}{6}=\frac{55}{21}.
+    \]
+  \item Starting at state $1$, the mean number of transitions until state $3$
+    or state $4$ is entered is $\frac{55}{21}\approx2.619$. Starting at state
+    $2$ it is $\frac{40}{21}\approx1.905$.
+\end{enumerate}
+\end{solution}
+
+\begin{problem}[A knight returning to a corner]{76}
+On a chessboard compute the expected number of plays it takes a knight,
+starting in one of the four corners of the chessboard, to return to its
+initial position if we assume that at each play it is equally likely to choose
+any of its legal moves. (No other pieces are on the board.)
+
+Hint: make use of Example 4.36.
+\end{problem}
+\begin{solution}
+\boardplan{Goal: expected knight return time to a corner.
+Route: (1) stationary proportion $d_i/\sum d_j$. (2) degree table sums to $336$. (3) corner degree is $2$, invert.}
+\begin{enumerate}
+  \item Example 4.36 (printed page 241) considers a particle on a connected
+    graph with unit arc weights and gives $\pi_i=d_i/\sum_j d_j$, where $d_i$
+    is the number of arcs leaving vertex $i$.
+  \item On the knight graph the vertices are the $64$ squares and the arcs are
+    the legal knight moves, so $d_i$ is the number of legal moves from square
+    $i$.
+  \item The number of legal moves from each square, row by row on the board,
+    is
+    \[
+      \begin{matrix}
+      2&3&4&4&4&4&3&2\\
+      3&4&6&6&6&6&4&3\\
+      4&6&8&8&8&8&6&4\\
+      4&6&8&8&8&8&6&4\\
+      4&6&8&8&8&8&6&4\\
+      4&6&8&8&8&8&6&4\\
+      3&4&6&6&6&6&4&3\\
+      2&3&4&4&4&4&3&2
+      \end{matrix}
+    \]
+    and these entries sum to $\sum_i d_i=336$.
+  \item For a corner square $d_{\text{corner}}=2$, hence
+    \[
+      \pi_{\text{corner}}=\frac{d_{\text{corner}}}{\sum_i d_i}=\frac{2}{336}=\frac{1}{168}.
+    \]
+  \item The mean return time is the reciprocal of this long-run proportion of
+    time,
+    \[
+      \frac{1}{1/168}=168.
+    \]
+  \item So the expected number of plays from a corner back to that corner is
+    $168$.
+  \item The two textbook statements used: Example 4.36 (printed page 241) gives
+    $\pi_i=d_i/\sum_j d_j$ for the random walk on a connected graph, and
+    Proposition 4.4, in Section 4.4 of Chapter 4 (printed page 204), gives
+    $\pi_j=1/m_j$, where $m_j$ is the expected number of transitions from $j$
+    back to $j$.
+\end{enumerate}
+\end{solution}
+
+\end{document}

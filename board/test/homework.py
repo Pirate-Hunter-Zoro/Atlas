@@ -40,7 +40,7 @@ def check(name, cond):
 
 
 SET = r"""\documentclass[11pt]{article}
-\newenvironment{problem}[1]{\par\noindent\textbf{Problem #1.}\ }{\par}
+\newenvironment{problem}[2][]{\par\noindent\textbf{Problem #2.}\ }{\par}
 \newcommand{\todo}[1]{\textbf{[TODO: #1]}}
 \begin{document}
 \begin{problem}{%(a)s}
@@ -204,6 +204,25 @@ try:
     check("dotted problem labels survive",
           [p["label"] for p in gst["problems"]] == ["7.1", "7.2", "7.3"])
 
+    # The accessible sources open every problem with a short title:
+    # `\begin{problem}[Roots move to roots]{7(a)}`. The label is the brace
+    # group, and finding a problem to write an answer into has to see it.
+    titled = os.path.join(tmp, "titled")
+    write(os.path.join(titled, "tutorboard.json"), '{"name": "T", "mode": "math"}')
+    shown = SET.replace("\\begin{problem}{%(", "\\begin{problem}[A [nested] title]{%(") % (
+        {"a": "7(a)", "b": "7(b)", "c": "7(c)"})
+    check("a titled problem is read with its label, brackets and all",
+          [p["label"] for p in homework.problems_in(shown)]
+          == ["7(a)", "7(b)", "7(c)"])
+    path = os.path.join(titled, "homework", "hw01", "hw01.tex")
+    write(path, shown)
+    said, why = homework.add(path, "7(c)", "A titled statement.", "A titled argument.")
+    written = open(path, encoding="utf-8").read()
+    check("and an answer is written into it, beside its title",
+          why is None and said["region"] == "filled"
+          and "A titled argument." in written
+          and "\\begin{problem}[A [nested] title]{7(c)}" in written)
+
     # --- the command line ----------------------------------------------------
     board = os.path.join(ROOT, "bin", "board")
 
@@ -300,9 +319,9 @@ try:
 
     body = open(made["tex"], encoding="utf-8").read()
     check("it carries a title somebody chose", "\\title{Notes on Yoneda}" in body)
-    check("and stands alone where there is no coursemacros.sty, using them where "
-          "there is", "newenvironment{problem}" in body
-          and "IfFileExists{coursemacros.sty}{\\usepackage{coursemacros}}" in body)
+    check("and stands on the accessible style, which pulls in coursemacros",
+          "\\usepackage{accessible}" in body
+          and "\\documentclass[14pt]{extarticle}" in body)
 
     again, new2 = homework.start(bare, {"hw": made["rel"]})
     check("starting it again is the same write-up, untouched",
@@ -473,10 +492,29 @@ try:
 
     with open(tex_path, "w", encoding="utf-8") as fh:
         fh.write(good)
+    # The formal copy requires coursemacros; a course carries its own in
+    # `latex/`, so the fixture does too.
+    stub = "\n".join([
+        "\\RequirePackage{amsmath}", "\\RequirePackage{amsfonts}",
+        "\\newenvironment{problem}[2][]{}{}",
+        "\\newenvironment{solution}{}{}",
+        "\\newcommand{\\problemnav}{}",
+        "\\newcommand{\\boardplan}[1]{}",
+        "\\newcommand{\\todo}[1]{[TODO: #1]}", ""])
+    write(os.path.join(prob, "latex", "coursemacros.sty"), stub)
     code, out = run(prob, "writeup", "build")
     check("and once it is fixed, hw build compiles it beside the source",
           not HAVE_TEX or (code == 0 and os.path.exists(pdf)
                            and not os.path.exists(os.path.splitext(tex_path)[0] + ".aux")))
+    formal = os.path.splitext(tex_path)[0] + "-formal"
+    check("and writes the formal copy beside it, 11pt, everything after "
+          "\\begin{document}",
+          os.path.isfile(formal + ".tex")
+          and "\\documentclass[11pt]{article}" in open(formal + ".tex").read()
+          and "\\begin{document}" in open(formal + ".tex").read())
+    check("which builds to its own PDF",
+          not HAVE_TEX or (os.path.isfile(formal + ".pdf")
+                           and os.path.getsize(formal + ".pdf") > 0))
 finally:
     shutil.rmtree(tmp, ignore_errors=True)
 

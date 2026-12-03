@@ -54,6 +54,10 @@ FURNITURE = {"readme", "handoff", "license", "licence", "notice", "changelog",
              "contributing", "todo", "ai_instructions", "teaching", "claude",
              "agents", "direction", "index", "rules", "tutor"}
 
+# A write-up's formal turn-in copy (`<stem>-formal`, `homework.FORMAL_SUFFIX`)
+# is generated from the accessible source and listed with it, never on its own.
+FORMAL_STEM = re.compile(r"\A.+%s\Z" % re.escape("-formal"))
+
 # `writing.ANN_DOC` allows forty characters for `doc/<ident>/p<n>`.
 IDENT_MAX = 40
 
@@ -209,7 +213,7 @@ def _walk(root, skip=()):
         stem, ext = os.path.splitext(name)
         if not stem or ext.lower() not in FORMATS:
             continue
-        if stem.lower() in FURNITURE or marked_copy(path):
+        if stem.lower() in FURNITURE or marked_copy(path) or FORMAL_STEM.match(stem):
             continue
         key = (rel, stem)
         if key not in found:

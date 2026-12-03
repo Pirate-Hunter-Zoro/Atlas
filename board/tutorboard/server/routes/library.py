@@ -62,6 +62,7 @@ from urllib.parse import unquote
 from . import NOT_MINE
 from . import writing
 from .. import registry
+from ..registry import base_of
 from ...runner import service as runner
 from ... import (artifacts, gitops, paths, sense, subjects,
                  writeups)
@@ -308,6 +309,19 @@ def post(h, repo, path):
 # What the Make menu sends, and what each is called in a record.
 MAKES = {"deck": "slides", "paper": "paper"}
 
+# A project holds no write-up; the CLI and the server say the same sentence.
+PROJECT_REFUSAL = "writeups are for courses only; a project holds no writeup"
+
+
+def _project_refusal(repo, match):
+    """`PROJECT_REFUSAL` when this ask would land in a project: the workspace
+    this session is bound to, or the subject `match` names (via its newest
+    open session). `""` otherwise."""
+    found = subjects.find(match["id"], base_of(repo)) if match else None
+    if not found:
+        found = subjects.find(repo.root, base_of(repo))
+    return PROJECT_REFUSAL if (found or {}).get("kind") == "project" else ""
+
 
 def _artifact(h, repo):
     """`POST /artifact {make: "deck"|"paper", about?}`: a deck or a paper.
@@ -351,8 +365,12 @@ def _artifact(h, repo):
 
 def _dispatch_writeup(h, repo, match, makes, about, ask=None):
     """Ask for a document in the workspace `match` names (or this one), and
-    return `{id, rec, root}` or the refusal already sent.
+    return `{id, rec, root}` or the refusal already sent. A project holds no
+    write-up, so it is refused here before anything is written.
     """
+    why = _project_refusal(repo, match)
+    if why:
+        return h.send_json({"ok": False, "error": why}, status=400)
     got, err = dispatch(repo, match, makes, about, ask=ask)
     if err:
         return h.send_json(err[0], status=err[1])
@@ -383,7 +401,10 @@ def dispatch(repo, match, makes, about, ask=None):
     def ready(target, wid):
         """Make what the ask needs in `target`, and return the inbox text."""
         # The artifact is made first, so the turn is told the exact file, from
-        # the Atlas root.
+        # the Atlas root. A project is refused before it is made.
+        why = _project_refusal(repo, {"id": registry.subject_of(target)})
+        if why:
+            raise _Refusal({"ok": False, "error": why}, 400)
         try:
             art = artifacts.create(
                 target.root,

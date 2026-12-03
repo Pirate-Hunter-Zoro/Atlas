@@ -9,6 +9,12 @@ session's write-up is the bound set written in place, else
 `build` compiles it for the banner. session.json `problem` is the label on
 their screen (`current`).
 
+A write-up is two PDFs from one source: the accessible reading copy the
+source itself is (14pt OpenDyslexic, boxed), and a formal 11pt turn-in copy
+in `<stem>-formal.tex` that `build` regenerates from the same body before it
+compiles both. Only the accessible source is ever edited. A project holds no
+write-up: every entry is refused for one (`_course_only`).
+
 The constraint: problem labels are opaque strings (`7.1`, `13`, `2(b)`),
 never integers.
 """
@@ -25,7 +31,10 @@ import time
 # from not. `%+` as well as `%`, since a doubled marker is ordinary.
 SOLUTION_OPEN = re.compile(r"^\s*%+\s*=+\s*SOLUTION\s+(?P<label>\S+)\s*=+\s*$")
 SOLUTION_CLOSE = re.compile(r"^\s*%+\s*=+\s*END\s+SOLUTION\s+(?P<label>\S+)\s*=+\s*$")
-PROBLEM = re.compile(r"\\begin\{problem\}\{(?P<label>[^}]*)\}")
+PROBLEM = re.compile(r"\\begin\{problem\}(?:\s*\[[^\]]*\])?\s*\{(?P<label>[^}]*)\}")
+# The same opener wherever it appears, including mid-line, for finding one
+# problem's bounds by its label. The label is whatever sits in the braces.
+PROBLEM_ANY = re.compile(r"\\begin\{problem\}(?:\s*\[[^\]]*\])?\s*\{([^}]*)\}")
 
 LAYOUTS = (
     os.path.join("homework", "*", "*.tex"),
@@ -45,6 +54,15 @@ TEMPLATE = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(
 
 # The build record the board's banner paints, in the session directory.
 RECORD = "hw.json"
+
+# The formal turn-in copy, generated beside the accessible source.
+FORMAL_SUFFIX = "-formal"
+FORMAL_HEADER = ("% board-engine: pdflatex\n"
+                 "\\documentclass[11pt]{article}\n"
+                 "\\usepackage{formal}\n")
+
+# A project holds no write-up; every entry into one says so.
+PROJECT_REFUSAL = "writeups are for courses only; a project holds no writeup"
 
 
 # ---------------------------------------------------------------------------
@@ -482,6 +500,101 @@ def compiled_pdf(root, tex_path):
     return candidate if os.path.isfile(candidate) else None
 
 
+def formal_tex(tex_path):
+    """The formal copy's source, `<stem>-formal.tex`, beside the accessible
+    one."""
+    return os.path.splitext(os.path.abspath(tex_path))[0] + FORMAL_SUFFIX + ".tex"
+
+
+def formal_source(tex_path):
+    """The formal turn-in copy's text, from the accessible source at
+    `tex_path`: its `\\title` and `\\author`, then everything from
+    `\\begin{document}` on, under an 11pt article class and `formal.sty`.
+    `(text, None)`, or `(None, why)` when the source has no body."""
+    try:
+        with open(tex_path, "r", encoding="utf-8", errors="replace") as fh:
+            body = fh.read()
+    except OSError as exc:
+        return None, "cannot read %s: %s" % (tex_path, exc)
+    # The first `\begin{document}` in the file, not a comment about one in the
+    # template's banner: comments are skipped for the split, and the offsets
+    # are the file's own.
+    live = _COMMENT.sub(lambda m: " " * len(m.group(0)), body)
+    start = live.find(r"\begin{document}")
+    if start < 0:
+        return None, "%s has no \\begin{document} to take the body from" % tex_path
+    head = body[:start]
+    title = _FIELD_RE(r"title").search(_COMMENT.sub("", head))
+    author = _FIELD_RE(r"author").search(_COMMENT.sub("", head))
+    out = [FORMAL_HEADER.rstrip("\n")]
+    out.append("\\title{%s}" % (title.group(1) if title else ""))
+    out.append("\\author{%s}" % (author.group(1) if author else ""))
+    out.append("\\date{\\today}")
+    out.append("")
+    out.append(body[start:])
+    return "\n".join(out), None
+
+
+def _FIELD_RE(name):
+    return re.compile(r"\\%s\s*\{([^{}]*)\}" % name)
+
+
+# A comment to the end of its line, kept out of every structural search.
+_COMMENT = re.compile(r"(?<!\\)%.*")
+
+
+def formal_build(root, session_dir, found, rec):
+    """Write and compile the formal copy beside the accessible one, and fold
+    its PDF into the build record. A failure in the formal copy fails the
+    build; its error is the one the banner paints."""
+    from .. import build as builder                          # local: TeX helpers
+    src = os.path.join(root, found["rel"])
+    text, why = formal_source(src)
+    if text is None:
+        rec["ok"] = False
+        rec["detail"] = ((rec.get("detail") or "") + "\n" + why)[-1600:]
+        return rec
+    dest = formal_tex(src)
+    with open(dest, "w", encoding="utf-8") as fh:
+        fh.write(text)
+    try:
+        # The formal copy sits beside the accessible one, so it wants the same
+        # search path: the course's `latex/` (coursemacros.sty) and the board's
+        # `tex/` (formal.sty) are not beside the source.
+        got = builder.build(dest, texinputs=(
+            os.path.join(root, "latex"),
+            os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(
+                os.path.abspath(__file__)))), "tex")))
+    except Exception:                                       # noqa: BLE001
+        # A body this class cannot typeset fails here, not inside `build`.
+        rec["ok"] = False
+        rec["detail"] = ((rec.get("detail") or "") +
+                         "\nthe formal copy could not be compiled: "
+                         + os.path.basename(dest))[-1600:]
+        return rec
+    formal_pdf = compiled_pdf(root, dest)
+    rec["formal_tex"] = os.path.relpath(dest, root)
+    rec["formal_pdf"] = os.path.relpath(formal_pdf, root) if formal_pdf else None
+    if not got["ok"]:
+        rec["ok"] = False
+        rec["detail"] = ((rec.get("detail") or "") + "\n" +
+                         (got.get("detail") or "").strip())[-1600:]
+    return rec
+
+
+def _course_only(root):
+    """Why `root` may not hold a write-up, or "": a project holds none."""
+    from .. import subjects                                  # local: light here
+    kind = subjects.kind_of(root)
+    if kind == "project":
+        return PROJECT_REFUSAL
+    if not kind:
+        found = subjects.find(root)
+        if found and found.get("kind") == "project":
+            return PROJECT_REFUSAL
+    return ""
+
+
 
 # ---------------------------------------------------------------------------
 # the write-up: start one, add an agreed answer, build it
@@ -568,6 +681,9 @@ def start(root, state, session=None, title=None, author=""):
     where `root` cannot hold one.
     """
     state = state or {}
+    why = _course_only(root)
+    if why:
+        raise ValueError(why)
     named = (title or "").strip()
     if named:
         for one in sets(root):
@@ -594,10 +710,10 @@ def start(root, state, session=None, title=None, author=""):
 def _find_problem(lines, label):
     """`(begin, end)` line indices of the problem environment for `label`;
     `end` is None when another problem opens before this one closes, so a
-    missing `\\end{problem}` never borrows the next problem's."""
-    opener = "\\begin{problem}{%s}" % label
+    missing `\\end{problem}` never borrows the next problem's. The opener may
+    carry an optional short title, `\\begin{problem}[title]{label}`."""
     for i, line in enumerate(lines):
-        if opener in line:
+        if any(m.group(1).strip() == label for m in PROBLEM_ANY.finditer(line)):
             for j in range(i, len(lines)):
                 if "\\end{problem}" in lines[j]:
                     return i, j
@@ -780,6 +896,9 @@ def build(root, session_dir, found):
     """Compile the write-up with `board build` and record the outcome in the
     session's `hw.json`, which the board's banner paints: the LaTeX error
     itself when it fails. `(code, pdf, detail)`."""
+    why = _course_only(root)
+    if why:
+        return 1, None, why
     from .. import build as builder                          # local: TeX helpers
     tex_path = os.path.join(root, found["rel"])
     rec = builder.build(tex_path)
@@ -790,10 +909,14 @@ def build(root, session_dir, found):
               "set": found["name"],
               "pdf": os.path.relpath(pdf, root) if pdf else None,
               "detail": out[-1600:]}
+    # The formal copy is written from the source just built, so the two PDFs
+    # are always the same body.
+    record = formal_build(root, session_dir, found, record)
+    out = (record.get("detail") or "").strip()
     os.makedirs(session_dir, exist_ok=True)
     with open(os.path.join(session_dir, RECORD), "w", encoding="utf-8") as fh:
         json.dump(record, fh, indent=2)
-    return (0 if rec["ok"] else 1), pdf, out
+    return (0 if record["ok"] else 1), pdf, out
 
 
 def last_build(session_dir):

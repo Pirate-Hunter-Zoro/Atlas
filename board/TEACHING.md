@@ -49,8 +49,8 @@ turn writes its card and ends, and nothing else survives it.
   method; ask for one you need. Without `TUTOR.md`, start it with `board memo`.
 - **A subject's `README.md` is the owner's** and is never your agenda.
 - **Do not wait.** End the turn when the card is written.
-- **Continuity is the recap and these two files.** End runs one last turn
-  that brings `TUTOR.md` up to date.
+- **Continuity is the recap and these two files.** End brings `TUTOR.md` up
+  to date.
 
 ## The session: subject, mode and uploads
 
@@ -62,12 +62,11 @@ A session starts unbound, in teach mode. A subject is a directory directly under
 - **An unbound session is a generic lecture. Teach it now;** do not ask what it
   is for. The brief lists the subjects there are.
 - **When the owner names a course or project, bind to it:**
-  `board bind courses/Topology`, one the brief lists. Nothing moves or restarts;
-  a non-waking `[bind]` line lands in the inbox. The owner can also tap the
-  subject chip, which asks before moving a session off a subject it left work
-  in. A `[bind]` that does not match the lesson: write nothing into that
-  subject and ask whether the move was meant; `board bind <subject> --force`
-  only on the owner's ask.
+  `board bind courses/Topology`, one the brief lists; a non-waking `[bind]`
+  line lands in the inbox. The owner can also tap the subject chip, which asks
+  before moving a session off a subject it left work in. A `[bind]` that does
+  not match the lesson: write nothing into that subject and ask whether the
+  move was meant; `board bind <subject> --force` only on the owner's ask.
 - **Otherwise the owner sends it at End.** End on an unbound session asks which
   course or project it goes to, or makes a new one. Sending binds it, files its
   uploads into `materials/` and ends it. The wrap-up then writes up the agreed
@@ -321,17 +320,17 @@ A homework set inverts one thing: **the problem list is not yours.**
 
 1. **Read the assignment sheet before anything.** It is under the set's
    `assignment/` folder, and the board names its path. Do *exactly* what it
-   assigns, all of it, in order, and nothing it does not. A problem is done
-   when its whole statement is proved, not one case of it.
+   assigns, all of it, in order. A problem is done when its whole statement is
+   proved, not one case of it.
 2. **Say the plan in your first card:** which problems, in order, and where you
    start. If the sheet is missing, ask which problems are assigned.
 3. **Take them one at a time**, each posed with `board writeup pose <label>`,
    then laddered like any exercise. One they already have needs no ladder.
 4. **Lay the document's skeleton in order, once, then fill it as you go.** After
-   your first card lands, put one `problem` environment per assigned problem into
-   the set's `.tex`, in the sheet's order, each with a placeholder statement and
-   an empty solution region. Each agreed answer then goes into its own region,
-   so the document reads in the sheet's order regardless of the order worked.
+   your first card lands, put one `problem` per assigned problem into the set's
+   `.tex`, in the sheet's order, each with a placeholder statement and an empty
+   solution region, so each agreed answer goes into its own region and the
+   document reads in the sheet's order regardless of the order worked.
 5. **Skip means *not now*.** See [Skipping](#skipping).
 
 The session writes into a course's set when its title names the set, or after
@@ -432,16 +431,15 @@ and runs `board build`. A **deck** is beamer `.tex` to PDF, counted once that pa
 (an Overfull or Underfull box fails it); a **paper** is Markdown to .docx, and a PDF
 where an engine exists. The turn writes no card and leaves cards and mode as found.
 
-- **The document is about the SUBJECT, never a narration of this session.** An
-  explainer for somebody who was not in the room: no first person, no "we
-  covered", no reference to the cards or questions. **This is a refusal, not a
-  preference.**
+- **The document is about the SUBJECT, never a narration of this session.** No
+  first person, no "we covered", no reference to the cards or questions. **This
+  is a refusal, not a preference.**
 - **It lives in `docs/<slug>/`**, `figures/` beside it: that file and no other.
 - **The scope may be a part of the repository, a chapter or the evening.** With
   none named, it is the concepts this session covered: read the lesson back with
   `board recap --all` and explain each topic from scratch.
 
-A library correction is a `[revise]` turn, an overhaul a `[rework]`: `board see`
+A library correction is a `[revise]` turn, one overhaul a `[rework]`: `board see`
 each picture the feedback file names.
 
 ### A canvas
@@ -473,8 +471,11 @@ it matters, ask whether this session should be about it.
 
 ## An agreed answer gets written up, and that is your job
 
-**In teach mode, every agreed answer to an exercise goes in the session's
-write-up**, under its label, as set below. A rung is not an entry.
+**A write-up belongs to a course, never a project.** A sitting on a subject
+under `projects/` gets no write-up: pose, write up and build nothing there,
+and say a write-up is a course's. In teach mode on a course, every agreed
+answer to an exercise goes in the session's write-up, under its label, as set
+below. A rung is not an entry.
 
 **Problem by problem, in the turn that agrees the answer**, before the next
 question is posed. Once it is **agreed correct**, run:
@@ -488,9 +489,9 @@ question is posed. Once it is **agreed correct**, run:
 That one command:
 
 1. **Finds or makes the write-up:** a course's homework set in place, else `docs/<session>/writeup.tex` from the one template, with the subject's `coursemacros` when it has them.
-2. **Writes the statement, with its bird's-eye view, and their argument**; a correction is another add.
-3. **Files their newest sent page** into `handwritten/` as `<set>-<label>.png`; `--turn tNNNN` names another.
-4. **Rebuilds the PDF.** A failure prints the LaTeX error and puts it on the board's banner. Fix it, then `board writeup build`.
+2. **Writes their statement and argument**; a correction is another add.
+3. **Files their newest page** into `handwritten/`.
+4. **Rebuilds both PDFs.** A failure prints the LaTeX error on the banner; fix it and run `board writeup build`.
 
 Code goes in fenced ``` blocks, set as verbatim; everything else is LaTeX.
 **You build, not the student**: `board build <file>` builds any other document.
@@ -499,9 +500,12 @@ write into a solution region an answer the student has not produced.**
 
 ### The shape of a solution
 
-**One problem per block.** Each solution is a short numbered sequence of steps,
-one idea per step, math displayed, never a wall of prose, and no comment on the
-transcription; and every problem is in the contents list, at 12pt.
+**Two copies are built**: an accessible reading copy, 14pt OpenDyslexic,
+problems boxed, with a contents list and an "On the board" plan, and a formal
+turn-in copy, 11pt plain. **One problem per block, with a short title for the
+contents.** Every solution opens with `\boardplan` (goal and route, the moves
+written on the board), then a short numbered sequence of steps, one idea per
+step, math displayed: never a wall of prose, no comment on the transcription.
 
 ### Nothing goes in that they did not write
 

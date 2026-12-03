@@ -1,3 +1,4 @@
+% board-engine: xelatex
 % ===========================================================================
 %  Homework 02 --- work done against the TENTH edition, and not assigned
 %
@@ -14,12 +15,12 @@
 %  built into hw02.pdf.
 %
 %  The eleventh-edition 61 and 76 are in hw02.tex with empty solution regions.
+%
+%  This is the accessible reading copy (14pt, boxed); `board writeup build`
+%  writes its formal 11pt turn-in copy beside it, `superseded-edition-10-formal.tex`.
 % ===========================================================================
-
-\documentclass[12pt]{article}
-\usepackage{coursemacros}
-
-\setcounter{tocdepth}{1}
+\documentclass[14pt]{extarticle}
+\usepackage{accessible}
 
 \title{Homework 02 --- superseded, tenth-edition numbering}
 \author{Mikey Ferguson}
@@ -27,9 +28,9 @@
 
 \begin{document}
 \maketitle
-\tableofcontents
+\problemnav
 
-\begin{problem}{61}
+\begin{problem}[Working and repair times]{61}
   (Edition 11, Chapter 2.) Let $X$ and $W$ be the working and subsequent
   repair times of a certain machine. Let $Y = X + W$ and suppose that the
   joint probability density of $X$ and $Y$ is
@@ -43,6 +44,7 @@
     \item Find the density of $W$.
   \end{enumerate}
 \end{problem}
+
 \begin{solution}
   \begin{enumerate}
     \item The density of $X$. Integrate the joint density over $y$. The region
@@ -98,7 +100,7 @@
   \end{enumerate}
 \end{solution}
 
-\begin{problem}{76}
+\begin{problem}[Variance of a product]{76}
   (Edition 11, Chapter 2.) Let $X$ and $Y$ be independent random variables
   with means $\mu_x$ and $\mu_y$ and variances $\sigma_x^2$ and
   $\sigma_y^2$. Show that

@@ -1,0 +1,94 @@
+%% ===========================================================================
+%%  accessible.sty -- the reading copy of a write-up.
+%%
+%%  Loaded by a write-up source whose first line is `% board-engine: xelatex`.
+%%  Demanding the macro file first means a missing `coursemacros.sty` fails
+%%  here, at the top of the log, rather than three lines into the body.
+%%  The classes and drawing come last: `geometry`, `hyperref` and
+%%  `tcolorbox` must be set up after `coursemacros`, which loads its own.
+%% ===========================================================================
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{accessible}[2026/12/02 accessible writeup style]
+
+\RequirePackage{coursemacros}
+
+% --- faces ----------------------------------------------------------------
+% OpenDyslexic is a no-unicodes (graphic) assumption made by the style: it
+% exists in the owner's font library through the Nerd Font build.
+\RequirePackage{fontspec}
+\setmainfont{OpenDyslexic Nerd Font}
+\setsansfont{OpenDyslexic Nerd Font}
+\setmonofont{Atkinson Hyperlegible Mono}
+
+% --- page and line --------------------------------------------------------
+\RequirePackage{geometry}
+\geometry{margin=0.85in,top=0.8in,bottom=0.9in}
+\RequirePackage{setspace}\setstretch{1.38}
+\RequirePackage[most]{tcolorbox}
+\RequirePackage{enumitem}
+\setlist[enumerate]{itemsep=5pt,topsep=5pt,parsep=2pt,leftmargin=1.7em}
+\setlist[itemize]{itemsep=4pt,topsep=5pt,parsep=2pt,leftmargin=1.4em}
+\setlength{\parindent}{0pt}\setlength{\parskip}{0.8em}
+\raggedright
+
+% --- colours --------------------------------------------------------------
+\definecolor{probframe}{HTML}{1F5FA8}
+\definecolor{probback}{HTML}{EEF4FB}
+\definecolor{solback}{HTML}{F4F8F1}
+\definecolor{solframe}{HTML}{4F7A3A}
+\definecolor{planback}{HTML}{FFF7D6}
+\definecolor{planframe}{HTML}{B8860B}
+
+% --- what is on the board -------------------------------------------------
+\providecommand{\boardplan}[1]{%
+  \begin{tcolorbox}[enhanced,breakable,colback=planback,colframe=planframe,
+    boxrule=0.8pt,arc=2.5mm,left=4mm,right=4mm,top=2.5mm,bottom=2.5mm,
+    title={\bfseries On the board},fonttitle=\bfseries,coltitle=black,
+    colbacktitle=planframe!35]
+  #1\end{tcolorbox}}
+
+% --- a problem: boxed, blue, bookmarked -----------------------------------
+\newcounter{probcounter}
+\renewenvironment{problem}[2][]{%
+  \refstepcounter{probcounter}%
+  \pdfbookmark[1]{Problem #2}{prob.\theprobcounter}%
+  \markboth{Problem #2}{Problem #2}%
+  \addcontentsline{toc}{section}{Problem #2\if\relax\detokenize{#1}\relax\else\ --- #1\fi}%
+  \begin{tcolorbox}[enhanced,breakable,colback=probback,colframe=probframe,
+    boxrule=1pt,arc=3mm,left=4mm,right=4mm,top=3mm,bottom=3mm,
+    title={\Large\bfseries Problem #2\if\relax\detokenize{#1}\relax\else\ --- #1\fi},
+    fonttitle=\bfseries,coltitle=white,colbacktitle=probframe]
+}{%
+  \end{tcolorbox}\par\vspace{0.2em}}
+
+\renewenvironment{solution}{%
+  \begin{tcolorbox}[enhanced,breakable,colback=solback,colframe=solframe,
+    boxrule=0.8pt,arc=2.5mm,left=4mm,right=4mm,top=2.5mm,bottom=2.5mm,
+    title={\bfseries Solution},fonttitle=\bfseries,coltitle=white,colbacktitle=solframe]
+}{%
+  \end{tcolorbox}\par\vspace{0.4em}}
+
+% --- the table of contents, as a boxed panel ------------------------------
+\providecommand{\problemnav}{%
+  \begin{tcolorbox}[enhanced,breakable,colback=white,colframe=probframe!70,
+    boxrule=0.8pt,arc=3mm,left=4mm,right=4mm,top=3mm,bottom=3mm,
+    title={\Large\bfseries Contents},fonttitle=\bfseries,coltitle=white,colbacktitle=probframe!80]
+  \renewcommand{\contentsname}{}\vspace{-1.2em}\tableofcontents
+  \end{tcolorbox}}
+
+% --- packages and pages ---------------------------------------------------
+% `coursemacros` loads `hyperref` at the top, so the link settings and the
+% page colour are written through `\AtBeginDocument`, which runs after every
+% package has been read, and `fancyhdr` where a course's macros skipped it.
+\RequirePackage{fancyhdr}
+\providecommand{\pdfbookmark}[3][]{}
+\AtBeginDocument{%
+  \@ifundefined{hypersetup}{}{%
+    \hypersetup{linkcolor=NavyBlue,urlcolor=NavyBlue,citecolor=NavyBlue,filecolor=NavyBlue}}%
+  \pagecolor[HTML]{FFFDF6}%
+}
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\small\bfseries\leftmark}
+\fancyhead[R]{\small\thepage}
+\renewcommand{\headrulewidth}{0.6pt}
+\setcounter{tocdepth}{1}
