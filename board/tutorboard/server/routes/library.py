@@ -1,8 +1,8 @@
 """The library: every document this workspace has written, and feedback on one.
 
 A surface, not a sitting: nothing here writes cards or session state, so a
-correction to a deck never interrupts somebody mid-proof. A note lands beside
-its document and wakes a turn that is not the lesson's.
+correction to a course write-up never interrupts somebody mid-proof. A note
+lands beside its document and wakes a turn that is not the lesson's.
 
     GET  /library.json              everything `course/library.py` found
     GET  /library/results.json      everything this workspace PRODUCED, grouped
@@ -10,11 +10,6 @@ its document and wakes a turn that is not the lesson's.
                                     sentence saying why there is nothing
     GET  /library/table/<id>        one table, read back as rows or as text,
                                     because a page cannot open a file
-    POST /artifact                  a deck or a paper `{make, about?}`, from the
-                                    session's Make menu or a subject's row on
-                                    the start screen: the doc.json first, then
-                                    a `[writeup]` turn that writes and builds it
-    POST /writeup/seen              one finished ask waved off the board's strip
     GET  /library/stamp             one hash of where every document is and
                                     when it last changed, cheap enough to ask
                                     every few seconds
@@ -42,15 +37,13 @@ its document and wakes a turn that is not the lesson's.
                                     second tap: to the trash with its ink
 
 Subject routes are served under `/s/<id>/` for the session's own subject, or
-unprefixed with `?subject=<id>` from the library page (`handler.UNPREFIXED`);
-/writeup/seen is session-only. An ask for another subject's tutor goes
-through `registry.runner_route`, which picks the session.
+unprefixed with `?subject=<id>` from the library page (`handler.UNPREFIXED`).
+An ask for another subject's tutor goes through `registry.runner_route`, which
+picks the session.
 
 The constraint: an id, never a path. Ids are matched against discovery
-(`library.find`), note names against `library.notes`, and `/artifact` takes
-no path at all. Feedback is never just filed: writing a note dispatches a
-`[revise]` turn in the same request. `rework` (an overhaul) needs a purpose
-sentence and a committed source, because git is its only undo.
+(`library.find`), note names against `library.notes`. Feedback is never just
+filed: writing a note dispatches a `[revise]` turn in the same request.
 """
 
 import json
@@ -64,8 +57,7 @@ from . import writing
 from .. import registry
 from ..registry import base_of
 from ...runner import service as runner
-from ... import (artifacts, gitops, paths, sense, subjects,
-                 writeups)
+from ... import artifacts, paths, sense, subjects
 from ...course import burn
 from ...course import ledger
 from ...course import library
@@ -176,8 +168,6 @@ def post(h, repo, path):
             return h.send_json({"ok": False, "error": "bad json"}, status=400)
         ident = str(payload.get("document") or "").strip()
         text = payload.get("text") or ""
-        ask = library.clean_ask(payload.get("ask"))
-        purpose = payload.get("purpose") or ""
         try:
             page = int(payload.get("page") or 0)
         except (TypeError, ValueError):
@@ -190,28 +180,13 @@ def post(h, repo, path):
         # A piece is corrected through its whole, by that document's machinery.
         whole = (library.find(repo.root, doc.get("whole") or "")
                  if doc.get("piece") else None)
-        if doc.get("piece") and ask == "rework":
-            return h.send_json({"ok": False, "ask": "rework", "error": (
-                "%s is one section of %s, cut from it, so an overhaul of it "
-                "alone is lost on the next cut. Overhaul the whole document "
-                "instead. Nothing has been written."
-                % (doc["title"], (whole or {}).get("title") or "a larger document"))},
-                status=409)
-        if ask == "rework":
-            stop = rework_refused(repo, doc)
-            if stop:
-                # Nothing is written when this refuses: an unstarted overhaul's
-                # note would read as in force.
-                return h.send_json({"ok": False, "ask": "rework",
-                                    "error": stop}, status=409)
-        rec = library.write_note(repo, ident, text, page=page, ask=ask,
-                                 purpose=purpose, hand_over=False, merge=merge)
+        rec = library.write_note(repo, ident, text, page=page,
+                                 hand_over=False, merge=merge)
         if not rec.get("ok"):
             return h.send_json(rec, status=400)
         keys = rec.pop("keys", [])
         carry = rec.pop("carry", [])
-        rec.update(_revise(h, repo, whole or doc, rec["rel"], ask=ask,
-                           purpose=rec.get("purpose") or "",
+        rec.update(_revise(h, repo, whole or doc, rec["rel"],
                            ledger_rel=rec.get("ledger") or "",
                            ids=rec.get("ids") or []))
         # Ink (and reopened requests) count as delivered only once the
@@ -264,9 +239,6 @@ def post(h, repo, path):
         library.forget()
         return h.send_json(got, status=200 if got.get("ok") else 400)
 
-    if path == "/artifact":
-        return _artifact(h, repo)
-
     if path == "/material/delete":
         try:
             payload = json.loads(h.read_body().decode("utf-8") or "{}")
@@ -293,181 +265,7 @@ def post(h, repo, path):
             h.hub.worker.dirty.set()
         return h.send_json(got, status=code)
 
-    if path == "/writeup/seen":
-        try:
-            payload = json.loads(h.read_body().decode("utf-8") or "{}")
-        except Exception:
-            return h.send_json({"ok": False, "error": "bad json"}, status=400)
-        # A `writing` ask cannot be waved away (`writeups.seen` refuses it).
-        got = writeups.seen(repo, str(payload.get("id") or ""))
-        h.hub.worker.dirty.set()
-        return h.send_json({"ok": bool(got)})
-
     return NOT_MINE
-
-
-# What the Make menu sends, and what each is called in a record.
-MAKES = {"deck": "slides", "paper": "paper"}
-
-# A project holds no write-up; the CLI and the server say the same sentence.
-PROJECT_REFUSAL = "writeups are for courses only; a project holds no writeup"
-
-
-def _project_refusal(repo, match):
-    """`PROJECT_REFUSAL` when this ask would land in a project: the workspace
-    this session is bound to, or the subject `match` names (via its newest
-    open session). `""` otherwise."""
-    found = subjects.find(match["id"], base_of(repo)) if match else None
-    if not found:
-        found = subjects.find(repo.root, base_of(repo))
-    return PROJECT_REFUSAL if (found or {}).get("kind") == "project" else ""
-
-
-def _artifact(h, repo):
-    """`POST /artifact {make: "deck"|"paper", about?}`: a deck or a paper.
-
-    Changes no mode and writes no card. The server writes
-    `<subject>/docs/<slug>/doc.json` first, choosing slug and path, then
-    queues a `[writeup]` turn naming that source and `board build`. Under
-    `/s/<id>/` the scope is the session's own (an unbound session is
-    refused); unprefixed, `?subject=<id>` picks via `registry.runner_route`
-    and `about` is required.
-    """
-    try:
-        payload = json.loads(h.read_body().decode("utf-8") or "{}")
-    except Exception:
-        return h.send_json({"ok": False, "error": "bad json"}, status=400)
-    if not isinstance(payload, dict):
-        return h.send_json({"ok": False, "error": "bad json"}, status=400)
-    make = str(payload.get("make") or "").strip().lower()
-    if make not in MAKES:
-        return h.send_json({"ok": False, "error": "make is deck or paper"},
-                           status=400)
-    about = str(payload.get("about") or "").strip()[:writeups.ABOUT_CHARS]
-    if getattr(repo, "stored", False) and not (repo.state() or {}).get("subject"):
-        # An unbound session's root is the Atlas root: nothing to put it in.
-        return h.send_json({"ok": False, "error": "this session is not bound to a "
-                            "course or project: bind it first"}, status=409)
-    sessionless = registry.is_sessionless(repo)
-    if sessionless and not about:
-        return h.send_json({"ok": False, "error": "say what it is about"},
-                           status=400)
-    got = _dispatch_writeup(h, repo, None, MAKES[make], about)
-    if not isinstance(got, dict):
-        return got
-    art = got.get("artifact") or {}
-    return h.send_json({"ok": True, "id": got["id"], "make": make,
-                        "about": about, "state": "writing",
-                        "doc": art.get("id") or "", "source": art.get("source") or "",
-                        "session": got.get("session"),
-                        "subject": art.get("subject") or ""})
-
-
-def _dispatch_writeup(h, repo, match, makes, about, ask=None):
-    """Ask for a document in the workspace `match` names (or this one), and
-    return `{id, rec, root}` or the refusal already sent. A project holds no
-    write-up, so it is refused here before anything is written.
-    """
-    why = _project_refusal(repo, match)
-    if why:
-        return h.send_json({"ok": False, "error": why}, status=400)
-    got, err = dispatch(repo, match, makes, about, ask=ask)
-    if err:
-        return h.send_json(err[0], status=err[1])
-    if got.get("woke"):
-        h.note("nothing was reading the board; starting a tutor to write it")
-    h.hub.worker.dirty.set()
-    return got
-
-
-class _Refusal(Exception):
-    """A write-up refused once its target was known: `(payload, status)`."""
-
-    def __init__(self, payload, status):
-        Exception.__init__(self, payload.get("error") or "")
-        self.payload, self.status = payload, status
-
-
-def dispatch(repo, match, makes, about, ask=None):
-    """`_dispatch_writeup` without a request: `({id, rec, root, woke}, None)`
-    or `(None, (payload, status))`. The CLI and the front door share it.
-
-    Only an ask for the session's own subject goes to its own tutor; others
-    go through `registry.runner_route`. Nothing is written until the target
-    is known, so a refusal leaves nothing behind.
-    """
-    made = {}
-
-    def ready(target, wid):
-        """Make what the ask needs in `target`, and return the inbox text."""
-        # The artifact is made first, so the turn is told the exact file, from
-        # the Atlas root. A project is refused before it is made.
-        why = _project_refusal(repo, {"id": registry.subject_of(target)})
-        if why:
-            raise _Refusal({"ok": False, "error": why}, 400)
-        try:
-            art = artifacts.create(
-                target.root,
-                about[:80] or ("Slides" if makes == "slides" else "Paper"),
-                session=target.live if target.stored else None,
-                ext=".tex" if makes == "slides" else ".md")
-        except (ValueError, OSError) as exc:
-            raise _Refusal({"ok": False, "error": "no document could be made "
-                            "here: %s" % exc}, 409)
-        top = os.path.realpath(target.atlas or registry.base_of(repo))
-
-        def rel(p):
-            # From the Atlas root; a workspace outside it is named whole.
-            p = os.path.realpath(p)
-            said = os.path.relpath(p, top)
-            return p if said.startswith("..") else said.replace(os.sep, "/")
-        src = rel(art["path"])
-        made["artifact"] = {"id": art["id"], "source": src,
-                            "subject": rel(target.root)}
-        made["rec"] = writeups.ask(target, wid, makes, about,
-                                   agent="",
-                                   doc_dir=art["rel"],
-                                   session=(os.path.basename(target.live)
-                                            if target.stored else None))
-        return {"text": "[writeup] " + sense.writeup_sense(makes, about, source=src)}
-
-    record = {"rev": 0, "kind": "text", "answers": None, "from": "student",
-              "signal": "writeup", "read": False}
-    if match or registry.is_sessionless(repo):
-        subject = match["id"] if match else registry.subject_of(repo)
-        try:
-            got = registry.runner_route(
-                subject, record, base=registry.base_of(repo), before=ready,
-                ask=ask or ("a deck" if makes == "slides" else "a paper"))
-        except LookupError:
-            return None, ({"ok": False, "error": "no such subject"}, 404)
-        except _Refusal as no:
-            return None, (no.payload, no.status)
-        except OSError as exc:
-            return None, ({"ok": False,
-                           "error": "nothing could be asked: %s" % exc}, 500)
-        return {"id": got["id"], "rec": made["rec"], "root": got["repo"].root,
-                "session": got["session"], "woke": False,
-                "artifact": made.get("artifact")}, None
-
-    # An id from the lesson's turn series; not written into `turns.jsonl`.
-    wid = turns.next_turn_id(repo)
-    try:
-        record.update(ready(repo, wid))
-    except _Refusal as no:
-        return None, (no.payload, no.status)
-    record.update(id=wid, t=time.time(), iso=time.strftime("%Y-%m-%d %H:%M:%S"))
-    try:
-        with open(repo.messages_path, "a", encoding="utf-8") as fh:
-            fh.write(json.dumps(record) + "\n")
-    except OSError as exc:
-        return None, ({"ok": False,
-                       "error": "nothing could be asked: %s" % exc}, 500)
-    # Queued on the runner, the same as `/say` and `_revise`.
-    woke = bool(runner.wake(repo))
-    return {"id": wid, "rec": made["rec"], "root": repo.root, "woke": woke,
-            "session": os.path.basename(repo.live) if repo.stored else None,
-            "artifact": made.get("artifact")}, None
 
 
 SUBJECT_ID = re.compile(r"\A(?:courses|projects|research|practice)/[A-Za-z0-9._-]+\Z")
@@ -582,28 +380,6 @@ def _strings(payload, key):
     return [str(x) for x in got if isinstance(x, (str, int))][:500]
 
 
-def rework_refused(repo, doc):
-    """Why this document may not be overhauled from here, or "".
-
-    The source must be committed, because git is an overhaul's only undo. The
-    board refuses rather than commit on somebody's behalf: a half-finished
-    edit is a worse undo than none.
-    """
-    src = doc.get("source") or ""
-    if not src:
-        return ("%s has no source in this repository -- there is only a built "
-                "file -- so there is nothing to rework."
-                % doc["title"])
-    if gitops.uncommitted(repo.root, src):
-        # Name the board's save tap, not `git commit`: the laptop stays shut.
-        return ("`%s` has changes nothing has committed, and an overhaul "
-                "replaces the whole document: git is the only undo it has. Tap "
-                "⤓ save on the board to commit it as it stands, then ask again "
-                "-- the overhaul is one diff after that. Nothing has been "
-                "written." % src)
-    return ""
-
-
 def _asked_from(root, doc, session_repo):
     """Record the session a revision runs in on the document's doc.json, so
     that session's End commits the revised document, its built files and its
@@ -618,37 +394,28 @@ def _asked_from(root, doc, session_repo):
         pass
 
 
-def _revise(h, repo, doc, note_rel, ask="revise", purpose="", ledger_rel="",
-            ids=()):
-    """Ask for the revision: a `[revise]` (or `[rework]`) line and a turn woken
-    on it. The turn runs fresh and writes no card (`HEADLESS_REVISE_PROMPT`).
-    The line names the source; `ledger_rel` and `ids` are the requests to
-    answer. `ask` sets the signal, prompt and clock
-    (`turn_plan`, `doing_now`). The session it runs in goes on the
-    document's doc.json (`_asked_from`).
+def _revise(h, repo, doc, note_rel, ledger_rel="", ids=()):
+    """Ask for the revision: a `[revise]` line and a turn woken on it. The turn
+    runs fresh and writes no card (`HEADLESS_REVISE_PROMPT`). The line names
+    the source; `ledger_rel` and `ids` are the requests to answer. The session
+    it runs in goes on the document's doc.json (`_asked_from`).
     """
-    if ask == "rework":
-        line = "[rework] " + sense.rework_sense(doc.get("source") or doc["rel"],
-                                                note_rel, purpose,
-                                                ledger=ledger_rel, ids=ids,
-                                                source=doc.get("source") or "")
-    else:
-        line = "[revise] " + sense.revise_sense(doc["rel"], note_rel,
-                                                ledger=ledger_rel,
-                                                ids=ids,
-                                                source=doc.get("source") or "")
+    line = "[revise] " + sense.revise_sense(doc["rel"], note_rel,
+                                            ledger=ledger_rel,
+                                            ids=ids,
+                                            source=doc.get("source") or "")
     record = {
         "rev": 0, "kind": "text", "answers": None,
         "t": time.time(),
         "iso": time.strftime("%Y-%m-%d %H:%M:%S"),
-        "from": "student", "text": line, "signal": ask, "read": False,
+        "from": "student", "text": line, "signal": "revise", "read": False,
     }
     if registry.is_sessionless(repo):
         # From the library page: `runner_route` picks the session.
         try:
             got = registry.runner_route(registry.subject_of(repo), record,
                                         base=registry.base_of(repo),
-                                        ask="%s %s" % (ask, doc.get("title") or ""),
+                                        ask="revise %s" % (doc.get("title") or ""),
                                         before=lambda chosen, _id: _asked_from(
                                             repo.root, doc, chosen))
         except (LookupError, OSError) as exc:
@@ -657,8 +424,8 @@ def _revise(h, repo, doc, note_rel, ask="revise", purpose="", ledger_rel="",
                               % exc}
         h.hub.worker.dirty.set()
         return {"revise": "board", "asked": True, "session": got["session"],
-                "detail": ("The tutor has been asked to %s it, in the newest "
-                           "session on this subject." % ask)}
+                "detail": ("The tutor has been asked to revise it, in the newest "
+                           "session on this subject.")}
     # An id from the lesson's turn series; not written into `turns.jsonl`,
     # which is the lesson's.
     record["id"] = turns.next_turn_id(repo)
@@ -672,11 +439,6 @@ def _revise(h, repo, doc, note_rel, ask="revise", purpose="", ledger_rel="",
     runner.wake(repo)
     h.hub.worker.dirty.set()
     return {"revise": "board", "asked": True,
-            "detail": ("The tutor has been asked to rework it, and an overhaul "
-                       "takes longer than a correction. That turn is not part "
-                       "of the lesson: it writes no card and leaves the sitting "
-                       "on the board alone."
-                       if ask == "rework" else
-                       "The tutor has been asked to revise it. That turn is not "
+            "detail": ("The tutor has been asked to revise it. That turn is not "
                        "part of the lesson: it writes no card and leaves the "
                        "sitting on the board alone.")}

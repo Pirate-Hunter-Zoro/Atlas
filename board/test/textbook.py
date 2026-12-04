@@ -742,6 +742,21 @@ try:
     else:
         fail("board textbook made a live/ directory")
 
+    # ---- a project is refused a textbook scaffold ------------------------
+    tool = os.path.join(base, "projects", "Tool")
+    put(os.path.join(tool, "tutorboard.json"), '{"name": "Tool"}')
+    p = board(["textbook", "scaffold", "projects/Tool", "--hw", "1"], base)
+    if p.returncode == 1 and "project has no textbook" in p.stdout \
+            and not os.path.isdir(os.path.join(tool, "homework")):
+        ok("board textbook scaffold refuses a project, and writes nothing")
+    else:
+        fail("a project scaffold: %d %s" % (p.returncode, p.stdout))
+    p = board(["textbook", "ingest", "projects/Tool", "--check"], base)
+    if p.returncode == 1 and "project has no textbook" in p.stdout:
+        ok("and ingest is refused there too")
+    else:
+        fail("a project ingest: %d %s" % (p.returncode, p.stdout))
+
     # ---- split one chapter, by path, under the Mac's bash 3.2 -----------
     shutil.rmtree(os.path.join(course, "chapters"))
     for bash in ("bash", "/bin/bash"):

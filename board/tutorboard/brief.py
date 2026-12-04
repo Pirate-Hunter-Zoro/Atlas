@@ -325,7 +325,8 @@ def briefing(repo, sense, chapter=None, doing=None):
     # The write-up's counts every turn: a debt on the brief gets paid. In do
     # mode the counts stay, without the next problem or the call to pay them:
     # a request there is the scope, and a write-up is made only when asked for.
-    hw_set = homework.bound(root, st)
+    project = subjects.kind_of(root) == "project"
+    hw_set = None if project else homework.bound(root, st)
     do = config.mode_of(st) == "do"
     pay = "" if do else "; `board writeup add <label>` for each agreed answer"
     if hw_set:
@@ -349,7 +350,7 @@ def briefing(repo, sense, chapter=None, doing=None):
         else:
             out.append("writeup: %s (%s) -- nothing written yet%s"
                        % (hw_set["name"], hw_set["rel"], pay))
-    elif not do:
+    elif not do and not project:
         out.append("writeup: none yet -- the first `board writeup add <label>` "
                    "starts it%s" % (
                        "" if not (getattr(repo, "stored", False)

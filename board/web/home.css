@@ -137,14 +137,6 @@ h2 {
 /* A subject's row and its Make button, side by side. */
 .subj { display: flex; gap: .45rem; align-items: stretch; }
 .subj .row { flex: 1; min-width: 0; }
-.row-make {
-  flex: none; font: inherit; font-family: var(--ui); font-size: .8rem;
-  min-width: 2.75rem; padding: .3rem .7rem; cursor: pointer;
-  border: 1px solid var(--rule); border-radius: .6rem;
-  background: var(--paper); color: var(--ink-2);
-}
-.row-make:hover { border-color: var(--ink-3); }
-#artmaker-open { margin-top: .6rem; display: block; text-decoration: none; }
 /* A session row and its delete, side by side; the delete arms on the first
    tap and goes on the second. */
 .row-wrap { display: flex; align-items: stretch; gap: .4rem; }
@@ -283,7 +275,7 @@ button.action { font: inherit; cursor: pointer; }
   font: inherit; font-size: 1rem; padding: .6rem .7rem; border-radius: .5rem;
   border: 1px solid var(--rule); background: var(--paper-2); color: var(--ink);
 }
-#maker-name, #artmaker-about, #dropper-name, #sender-find, #annot-url {
+#maker-name, #dropper-name, #sender-find, #annot-url {
   width: 100%; margin-top: .9rem;
   font: inherit; font-size: 1.05rem;
   padding: .7rem .8rem; border-radius: .5rem;

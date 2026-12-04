@@ -573,10 +573,10 @@ try:
     write(os.path.join(atlas, "projects", "Lonely", "tutorboard.json"),
           json.dumps({"name": "Lonely"}))
     r = service.install(service.Runner(atlas, concurrency=2)).start()
-    got = registry.runner_route("projects/Lonely", "[writeup] a deck please",
-                                base=atlas, ask="a deck")
+    got = registry.runner_route("projects/Lonely", "[memo] a starting point",
+                                base=atlas, ask="a starting point")
     check("runner_route opens a session bound to the subject, titled by the ask",
-          sessions.get(got["session"], atlas)["title"] == "Lonely: a deck"
+          sessions.get(got["session"], atlas)["title"] == "Lonely: a starting point"
           and sessions.get(got["session"], atlas)["subject"] == "projects/Lonely")
     until(lambda: calls(got["session"], "turn"), 30)
     check("and the runner answers it", len(cards(got["session"])) == 1)

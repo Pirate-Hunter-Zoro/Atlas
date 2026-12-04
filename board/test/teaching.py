@@ -117,7 +117,7 @@ for q in quoted:
     check("and %r is a heading" % q, is_heading(q))
 # The methods a teach turn picks from, each a section of its own.
 for q in ("Homework", "A test review", "A walkthrough", "Coaching",
-          "A coding session", "A deck or a paper"):
+          "A coding session", "A canvas"):
     check("the method %r is a heading" % q, is_heading(q))
 
 # Retired features stay out of it.
@@ -210,36 +210,13 @@ try:
     teach_for = runturn.turn_timeout(_cfg, _clock_repo)
     _sitting(session="lecture", mode="do")
     build_for = runturn.turn_timeout(_cfg, _clock_repo)
-    _sitting(session="lecture")
-    make_for = runturn.turn_timeout(_cfg, _clock_repo, signal="writeup")
     check("a do-mode turn gets longer than a teaching turn, at least 40 minutes",
           build_for > teach_for and build_for >= 2400)
-    check("a turn that writes a document gets the same", make_for == build_for)
     _sitting(session="make", makes="paper", aim="build", stance="do")
     check("a legacy session that says make, build or do is taught",
           runturn.turn_timeout(_cfg, _clock_repo) == teach_for == 900)
 finally:
     shutil.rmtree(_clock, ignore_errors=True)
-
-# A document asked for from a session: the line carries the make method whole,
-# names the file where it is given, and takes the evening as its scope only
-# where nobody named one.
-for makes in ("paper", "slides"):
-    line = sense.writeup_sense(makes)
-    kind = "slides" if makes == "slides" else "paper"
-    check("a %s ask carries the make method whole" % makes,
-          sense.MAKE_SENSE in line and line.count(sense.RULE_SENSE) == 1)
-    check("and the evening as its scope where nobody named one (%s)" % makes,
-          sense.WRITEUP_EVENING in line)
-    named_line = sense.writeup_sense(makes, "the serve harness", "docs/x/x.tex")
-    check("and what they named where they named it (%s)" % makes,
-          "the serve harness" in named_line
-          and sense.WRITEUP_EVENING not in named_line)
-    check("and the file it writes and builds (%s)" % makes,
-          (sense.FILE_SENSE[kind] + sense.DOC_BUILD_SENSE)
-          % {"source": "docs/x/x.tex"} in named_line)
-check("a deck and a paper are different asks",
-      sense.writeup_sense("paper") != sense.writeup_sense("slides"))
 
 # A project is not a course, and gets no write-up: the block a turn reads
 # refuses one, and the brief a project sitting is handed replaces the write-up
@@ -304,11 +281,8 @@ try:
     # The turns that never run `board brief`: their inbox line is the whole of
     # what they read, so the rule and the measure ride in it, once.
     for line, why in (
-            (sense.writeup_sense("paper", "the serve harness"), "a write-up"),
             (sense.revise_sense("docs/a/a.tex", "docs/a/feedback.md"),
              "a revision"),
-            (sense.rework_sense("docs/a/a.tex", "docs/a/feedback.md",
-                                "for the meeting"), "an overhaul"),
             (sense.handover_sense("0004")
              + sense.session_sense(repo, doing=True), "a handed-over step")):
         check("%s carries the rule and the measure, once each" % why,

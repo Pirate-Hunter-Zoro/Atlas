@@ -25,7 +25,7 @@ import threading
 import time
 
 from .. import coursemacros, paths
-from .. import sync, writeups
+from .. import sync
 from ..course import config, homework, library
 from ..lesson import cards, git, notes, slate, state, turns, uploads
 
@@ -153,13 +153,11 @@ class Hub:
             # a stat each (`state.load_papers`).
             "papers": state.load_papers(repo),
             "agent": state.load_agent(repo),
-            # The write-up: the set session.json pins, and documents asked
-            # for from this session (`writeups.waiting`).
+            # The write-up: the set session.json pins.
             "hw": _safe(state.load_hw, repo, board_state),
             # The problem on their screen: its statement as a card and its
             # givens, from the pinned set (`state.load_problem`).
             "problem": problem,
-            "writeups": _safe(writeups.waiting, repo),
             # The subject's speech defaults (`config.clean_speech`): the
             # language a take is heard in and whether cards speak unasked.
             "speech": subject_cfg.get("speech"),

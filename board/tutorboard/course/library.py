@@ -88,7 +88,6 @@ def _size(path):
 # ---------------------------------------------------------------------------
 # A `.tex` title can sit far into the preamble, so read all of it.
 _TEX_TITLE = re.compile(r"\\title\s*(?:\[[^\]]*\])?\{(.+?)\}", re.S)
-_TEX_CLASS = re.compile(r"\\documentclass\s*(?:\[[^\]]*\])?\{([^}]*)\}")
 _MD_TITLE = re.compile(r"^#[ \t]+(.+?)\s*$", re.M)
 _TEX_NOISE = re.compile(r"\\[a-zA-Z]+\s*|[{}~$\\]")
 
@@ -108,19 +107,17 @@ def _plain(text):
 
 def _from_source(src, stem):
     """`(title, kind)` out of the source; a document naming no title is
-    called after its file."""
+    called after its file. A `.tex` is an article, a `.md` Markdown."""
     fallback = _pretty(stem)
     if not src:
-        return fallback, "paper"
+        return fallback, "document"
     text = _said(src)
-    kind = "paper"
     if src.lower().endswith(".tex"):
-        said = _TEX_CLASS.search(text)
-        if said and "beamer" in said.group(1).lower():
-            kind = "deck"
+        kind = "article"
         found = _TEX_TITLE.search(text)
         title = _plain(found.group(1)) if found else ""
     else:
+        kind = "markdown"
         found = _MD_TITLE.search(text)
         title = _plain(found.group(1)) if found else ""
     return (title or fallback), kind
@@ -258,7 +255,7 @@ def _record(root, rel, stem, formats, ident, group="legacy", art=None):
         src = art["path"]
         pdf = formats.get(".pdf") or ""
         title = art["title"]
-        kind = "deck" if art["type"] == "deck" else "paper"
+        kind = art["type"] or "document"
     else:
         src, pdf = _offered(formats, group == "material")
         title, kind = _from_source(src, stem)
@@ -901,23 +898,18 @@ def _handed_over(repo, found):
             continue
 
 
-# `revise` corrects what the note points at and keeps structure and claims.
-# `rework` may restructure and rewrite, and requires a sentence saying what
-# the document is now for.
-ASKS = ("revise", "rework")
-
-# Short enough to refuse "make it better".
-PURPOSE_LEAST = 25
+# A correction: it changes what the note points at and keeps the document's
+# structure and claims.
+ASKS = ("revise",)
 
 
 def clean_ask(ask):
-    """Which of the two asks this is. Anything unrecognised is a correction."""
+    """The one ask there is. Anything else is a correction."""
     want = str(ask or "").strip().lower()
     return want if want in ASKS else "revise"
 
 
-def write_note(repo, ident_wanted, text, page=0, ask="revise", purpose="",
-               hand_over=True, merge=()):
+def write_note(repo, ident_wanted, text, page=0, hand_over=True, merge=()):
     """One round of feedback on one document. Returns a record to paint.
 
     Marks count as saying something, so an empty textarea with ink is a note,
@@ -927,8 +919,7 @@ def write_note(repo, ident_wanted, text, page=0, ask="revise", purpose="",
     into one request. The ledger beside the note is what the turn answers.
 
     `hand_over` False leaves recording delivery to the caller, once the
-    revision was actually asked, so a failed ask sends the ink again. A
-    rework is the same file and rounds, with its purpose as its own section.
+    revision was actually asked, so a failed ask sends the ink again.
     """
     from . import ledger                              # local: avoids a cycle
 
@@ -936,15 +927,9 @@ def write_note(repo, ident_wanted, text, page=0, ask="revise", purpose="",
     doc = find(root, ident_wanted)
     if not doc:
         return {"ok": False, "error": "no such document"}
-    ask = clean_ask(ask)
+    ask = "revise"
     said = (text or "").strip()
-    aim = (purpose or "").strip()
     found = marks(repo, doc)
-    if ask == "rework" and len(aim) < PURPOSE_LEAST:
-        return {"ok": False,
-                "error": "say what the document is FOR now, in a sentence -- an "
-                         "overhaul with no new purpose in it is a rewrite for "
-                         "its own sake"}
     reopen = ledger.reopened(root, doc)
     if ask == "revise" and not said and not found and not reopen:
         return {"ok": False, "error": "say what is wrong with it, or mark it up"}
@@ -966,8 +951,7 @@ def write_note(repo, ident_wanted, text, page=0, ask="revise", purpose="",
                                     ask, path_of(root, doc, ".pdf"))
         except OSError:
             led = None
-    head = ["# %s %s" % ("Rework of" if ask == "rework" else "Feedback on",
-                         doc["title"]), "",
+    head = ["# Feedback on %s" % doc["title"], "",
             "- document: `%s`" % (doc["rel"]),
             "- written: %s" % time.strftime("%Y-%m-%d %H:%M"),
             "- ask: %s" % ask]
@@ -998,18 +982,11 @@ def write_note(repo, ident_wanted, text, page=0, ask="revise", purpose="",
     typed_below = bool(led) and any(i.get("kind") == "text" for i in items)
     head += ["", ("What they typed is below, under *The requests, by id*: one "
                   "request to a paragraph.") if typed_below else said or
-             ("There is nothing wrong with it in particular. What it is for has "
-              "changed." if ask == "rework" else
-              "They wrote on it rather than typing. The marks are the feedback."
+             ("They wrote on it rather than typing. The marks are the feedback."
               if found else
               "Nothing new was typed or drawn. The requests below were reopened "
               "on an earlier round, and are why this round exists."),
              ""]
-    if aim:
-        head += ["## What this document is FOR now", "",
-                 "THIS IS THE OVERHAUL'S BRIEF, and it outranks the document's "
-                 "present shape. Restructure, cut, reorder and rewrite as this "
-                 "requires.", "", aim, ""]
     if led:
         head += _requests(root, target, items)
     marked_copy = {}
@@ -1051,7 +1028,7 @@ def write_note(repo, ident_wanted, text, page=0, ask="revise", purpose="",
     return {"ok": True, "document": doc["id"], "path": target,
             "rel": os.path.relpath(target, root).replace(os.sep, "/"),
             "title": doc["title"],
-            "ask": ask, "purpose": aim,
+            "ask": ask,
             "marks": len(found), "keys": [m["key"] for m in found],
             "items": len(items) if led else 0,
             "ids": [i["id"] for i in items] if led else [],

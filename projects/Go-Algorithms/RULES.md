@@ -112,8 +112,8 @@ where one exists.
 
 Use `board memo` to keep the current topic, demonstrated skills, unresolved misconception, next
 exercise, and actual check commands and results in `TUTOR.md`. Keep it under 800 words.
-Write up agreed proofs and analyses in the current turn using Atlas's write-up workflow. Never
-invent an argument the owner did not give. Save only named project paths through Atlas's
+Record agreed proofs and analyses in the project's own Markdown files in the current turn.
+Never invent an argument the owner did not give. Save only named project paths through Atlas's
 normal flow.
 
 The check contract is built only when code runs. `scripts/check.sh` fails on any file

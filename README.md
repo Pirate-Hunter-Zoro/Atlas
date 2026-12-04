@@ -1,7 +1,7 @@
 # Atlas
 
-Every course and project I work on, in one public repository, with a tutoring board that
-teaches it, codes it and writes it up.
+Every course and project I work on, in one public repository. Courses get a tutoring board
+that teaches them and writes the mathematics up; projects get a board that codes with me.
 
 The board is `board/`. Its own README, [board/README.md](board/README.md), covers processes,
 sessions and the invariants. How a tutor turn teaches is
@@ -17,7 +17,7 @@ sessions and the invariants. How a tutor turn teaches is
 - **DeepSeek through OpenCode is the AI.** Every turn, vision request and one-off prompt goes
   to DeepSeek through one recipe, `board/tutorboard/agents/recipes.py`. Nothing chooses another
   assistant. Speech is not AI: Azure Speech first, this Mac's local tools last.
-- **This MacBook Air is the only brain.** Every model turn, compile and deck runs here.
+- **This MacBook Air is the only brain.** Every model turn and compile runs here.
 - **Commits are authored by the owner.** `.githooks/commit-msg` strips assistant trailers.
 
 ## Layout
@@ -201,5 +201,5 @@ Python standard library only; plain browser JavaScript; no package manager at ru
 
 ## Licence
 
-MIT, in `LICENSE`. Coursework and manuscripts are mine; the files `NOTICE.md` lists carry
-their own licences.
+MIT, in `LICENSE`. Coursework and project documentation are mine; the files `NOTICE.md` lists
+carry their own licences.

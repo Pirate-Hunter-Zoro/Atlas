@@ -10,7 +10,7 @@
 /* THE GUARD, carried here as well as in board.css. `[hidden]` in the UA sheet
    loses to any author rule that sets a display, and this page has four elements
    the script toggles with `hidden` that are laid out with `flex` -- the reader,
-   the note panel, the purpose box inside it and the round panel. `test/hidden.js`
+   the note panel and the round panel. `test/hidden.js`
    is where that is checked; it once cost two wrong diagnoses on the board. */
 [hidden] { display: none !important; }
 
@@ -166,29 +166,12 @@ body { font-family: var(--ui); color: var(--ink); }
 }
 #note-body > * { flex: none; }
 #note-body p { margin: 0; }
-#note-text, #note-purpose, #deck-ask-text {
+#note-text, #deck-ask-text {
   font: inherit; font-size: .9rem; line-height: 1.5;
   padding: .6rem; border-radius: .4rem;
   border: 1px solid var(--rule); background: var(--paper-2); color: var(--ink);
   resize: vertical;
 }
-/* TWO ASKS, ON ONE ROW, WITH THE LIVE ONE LIT. Which one the panel is on is
-   visible before anything is typed -- an overhaul chosen by accident is
-   thirty-three pages rewritten. */
-#note-ask { display: flex; gap: .4rem; flex-wrap: wrap; }
-#note-ask button {
-  font: inherit; font-size: .8rem; cursor: pointer; flex: 1;
-  padding: .35rem .6rem; border-radius: .4rem;
-  border: 1px solid var(--rule); background: var(--paper-2); color: var(--ink-2);
-}
-#note-ask button.on {
-  background: var(--paper); color: var(--ink); font-weight: 600;
-  border-color: var(--note);
-}
-#note-ask button:disabled { opacity: .4; cursor: default; }
-#note-purpose-box { display: flex; flex-direction: column; gap: .35rem; }
-#note-purpose-box p { margin: 0; }
-
 /* ---------- reading a round back ---------- */
 #round {
   position: fixed; inset: 0; z-index: 70;

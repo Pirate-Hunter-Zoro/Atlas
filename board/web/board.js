@@ -178,10 +178,7 @@ var els = {
   makeBtn: document.getElementById("btn-make"),
   endBtn: document.getElementById("btn-end"),
   makemenu: document.getElementById("makemenu"),
-  makeAbout: document.getElementById("make-about"),
   makeWriteup: document.getElementById("make-writeup"),
-  makeDeck: document.getElementById("make-deck"),
-  makePaper: document.getElementById("make-paper"),
   makeSaid: document.getElementById("make-said"),
   subjpick: document.getElementById("subjpick"),
   subjpickList: document.getElementById("subjpick-list"),
@@ -216,10 +213,6 @@ var els = {
   busy: document.getElementById("busy"),
   busyText: document.getElementById("busy-text"),
   busySince: document.getElementById("busy-since"),
-  newsBar: document.getElementById("newsbar"),
-  newsLead: document.getElementById("news-lead"),
-  writeupList: document.getElementById("writeup-list"),
-  newsHide: document.getElementById("news-hide"),
   typebox: document.getElementById("typebox"),
   saybox: document.getElementById("saybox"),
   said: document.getElementById("said"),
@@ -2325,8 +2318,6 @@ function render(data) {
                         || !els.writer.hidden;
   }
   paintBusy(data);
-  /* And the documents asked for from this session. See `paintNews`. */
-  paintNews(data);
 
   /* The ink layer is per card and idempotent: reconciled nodes keep the layer
      they already had, new ones get one. Then the saved marks are laid back
@@ -4837,15 +4828,12 @@ els.modeBtn.onclick = function () {
   });
 };
 
-/* MAKE: a write-up, a deck or a paper, from this session.
+/* MAKE: the session's course write-up, from this session.
 
    write-up builds the session's own write-up now (`POST /hw/build`; the
-   tutor adds to it as answers are agreed). deck and paper ask for a new
-   document (`POST /artifact`): the server makes its doc.json and queues a
-   `[writeup]` turn that writes and builds it, and the strip says when it is
-   done. The line above them says what it is about; empty, it is this
-   session. All three need a subject, so on an unbound session a tap opens
-   the picker to bind it first, and goes on once it is bound. */
+   tutor adds to it as answers are agreed). It needs a subject, so on an
+   unbound session a tap opens the picker to bind it first, and goes on once
+   it is bound. */
 function openMakeMenu(e) {
   if (e && e.stopPropagation) e.stopPropagation();
   var open = els.makemenu.hidden;
@@ -4864,9 +4852,7 @@ var makeAsking = false;
 function makeSay(text) { els.makeSaid.textContent = text || ""; }
 
 function paintMake() {
-  [els.makeWriteup, els.makeDeck, els.makePaper].forEach(function (b) {
-    b.disabled = makeAsking || !!headerState.ended;
-  });
+  els.makeWriteup.disabled = makeAsking || !!headerState.ended;
 }
 
 /* Unbound: open the picker to bind it, then do `then` with Make open again.
@@ -4880,29 +4866,6 @@ function bindFirst(then) {
   return true;
 }
 
-function askArtifact(make) {
-  if (makeAsking) return;
-  if (bindFirst(function () { askArtifact(make); })) return;
-  makeAsking = true;
-  paintMake();
-  var about = (els.makeAbout.value || "").trim();
-  makeSay("asking for " + (make === "deck" ? "a deck" : "a paper") + "…");
-  postJson(BASE + "/artifact", { make: make, about: about }).then(function (got) {
-    makeAsking = false;
-    if (!got || !got.ok) { paintMake(); makeSay("Not asked: " + ((got && got.error) || "refused")); return; }
-    els.makeAbout.value = "";
-    paintMake();
-    makeSay((make === "deck" ? "A deck" : "A paper") + " is being written: "
-            + (got.source || "its file") + ". The strip says when it is done.");
-  }, function () {
-    makeAsking = false;
-    paintMake();
-    makeSay("Not asked: the server did not answer.");
-  });
-}
-
-els.makeDeck.onclick = function (e) { e.stopPropagation(); askArtifact("deck"); };
-els.makePaper.onclick = function (e) { e.stopPropagation(); askArtifact("paper"); };
 els.makeWriteup.onclick = function (e) { e.stopPropagation(); buildWriteup(); };
 
 function buildWriteup() {
@@ -6275,8 +6238,7 @@ function saySending(word) {
 function doingTurn(state) {
   state = state || {};
   var aim = state.aim || "";
-  if (state.session === "make") return true;
-  if (aim === "build" || aim === "paper" || aim === "slides") return true;
+  if (aim === "build") return true;
   if (aim === "teach" || aim === "coach" || aim === "trace" || aim === "drill") {
     return false;
   }
@@ -6553,11 +6515,9 @@ function tickBusy() {
      will appear, because the one-line card already up is not it. */
   if (busyDoing) {
     /* WHAT the work is, and only where an aim has said: `doingTurn` is also true
-       for a paper, a deck, or a plain `do`, so the aim chooses the words and the
-       fallback claims nothing. */
+       for a plain `do`, so the aim chooses the words and the fallback claims
+       nothing. */
     var doingWord = busyAim === "build" ? " — writing the code and running it"
-                  : busyAim === "paper" ? " — writing it up"
-                  : busyAim === "slides" ? " — putting the deck together"
                   : "";
     els.busyText.textContent = secs > 150
       ? "still working" + doingWord + ". The report lands here"
@@ -6569,162 +6529,6 @@ function tickBusy() {
   els.busyText.textContent = secs > 150
     ? "the tutor is still writing — this one is taking a while"
     : "the tutor is writing";
-}
-
-/* ------------------------------------------------- the strip in the chrome
-
-   Documents asked for from this session, in the chrome under the bar rather
-   than over the lesson: the turn writing one writes no card, so this strip is
-   the only place "it is being written" and "it is there" can be said. */
-
-function newsAgo(when) {
-  var ms = Date.now() - (when || 0) * 1000;
-  if (ms < 60000) return "just now";
-  return longAgo(ms) + " ago";
-}
-
-/* A DOCUMENT ASKED FOR FROM THIS SESSION.
-
-   In the chrome rather than on the glass: the lesson underneath belongs to
-   somebody's evening, and a deck being written must not push a proof off the
-   screen. That is the whole design of `POST /artifact`.
-
-   IT EXISTS BECAUSE THE TURN IS TOLD TO WRITE NO CARD. A write-up turn is
-   invisible on the board by construction, so "I asked for a deck and nothing
-   happened" had nowhere at all to be answered. The server holds the record and
-   derives its state from the library — see `tutorboard/writeups.py`.
-
-   A FINISHED ONE IS A LINK TO THE LIBRARY, because that is where it went and
-   because reading it is what takes the row away. A finished write-up waved
-   off is told to the SERVER it has been seen, since the fact is about the
-   document rather than about this page. */
-var WRITEUP_WORD = { writing: "being written", done: "in the library",
-                     failed: "did not land" };
-var writeupShown = "";
-/* Finished ones `✕` has waved off, held here until the server's record says
-   `seen` and the row stops arriving. Keyed by state, so the same ask failing
-   later shows again. */
-var writeupMuted = Object.create(null);
-
-function writeupKey(w) {
-  return (w.id || "") + "@" + (w.state || "");
-}
-
-function writeupsShowing(data) {
-  return ((data && data.writeups) || []).filter(function (w) {
-    return !writeupMuted[writeupKey(w)];
-  }).slice(0, 3);
-}
-
-function writeupSeen(id) {
-  api("/writeup/seen", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ id: id })
-  }).catch(function () { /* the next payload is the truth either way */ });
-}
-
-function paintWriteups(show) {
-  if (!els.writeupList) return;
-  var sig = show.map(writeupKey).join("~");
-  if (sig === writeupShown) return;
-  writeupShown = sig;
-  els.writeupList.textContent = "";
-  show.forEach(function (w) {
-    var done = w.state === "done";
-    var row = document.createElement(done ? "a" : "div");
-    row.className = "news-row writeup-row";
-    row.dataset.state = w.state || "";
-    if (done) {
-      row.href = BASE + "/library" + (w.doc ? "?doc=" + encodeURIComponent(w.doc) : "");
-      /* Going there IS reading it, so the row is retired on the way out rather
-         than left for a second tap. */
-      row.onclick = function () { writeupSeen(w.id); };
-    }
-    var pill = document.createElement("span");
-    pill.className = "writeup-state";
-    pill.textContent = WRITEUP_WORD[w.state] || w.state || "";
-    var where = document.createElement("span");
-    where.className = "news-where";
-    where.textContent = w.makes === "slides" ? "a deck" : "a paper";
-    var what = document.createElement("span");
-    what.className = "news-what";
-    /* What they asked it to be about, and where they said nothing the truthful
-       answer is the evening — which is what the server defaulted it to. */
-    what.textContent = w.about || "what this sitting has covered";
-    var when = document.createElement("span");
-    when.className = "news-when";
-    when.textContent = newsAgo(w.at);
-    row.appendChild(pill);
-    row.appendChild(where);
-    row.appendChild(what);
-    row.appendChild(when);
-    if (done) {
-      var go = document.createElement("span");
-      go.className = "news-go";
-      go.textContent = "→";
-      row.appendChild(go);
-    }
-    if (w.state === "failed") {
-      var why = document.createElement("span");
-      why.className = "writeup-why";
-      why.textContent = "nothing has appeared in the library. Ask again.";
-      row.appendChild(why);
-    }
-    els.writeupList.appendChild(row);
-  });
-}
-
-/* The one line at the top of the strip, built out of what is in it. */
-function newsLeadFor(papers) {
-  var parts = [];
-  var writing = 0;
-  papers.forEach(function (w) {
-    if (w.state === "writing") writing++;
-  });
-  var landed = papers.length - writing;
-  if (writing) {
-    parts.push(writing === 1 ? "a document is being written here"
-                             : writing + " documents are being written here");
-  }
-  if (landed) {
-    parts.push(landed === 1 ? "a document is in the library"
-                            : landed + " documents are in the library");
-  }
-  var said = parts.join(" \u00b7 ");
-  return said.charAt(0).toUpperCase() + said.slice(1);
-}
-
-function paintNews(data) {
-  if (!els.newsBar) return;
-  var papers = els.writeupList ? writeupsShowing(data) : [];
-  if (!papers.length) {
-    els.newsBar.hidden = true;
-    if (els.writeupList) els.writeupList.textContent = "";
-    writeupShown = "";
-    return;
-  }
-  els.newsBar.hidden = false;
-  els.newsLead.textContent = newsLeadFor(papers);
-  paintWriteups(papers);
-}
-
-if (els.newsHide) {
-  els.newsHide.onclick = function () {
-    /* A FINISHED DOCUMENT IS RETIRED, on the server, because the fact is about
-       the document rather than this page: a second device stops offering it
-       too. Muted here as well, or the next payload paints it back before the
-       server's record changes.
-       A DOCUMENT BEING WRITTEN HERE IS NOT MUTED: it comes back on the next
-       payload, because it is work happening on this board. */
-    ((lastLive && lastLive.writeups) || []).forEach(function (w) {
-      if (w.state === "writing") return;
-      writeupMuted[writeupKey(w)] = true;
-      writeupSeen(w.id);
-    });
-    els.newsBar.hidden = true;
-    writeupShown = "";
-  };
 }
 
 /* SOMEBODY IS LOOKING AT THIS BOARD, AND ONLY THE PAGE CAN SAY SO.

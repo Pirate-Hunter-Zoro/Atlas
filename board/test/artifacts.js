@@ -32,15 +32,15 @@ const LIBRARY = {
   workspace: 'courses/Topo', subject: 'courses/Topo', writeups: 'writeups',
   documents: [
     { id: 'compactness', group: 'artifact', dir: 'docs/compactness', stem: 'compactness',
-      title: 'Compactness, explained', kind: 'paper', type: 'paper', formats: ['md'],
+      title: 'Compactness, explained', kind: 'markdown', type: 'markdown', formats: ['md'],
       rel: 'docs/compactness/compactness.md', pages: 0, pdf: false, stale: false,
       iso: '', notes: [], artifact: 'docs/compactness', status: 'writing', own: true },
     { id: 'notes-intro', group: 'legacy', dir: 'notes', stem: 'intro',
-      title: 'An introduction', kind: 'paper', formats: ['md', 'pdf'],
+      title: 'An introduction', kind: 'markdown', formats: ['md', 'pdf'],
       rel: 'notes/intro.pdf', pages: 2, pdf: true, stale: false, iso: '2026-10-01',
       notes: [] },
     { id: 'materials-reading', group: 'material', dir: 'materials', stem: 'reading',
-      title: 'reading', kind: 'paper', formats: ['pdf'], rel: 'materials/reading.pdf',
+      title: 'reading', kind: 'markdown', formats: ['pdf'], rel: 'materials/reading.pdf',
       pages: 9, pdf: true, stale: false, iso: '2026-10-01', notes: [] },
   ],
 };

@@ -6,13 +6,13 @@
 A real server (`serve.py --port 0`) on a temp Atlas with one course, and a fake
 opencode standing in for DeepSeek: it records its prompt and, for a notes
 canvas's End, does what the prompt asks -- binds the session, starts notes.md
-with `board writeup new --md`, writes it, and runs `board build`.
+with `board writeup new --md`, and writes it as plain Markdown.
 
   1. A notes canvas is a session with `view: slate`, opened at its slate. Two
      pages saved there are both read back (a reload). End `{transcribe:
-     true}` queues the wrap-up, whose prompt names notes.md, `board writeup
-     new --md` and `board build`; the transcript lands in docs/<slug>/ and the
-     End commits it.
+     true}` queues the wrap-up, whose prompt names notes.md and `board writeup
+     new --md`; the transcript lands in docs/<slug>/ as Markdown and the End
+     commits it.
   2. An uploaded slides.pdf renders in the reader, its ink persists, the
      marked copy holds the ink and sits beside the PDF as slides-marked.pdf,
      the upload wakes nothing, and after `board file` the PDF is in materials/
@@ -23,6 +23,7 @@ with `board writeup new --md`, writes it, and runs `board build`.
 import json
 import os
 import re
+import shlex
 import shutil
 import signal
 import struct
@@ -83,7 +84,7 @@ def git(*args):
 CALLS = os.path.join(box, "calls.jsonl")
 FAKE = os.path.join(box, "bin", "fake-provider")
 write(FAKE, r'''#!/usr/bin/env python3
-import json, os, re, subprocess, sys
+import json, os, re, shlex, subprocess, sys
 prompt = sys.argv[-1]
 sid = os.path.basename(os.environ.get("TUTORBOARD_SESSION", ""))
 rec = {"sid": sid, "prompt": prompt, "cwd": os.getcwd()}
@@ -93,13 +94,14 @@ def run(*a):
     return p.returncode, p.stdout
 if "This notes session is ending now" in prompt:
     rec["bind"] = run("bind", "courses/Demo")
-    title = re.search(r'board writeup new --md "([^"]*)"', prompt).group(1)
+    line = re.search(r"^board writeup new --md (.+)$", prompt, re.M).group(1)
+    title = shlex.split(line)[0]
+    rec["title"] = title
     rec["new"] = run("writeup", "new", "--md", title)
     src = rec["new"][1].strip().split()[-1]
     with open(src, "a") as fh:
         fh.write("Transcribed: $a^2 + b^2 = c^2$.\n")
     rec["src"] = src
-    rec["build"] = run("build", src)
 with open(%(calls)r, "a") as fh:
     fh.write(json.dumps(rec) + "\n")
 ''' % {"calls": CALLS})
@@ -306,9 +308,10 @@ try:
     until(lambda: calls(sid), 60)
     one = (calls(sid) or [{}])[0]
     prompt = one.get("prompt", "")
-    check("the wrap-up's prompt names notes.md and `board build`",
-          "notes.md" in prompt and "board build" in prompt
-          and 'board writeup new --md "Notes 2026-10-09"' in prompt, prompt)
+    check("the wrap-up's prompt names notes.md and keeps it Markdown",
+          "notes.md" in prompt and "nothing to build" in prompt
+          and ("board writeup new --md %s"
+               % shlex.quote("Notes 2026-10-09")) in prompt, prompt)
     check("and every page picture, in order",
           prompt.find("page-01.png") >= 0
           and prompt.find("page-01.png") < prompt.find("page-02.png"), prompt)
@@ -333,9 +336,25 @@ try:
           "courses/Demo/docs/notes-2026-10-09/notes.md"
           in git("log", "-1", "--name-only", "--format=").stdout,
           git("log", "-2", "--stat").stdout)
-    if shutil.which("pandoc"):
-        check("the transcript builds (`board build`)", (one.get("build") or [1])[0] == 0,
-              one.get("build"))
+    # A hostile title reaches a shell command in the prompt: it must arrive
+    # as one quoted argument, not as commands the note turn would run.
+    hostile = "Notes $(touch PWNED) `touch PWNED2`"
+    hs = server.js("/sessions/new", {"view": "slate", "title": hostile})[1]
+    hsid = hs.get("id", "")
+    server.js("/s/%s/slate/save" % hsid, {
+        "page": 1, "w": 800, "h": 600, "png": data,
+        "strokes": [{"c": "#fff", "w": 2,
+                     "pts": [[10, 10, 0.5], [40, 40, 0.5]]}]})
+    server.js("/s/%s/end" % hsid, {"transcribe": True})
+    until(lambda: calls(hsid), 60)
+    hostile_call = (calls(hsid) or [{}])[0]
+    hostile_prompt = hostile_call.get("prompt", "")
+    check("a title with shell syntax is one quoted argument, never commands",
+          ("board writeup new --md %s" % shlex.quote(hostile))
+          in hostile_prompt
+          and hostile_call.get("title") == hostile
+          and not os.path.exists(os.path.join(atlas, "PWNED"))
+          and not os.path.exists(os.path.join(box, "PWNED2")), hostile_prompt)
     s2 = server.js("/sessions/new", {"view": "slate"})[1]["id"]
     server.js("/s/%s/end" % s2, {"transcribe": True})
     time.sleep(1.5)

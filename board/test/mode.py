@@ -126,6 +126,7 @@ check("one TEACH paragraph and one DO paragraph",
       sense.mode_sense("teach") == sense.TEACH_SENSE
       and sense.mode_sense("do") == sense.DO_SENSE
       and "board mode do" in sense.TEACH_SENSE
+      and "deck" not in sense.TEACH_SENSE
       and all(w in sense.TEACH_SENSE
               for w in ("lesson", "homework set", "walkthrough", "coaching", "review")))
 

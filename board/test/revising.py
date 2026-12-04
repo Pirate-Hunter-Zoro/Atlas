@@ -15,12 +15,6 @@ puts its report beside the document. What is guarded here is each of those, plus
 the one that only shows up a turn later -- that the lesson does not then resume
 into the revision's session.
 
-AN OVERHAUL IS THE SAME TURN WITH A WIDER LICENCE. `[rework]` is the other ask
-on the library's own panel, and the ONE thing that separates it from a revision
-is that the do-not-widen sentence is not in the prompt -- so that absence is
-asserted here, because a prompt that grew the sentence back would look like a
-working feature and behave like a correction.
-
 A `[ship]` line is no signal of its own: cross-board missions are gone, and
 so is the turn that shipped one.
 """
@@ -82,69 +76,11 @@ check("and to leave its report beside the document, in the feedback file",
 check("it is not sent to read the contract or the cards, none of which is about "
       "this document",
       "Do not read" in said and "TEACHING.md" in said)
-
-# ---------------------------------------------------------------------------
-# AND THE WIDER ASK ON THE SAME PANEL: AN OVERHAUL
-# ---------------------------------------------------------------------------
-# "That presentation needs an overhaul now that we plan to use kestrel" is not a
-# correction. The revision prompt above says outright *do not start it again and
-# do not widen it*, which is exactly right for "figure 3 is mislabelled" -- so
-# until there was a second ask, the only route to an overhaul was a terminal.
-check("an overhaul line is read as the signal it carries",
-      runturn.turn_signal("[2026-09-17 20:10:00] [rework] the deck is for x")
-      == "rework")
-check("an overhaul gets its own prompt",
-      runturn.turn_prompt("rework") is prompts.HEADLESS_REWORK_PROMPT)
-
-# A DOING TURN'S CLOCK, and a plain revision deliberately does not get one: a
-# correction changes what a note names and is over in a minute, while an
-# overhaul rewrites thirty-three pages and runs LaTeX at the end of it.
-CLOCK = {"headless_timeout": 900, "doing_timeout": 3600}
-_empty = tempfile.mkdtemp()
-check("an overhaul gets a doing turn's time, whatever the sitting says",
-      runturn.turn_timeout(CLOCK, _empty, signal="rework") == 3600)
-check("while a correction is left on the sitting's own clock",
-      runturn.turn_timeout(CLOCK, _empty, signal="revise") == 900)
-
-worked = prompts.HEADLESS_REWORK_PROMPT
-check("an overhaul is told this turn is not part of the lesson",
-      "NOT PART OF THE LESSON" in worked)
-check("and to write no card", "Write no card" in worked)
-for name in ("board write", "board open", "the session's state", "its cards"):
-    check("and an overhaul is not to touch %s" % name, name in worked)
-check("THE DO-NOT-WIDEN SENTENCE IS NOT IN IT, which is the whole difference "
-      "between the two asks",
-      "do not widen" not in worked.lower()
-      and "do not start it again" not in worked.lower())
-check("while it IS still in the correction's prompt, where it belongs",
+check("a correction keeps its do-not-widen rule, where it belongs",
       "Do not start it again and do not widen it" in said)
-check("an overhaul is told it may restructure, cut, reorder and rewrite",
-      "restructure" in worked and "reorder" in worked and "cut what" in worked)
-check("and told where the brief is, because the purpose outranks the shape",
-      "What this document is FOR now" in worked and "brief" in worked)
-check("it is told the source is committed, so it works rather than hedging",
-      "committed" in worked and "one diff" in worked)
-check("and to leave its record in the feedback file like a correction does",
-      "BOTTOM OF THE FEEDBACK FILE" in worked)
-check("a deck stays a deck: the KIND is the one thing an overhaul may not "
-      "change", "same KIND of document" in worked)
-check("and the file stays where it is, because the library names a document by "
-      "its path and the ink on its pages is anchored to that name",
-      "LEAVE THE FILE WHERE IT IS" in worked)
-
-line = sense.rework_sense("writeups/deck/deck.tex",
-                          "writeups/deck/feedback/2026-09-17-v1.md",
-                          "a fifteen-minute briefing for the lab meeting")
-check("the line an overhaul is woken with names the source it edits",
-      "writeups/deck/deck.tex" in line)
-check("and the feedback file",
-      "writeups/deck/feedback/2026-09-17-v1.md" in line)
-check("and the purpose, so the board can say what is being written while the "
-      "turn runs", "a fifteen-minute briefing for the lab meeting" in line)
-check("and says outright that this is not a correction",
-      "OVERHAUL" in line and "not a correction" in line)
-check("and that the lesson on the board is somebody else's",
-      "NOT PART OF THE LESSON" in line and "its cards" in line)
+check("a correction is left on the sitting's own clock",
+      runturn.turn_timeout({"headless_timeout": 900, "doing_timeout": 3600},
+                           tempfile.mkdtemp(), signal="revise") == 900)
 
 # A MISSION SHIPPING ITSELF IS GONE with missions: `[ship]` picks the lesson
 # prompt like any line with no machinery of its own.
@@ -162,12 +98,11 @@ check("and says the lesson on the board is somebody else's",
       "NOT PART OF THE LESSON" in line and "its cards" in line)
 
 # ---------------------------------------------------------------------------
-# A MANUSCRIPT IS REVISED LIKE ANY OTHER DOCUMENT, and rebuilt by `board build`
+# A MARKDOWN DOCUMENT IS REVISED AS MARKDOWN, with nothing to build
 # ---------------------------------------------------------------------------
-# Cohort-Study's shape: `paper1-cohort/manuscript.md` is the source, and the
-# .pdf and .docx beside it are built from it. A note from the library wakes a
-# `[revise]` turn, and that turn is told the one builder there is. The agent
-# is a fake script that records the prompt it was handed.
+# Cohort-Study's shape: `paper1-cohort/manuscript.md` is the source. A note
+# from the library wakes a `[revise]` turn, and that turn edits it as Markdown.
+# The agent is a fake script that records the prompt it was handed.
 tmp = os.path.realpath(tempfile.mkdtemp(prefix="tutor-revising-"))
 work = os.path.join(tmp, "projects", "Cohort-Study")
 paper = os.path.join(work, "paper1-cohort")
@@ -231,8 +166,8 @@ check("the fake opencode ran one fresh turn", rc == 0 and not timed_out
       and "--continue" not in recipes.argv(prompt))
 check("and that turn is the revision, not the lesson",
       "[revise]" in got and "NOT PART OF THE LESSON" in got)
-check("and it is told to rebuild the manuscript with board build",
-      "`board build paper1-cohort/manuscript.md`" in got)
+check("and it is told the Markdown is not built",
+      "paper1-cohort/manuscript.md" in got and "not built" in got)
 
 print()
 if fails:

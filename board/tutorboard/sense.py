@@ -139,8 +139,9 @@ WRITEUP_SENSE = (
 # A subject under projects/ is not a course: no write-up, whatever answers are
 # agreed in a sitting on it.
 PROJECT_SENSE = (
-    "THIS SUBJECT IS A PROJECT, NOT A COURSE: a project gets no write-up. Do "
-    "not pose, add or build one, and tell them a write-up is a course's. "
+    "THIS SUBJECT IS A PROJECT, NOT A COURSE: a project gets no write-up, no "
+    "LaTeX and no PDF. Do not pose, add or build one. Project documentation is "
+    "Markdown, in its own `.md` files; tell them that. "
 )
 
 
@@ -152,7 +153,7 @@ TEACH_SENSE = (
     "board/TEACHING.md has a section for each: a lesson, a homework set, a "
     "test review, a walkthrough of code that already exists, coaching, or a "
     "document. You still write the plumbing: figures, reshaping, "
-    "serialization, scaffolding, a deck they ask for. Mechanical computation "
+    "serialization, scaffolding. Mechanical computation "
     "they ask for is yours. When they tell you to do the whole task -- \"do "
     "it\", \"just write it\" -- run `board mode do` first, then do it. "
     "\"Just do this for me\" about one computation is done in teach mode. "
@@ -450,33 +451,6 @@ def skip_sense(repo):
     return line
 
 
-# The method a `[writeup]` turn gets for a deck or paper (`writeup_sense`
-# appends it). How it reads is fixed: the subject explained, never the session
-# narrated. What it covers is the ask's.
-MAKE_SENSE = (
-    "THE PRODUCT IS A DOCUMENT, not an answer. "
-    "HOW IT READS IS FIXED, AND IT IS NEVER A NARRATION OF THIS SITTING. The "
-    "document is an EXPLAINER: here is how this works, and here is the "
-    "mathematics, written for somebody who was not in the room. So: no first "
-    "person, no 'we covered', no 'the student then', no 'as we saw above', and "
-    "no reference at all to this session, its cards, its questions, or the "
-    "person answering them. If a concept was taught by hand-checking three "
-    "examples, the document explains the concept and shows the examples -- it "
-    "does not narrate the hand-check. A write-up of the evening is the one "
-    "thing this document must not be. "
-    "WHAT IT COVERS IS A DIFFERENT QUESTION, and its scope may be A PART OF THE "
-    "REPOSITORY, THE CHAPTER, OR THE WHOLE EVENING. Where the ask names which, "
-    "that is the scope, and not everything else that came up while you were "
-    "looking at it. WHERE THE SCOPE IS THE EVENING it is the concepts this "
-    "sitting covered and nothing else about it: read the lesson back with "
-    "`board recap --all`, take the list of topics off the cards, and explain "
-    "each one from scratch. Not the order they were taught in, not the "
-    "questions, not the answers, not who got what wrong. "
-    "THE FILE IS THE ONE THIS LINE NAMES, under the subject's `docs/<slug>/`, "
-    "with its `figures/` beside it: the board made that directory and its "
-    "doc.json, and finds the document by that name and no other. ")
-
-
 # A revision turn's line names both files, found by `course/library.py`, never
 # built from a browser's words. It says this is not the lesson, so the turn
 # writes no card.
@@ -505,17 +479,21 @@ def revise_sense(document_rel, feedback_rel, ledger="", ids=(), source=""):
 
 
 # Built from the source by `board build`, so an edit anywhere else is lost.
+# Markdown is documentation and is never built.
 BUILD_SENSE = (
     " The source is `%s`: edit that file, then rebuild it with "
-    "`board build %s`, which writes the built files beside it. "
+    "`board build %s`, which writes the built file beside it. "
 )
+MD_SENSE = " The source is `%s`: edit that Markdown file; it is not built. "
 
 
 def _build(source):
     source = (source or "").strip()
-    if not source.lower().endswith((".tex", ".md")):
-        return ""
-    return BUILD_SENSE % (source, source)
+    if source.lower().endswith(".tex"):
+        return BUILD_SENSE % (source, source)
+    if source.lower().endswith(".md"):
+        return MD_SENSE % source
+    return ""
 
 
 # A round is a list of requests (`course/ledger.py`); the turn answers every
@@ -541,89 +519,6 @@ def _ledger(ledger, ids):
     shown = ids if len(ids) <= 40 else ids[:40] + ["and %d more" % (len(ids) - 40)]
     return LEDGER_SENSE % (len(ids), "" if len(ids) == 1 else "S",
                            ", ".join(shown), ledger)
-
-
-# A rework is an overhaul and carries what the document is now for, named
-# here as well as in the feedback file so the board can paint it.
-REWORK_SENSE = (
-    "An OVERHAUL has been asked for on a document in this repository, from the "
-    "LIBRARY rather than from the lesson. The document is `%s`. What was asked "
-    "for is `%s`. This is not a correction: the document's purpose has changed, "
-    "and it is now for this --\n\n%s\n\n"
-    "Read both files, rework the document to that purpose, and record what you "
-    "did the way your instructions say: in the round's ledger where one is "
-    "named below, and otherwise at the bottom of that feedback file. Its "
-    "present structure, its "
-    "order and its sections are yours to change. "
-    "THIS IS NOT PART OF THE LESSON: there may be a sitting open on this board "
-    "that belongs to somebody else's evening. Write no card, do not open or "
-    "archive a sitting, and leave the session's state and its cards exactly as "
-    "you found them."
-)
-
-
-def rework_sense(document_rel, feedback_rel, purpose, ledger="", ids=(),
-                 source=""):
-    """The inbox line for an overhaul of one document. `ledger`, `ids` and
-    `source` as for `revise_sense`."""
-    return (REWORK_SENSE % (document_rel, feedback_rel, (purpose or "").strip())
-            + _build(source) + _ledger(ledger, ids)
-            + MEASURE_SENSE + RULE_SENSE)
-
-
-# A deck or paper asked for from the Make menu: written and built, no card, so
-# the lesson stays on the glass. The scope is the session unless named.
-WRITEUP_ASK_SENSE = (
-    "A DOCUMENT HAS BEEN ASKED FOR FROM THIS SESSION, and THIS TURN IS NOT PART "
-    "OF THE LESSON. Nobody is waiting at a board for a card. What they asked "
-    "for is %(what)s.\n\n"
-    "WHAT IT IS ABOUT: %(about)s\n\n"
-    "Write it, build it, and end the turn. It appears in the LIBRARY, which is "
-    "where they will read it and say what is wrong with it.\n\n"
-    "**Write no card.** Do not run `board write`, do not run `board open`, and "
-    "do not touch the session's state or its cards. The lesson on "
-    "this board belongs to somebody's evening, and its mode has not changed: "
-    "leave every part of it exactly as you found it. End the turn when the "
-    "document is written and built.\n\n"
-)
-
-# The default scope sentence: `board recap` reads the card titles back.
-WRITEUP_EVENING = (
-    "THE CONCEPTS THIS SITTING COVERED, and nothing else about the sitting. "
-    "Read the lesson back with `board recap --all` -- one call, not one per "
-    "card -- and take the list of topics off the cards. Explain each of them "
-    "from scratch for somebody who was not in the room. Not the order they were "
-    "taught in, not the questions asked, not the answers given, and not who got "
-    "what wrong."
-)
-
-# A deck is a beamer `.tex`; a paper is Markdown built to .docx (and PDF).
-FILE_SENSE = {
-    "slides": ("THE FILE IS `%(source)s` (from the Atlas root, where this turn "
-               "runs), that name exactly. A DECK IS A BEAMER `.tex`: "
-               "`\\documentclass{beamer}`, one page per frame, no \\pause and "
-               "no overlays. "),
-    "paper": ("THE FILE IS `%(source)s` (from the Atlas root, where this turn "
-              "runs), that name exactly. A PAPER IS MARKDOWN: a `# ` title, "
-              "sections, and maths in `$...$`; it is built to a .docx. "),
-}
-DOC_BUILD_SENSE = ("When it is written, run `board build %(source)s`, and fix "
-                   "whatever error it reports before the turn ends. ")
-
-
-def writeup_sense(makes, about="", source=None):
-    """The inbox line for a paper or a deck asked for from any session.
-    `about` is what they said it covers, else this session. `source` is the
-    file to write, from the Atlas root."""
-    said = (about or "").strip()
-    kind = "slides" if makes == "slides" else "paper"
-    line = (WRITEUP_ASK_SENSE
-            % {"what": ("a DECK of slides" if kind == "slides" else "a PAPER"),
-               "about": said or WRITEUP_EVENING}
-            + MAKE_SENSE)
-    if source:
-        line += (FILE_SENSE[kind] + DOC_BUILD_SENSE) % {"source": source}
-    return line + MEASURE_SENSE + RULE_SENSE
 
 
 def session_sense(repo, doing=None):
