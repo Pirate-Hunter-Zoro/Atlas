@@ -4,8 +4,8 @@
 Nothing showed a workspace's documents together. The ⋯ menu offers the two the
 BOARD makes -- the exported lesson and the compiled write-up -- and the contents
 drawer offers what `library.drawer` found, as pages to put on a card. Neither is
-"every paper and presentation in this project", and there was nowhere at all to
-say what was wrong with one.
+"every document in this project", and there was nowhere at all to say what was
+wrong with one.
 
 The shape is discovered rather than registered, and the two layouts that already
 exist in this repository have to satisfy it without moving: a flat pair of
@@ -17,13 +17,11 @@ What is guarded here is that, and the write: a note lands
 where the document is, dated and versioned, and the reply says which machinery
 was asked to act on it.
 
-AND THE THREE THINGS THAT MADE A CORRECTION SILENT. The page had no way to know
-a revision had landed, no way to read what the turn said it changed, and no way
-to ask for an overhaul rather than a correction. So: a STAMP that moves when a
-PDF is rebuilt and not when a note is filed, a round of feedback readable
-through a route that takes a NAME out of what discovery found, and a `[rework]`
-ask that costs a purpose and is refused against an uncommitted source -- because
-an overhaul replaces the whole document and git is the only undo it has.
+AND THE TWO THINGS THAT MADE A CORRECTION SILENT. The page had no way to know a
+revision had landed, and no way to read what the turn said it changed. So: a
+STAMP that moves when a PDF is rebuilt and not when a note is filed, and a round
+of feedback readable through a route that takes a NAME out of what discovery
+found.
 """
 
 import json
@@ -50,12 +48,12 @@ from tutorboard.runner import service as runner_service  # noqa: E402
 fails = []
 
 
-def check(name, cond):
+def check(name, cond, detail=""):
     if cond:
         print("ok   " + name)
     else:
         fails.append(name)
-        print("FAIL " + name)
+        print("FAIL " + name + (("\n       " + str(detail)[:600]) if detail else ""))
 
 
 # ---------------------------------------------------------------------------
@@ -126,9 +124,10 @@ check("a document carries every format it has",
       == ["docx", "md", "pdf"])
 
 # NOTHING IS DECLARED. The title and the kind come out of the source.
-check("a beamer source is a deck", one("How Audio Becomes a Transcript")["kind"] == "deck")
-check("and anything else is a paper",
-      one("TRD prediction from EHR text")["kind"] == "paper")
+check("a .tex source is an article",
+      one("How Audio Becomes a Transcript")["kind"] == "article")
+check("and a .md source is Markdown",
+      one("TRD prediction from EHR text")["kind"] == "markdown")
 check("the title comes from the .tex rather than from the filename",
       bool(one("Did the Computer Hear It Right?")))
 check("and from the first heading of a .md, past the comment above it",
@@ -270,6 +269,7 @@ check("and the payload says a document has been drawn on",
       [d["marks"] for d in library.status(repo)["documents"]
        if d["id"] == marked["id"]] == [{"pages": 2, "strokes": 6}])
 
+
 # THE INK COMES BACK WITH THE PAGES. The library page opens no sitting and reads
 # no `state.json`, so it holds no live payload to restore marks out of -- the
 # pages it asks for carry their own. Under BOTH names the document has, for the
@@ -356,6 +356,7 @@ check("FILING A NOTE DOES NOT MOVE IT -- otherwise the page redraws on its own "
       "feedback, for ever",
       library.stamp(tmp)["stamp"] == one_stamp["stamp"])
 
+
 time.sleep(0.02)
 put("writeups/serve-harness/serve-harness.pdf", size=30001)
 library.forget()
@@ -379,6 +380,11 @@ sourced = library.stamp(tmp)
 check("editing a SOURCE moves it too, because that document is stale now and "
       "the row says so",
       sourced["documents"][ident] != rebuilt["documents"][ident])
+
+# A second round on the marked-up document, filed after the PDF was rebuilt:
+# its newest round has not landed, so the marks it carries are still waiting.
+library.write_note(repo, mine["id"], "The title is wrong.")
+library.forget()
 
 # ---------------------------------------------------------------------------
 # what a round of feedback actually said
@@ -410,32 +416,12 @@ check("and a round belonging to a DIFFERENT document is refused as well, "
                         first_round).get("ok") is False)
 
 # ---------------------------------------------------------------------------
-# the second ask: an overhaul rather than a correction
+# there is one ask: a correction
 # ---------------------------------------------------------------------------
-# "that presentation needs an overhaul now that we plan to use kestrel" is not a
-# correction, and the prompt a correction is woken with says outright *do not
-# start it again and do not widen it*. So there are two asks, and the new one
-# costs a sentence saying what the document is FOR now.
-check("anything unrecognised is read as a correction, never as an overhaul",
+check("anything unrecognised is read as a correction",
       [library.clean_ask(x) for x in ("", None, "REWORK", "rewrite", "revise")]
-      == ["revise", "revise", "rework", "revise", "revise"])
-
-refused = library.write_note(repo, mine["id"], "", ask="rework",
-                             purpose="make it better")
-check("an overhaul with no real purpose in it is refused rather than started",
-      refused.get("ok") is False and "FOR now" in refused["error"])
-
-PURPOSE = ("a fifteen-minute briefing for the lab meeting on what kestrel does "
-           "to a transcript, for people who have never seen the pipeline")
-worked = library.write_note(repo, mine["id"], "", ask="rework", purpose=PURPOSE)
-check("with one, it is written -- and with nothing typed, which a correction "
-      "would refuse", worked.get("ok") is True and worked["ask"] == "rework")
-said = open(worked["path"], encoding="utf-8").read()
-check("the file says which ask it was, so a round read back is not ambiguous",
-      "- ask: rework" in said and said.startswith("# Rework of"))
-check("and carries the purpose as its own section, which is what the turn works "
-      "to", "What this document is FOR now" in said and PURPOSE in said)
-check("a correction is still a correction in the same file",
+      == ["revise", "revise", "revise", "revise", "revise"])
+check("the file says which ask it was",
       "- ask: revise" in open(rec["path"], encoding="utf-8").read())
 
 # ---------------------------------------------------------------------------
@@ -502,6 +488,7 @@ try:
                          "page": 3})
     check("feedback on a board-made document is accepted",
           status == 200 and body.get("ok") is True)
+
     check("it is filed beside the document",
           body["rel"].startswith("writeups/serve-harness/feedback/"))
     check("and the board is asked to revise it",
@@ -547,7 +534,8 @@ try:
     status, body = post("/library/feedback", {"document": mine["id"], "text": ""})
     check("while the same empty note on a document that HAS been marked up "
           "sends the ink",
-          status == 200 and body.get("ok") is True and body.get("marks") == 2)
+          status == 200 and body.get("ok") is True and body.get("marks") == 2,
+          body)
 
     # INK IS SENT WHEN A TURN WAS ASKED FOR IT, AND NOT BEFORE. A deck's
     # markups were "sent" in the owner's head and in no inbox; what the page is
@@ -629,40 +617,8 @@ try:
     status, body = get("/library/note/not-a-document/%s" % named)
     check("and a document nobody has has no rounds to read", status == 404)
 
-    # THE SECOND ASK, over the wire. A rework in this fixture is not refused for
-    # git: there is no repository over the temporary directory, and refusing
-    # there would make the ask unavailable rather than safe.
-    status, body = post("/library/feedback",
-                        {"document": mine["id"], "ask": "rework",
-                         "purpose": PURPOSE, "text": ""})
-    check("an overhaul is accepted from the panel",
-          status == 200 and body.get("ok") is True and body.get("ask") == "rework")
-    with open(repo.messages_path, encoding="utf-8") as fh:
-        lines = [json.loads(l) for l in fh if l.strip()]
-    line = lines[-1]
-    check("the inbox carries an overhaul, marked as one, not as a revision",
-          line.get("signal") == "rework" and line["text"].startswith("[rework]"))
-    check("it carries the purpose, so the board can say what is being written "
-          "while the turn runs", PURPOSE in line["text"])
-    check("and it names the SOURCE rather than the rendering, because that is "
-          "the file the turn edits",
-          mine["source"] in line["text"] and mine["source"].endswith(".tex"))
-    check("THE DO-NOT-WIDEN SENTENCE IS NOT IN IT -- that is the whole "
-          "difference between the two asks",
-          "do not widen" not in line["text"].lower())
-    check("and the lesson is still nobody else's business",
-          "NOT PART OF THE LESSON" in line["text"]
-          and open(repo.state_path, encoding="utf-8").read() == state_before)
-
-    status, body = post("/library/feedback",
-                        {"document": mine["id"], "ask": "rework",
-                         "purpose": "make it nicer"})
-    check("an overhaul with no real purpose in it is refused over the wire too",
-          status == 400 and body.get("ok") is False)
-
-    # A MANUSCRIPT IS REVISED LIKE ANY OTHER DOCUMENT. Cohort-Study's shape: the
-    # Markdown is the source, and the turn is told to rebuild it with the one
-    # builder there is.
+    # A MARKDOWN DOCUMENT IS REVISED AS MARKDOWN. Cohort-Study's shape: the
+    # Markdown is the source, and the turn is told there is nothing to build.
     paper = [d for d in library.documents(tmp)
              if d["dir"] == "paper1-trd" and d["stem"] == "manuscript"][0]
     status, body = post("/library/feedback",
@@ -670,22 +626,18 @@ try:
                          "text": "Section 3 reports the wrong split."})
     with open(repo.messages_path, encoding="utf-8") as fh:
         line = [json.loads(l) for l in fh if l.strip()][-1]
-    check("a note on a Markdown manuscript asks the board for a revision",
+    check("a note on a Markdown document asks the board for a revision",
           status == 200 and body.get("revise") == "board"
           and body.get("asked") is True and line.get("signal") == "revise")
-    check("and the turn is told to rebuild its source with board build",
-          "`board build paper1-trd/manuscript.md`" in line["text"])
+    check("and the turn is told the Markdown is not built",
+          "paper1-trd/manuscript.md" in line["text"]
+          and "not built" in line["text"])
 
     # A SECTION IS CORRECTED THROUGH ITS WHOLE. The note stays on the section it
     # was written on; the revision names the manuscript the section is re-cut
     # from, because an edit made to the piece is lost on the next cut.
     piece = [d for d in library.documents(tmp) if d["piece"]][0]
     whole = library.find(tmp, piece["whole"])
-    status, body = post("/library/feedback",
-                        {"document": piece["id"], "ask": "rework",
-                         "purpose": PURPOSE})
-    check("an overhaul of one section alone is refused, naming the whole",
-          status == 409 and whole["title"] in (body.get("error") or ""))
     status, body = post("/library/feedback",
                         {"document": piece["id"],
                          "text": "This paragraph repeats the abstract."})
@@ -711,55 +663,6 @@ finally:
 import subprocess as _sp                                              # noqa: E402
 
 from tutorboard.server.routes import library as library_route         # noqa: E402
-
-repo_tmp = tempfile.mkdtemp(prefix="tutor-library-git-")
-
-
-def _git(*args):
-    return _sp.run(["git"] + list(args), cwd=repo_tmp, stdout=_sp.DEVNULL,
-                   stderr=_sp.DEVNULL).returncode
-
-
-with open(os.path.join(repo_tmp, "tutorboard.json"), "w", encoding="utf-8") as fh:
-    json.dump({"name": "Git Workspace"}, fh)
-os.makedirs(os.path.join(repo_tmp, "writeups", "deck"), exist_ok=True)
-deck_tex = os.path.join(repo_tmp, "writeups", "deck", "deck.tex")
-with open(deck_tex, "w", encoding="utf-8") as fh:
-    fh.write("\\documentclass{beamer}\n\\title{A deck to overhaul}\n")
-with open(os.path.join(repo_tmp, "writeups", "deck", "deck.pdf"), "wb") as fh:
-    fh.write(ONE_PAGE)
-
-if _git("init", "-q") == 0:
-    _git("config", "user.email", "t@example.invalid")
-    _git("config", "user.name", "Test")
-    _git("add", "-A")
-    _git("-c", "commit.gpgsign=false", "commit", "-q", "-m", "the deck as it stands")
-    git_repo = course_repo.Repo(repo_tmp, os.path.join(repo_tmp, "live"))
-    library.forget()
-    deck = [d for d in library.documents(repo_tmp) if d["stem"] == "deck"][0]
-    check("with the source committed as it stands, an overhaul is allowed",
-          library_route.rework_refused(git_repo, deck) == "")
-    with open(deck_tex, "a", encoding="utf-8") as fh:
-        fh.write("% an edit nobody has committed\n")
-    library.forget()
-    deck = [d for d in library.documents(repo_tmp) if d["stem"] == "deck"][0]
-    stop = library_route.rework_refused(git_repo, deck)
-    check("and against an uncommitted source it is refused, by name",
-          bool(stop) and deck["source"] in stop
-          and "nothing has committed" in stop)
-    check("the refusal says nothing was written, because nothing was",
-          "Nothing has been written" in stop)
-    check("and names a TAP rather than a git command, because a refusal whose "
-          "remedy is a terminal has sent somebody to a keyboard to get past "
-          "this board's own guard",
-          "save on the board" in stop and "git commit" not in stop)
-    check("a correction is NOT refused for the same tree -- it changes what the "
-          "note names and does not replace the document",
-          library.write_note(git_repo, deck["id"], "The title is wrong.")
-          .get("ok") is True)
-else:
-    print("skip  no git on this machine, so the uncommitted-source refusal is "
-          "not exercised")
 
 # ---------------------------------------------------------------------------
 # THE EDIT LEDGER: what each request was, and what was done about it

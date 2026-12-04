@@ -56,26 +56,26 @@ const LIBRARY = {
     {
       id: 'docs-stage1-pipeline-walkthrough', dir: 'docs',
       stem: 'stage1_pipeline_walkthrough', title: 'How Audio Becomes a Transcript',
-      kind: 'deck', formats: ['pdf', 'tex'], rel: 'docs/stage1_pipeline_walkthrough.pdf',
+      kind: 'article', formats: ['pdf', 'tex'], rel: 'docs/stage1_pipeline_walkthrough.pdf',
       pages: 14, pdf: true, stale: false, iso: '2026-09-01', notes: [],
     },
     {
       id: 'docs-stage2-reference-walkthrough', dir: 'docs',
       stem: 'stage2_reference_walkthrough', title: 'Did the Computer Hear It Right?',
-      kind: 'deck', formats: ['pdf', 'tex'], rel: 'docs/stage2_reference_walkthrough.pdf',
+      kind: 'article', formats: ['pdf', 'tex'], rel: 'docs/stage2_reference_walkthrough.pdf',
       pages: 33, pdf: true, stale: true, iso: '2026-08-02',
       notes: [{ name: '2026-09-10-v1.md', day: '2026-09-10', v: 1 }],
     },
     {
       id: 'writeups-serve-harness-serve-harness', dir: 'writeups/serve-harness',
       stem: 'serve-harness', title: 'How the serve harness works',
-      kind: 'paper', formats: ['tex'], rel: 'writeups/serve-harness/serve-harness.tex',
+      kind: 'markdown', formats: ['tex'], rel: 'writeups/serve-harness/serve-harness.tex',
       pages: 0, pdf: false, stale: false, iso: '', notes: [],
     },
     {
       id: 'writeups-batch-size-batch-size', dir: 'writeups/batch-size',
       stem: 'batch-size', title: 'What the batch size costs',
-      kind: 'paper', formats: ['pdf', 'tex'], rel: 'writeups/batch-size/batch-size.pdf',
+      kind: 'markdown', formats: ['pdf', 'tex'], rel: 'writeups/batch-size/batch-size.pdf',
       pages: 6, pdf: true, stale: false, iso: '2026-09-14', notes: [],
       marks: { pages: 2, strokes: 9 },
     },
@@ -884,51 +884,12 @@ const named = (title) => rows().filter(
     ? ok('escape closes it')
     : fail('the round panel would not close');
 
-  // 6h. THE SECOND ASK. An overhaul may restructure, cut and rewrite, and the
-  //     prompt a correction is woken with forbids exactly that -- so this is a
-  //     different ask rather than a longer note.
+  // 6h. THERE IS ONE ASK: A CORRECTION. No overhaul button and no purpose box.
   sent.length = 0;
   tap(named('Did the Computer Hear It Right?').querySelectorAll('.lib-acts button')[1]);
-  tap(doc.getElementById('ask-rework'));
-  !doc.getElementById('note-purpose-box').hidden
-    ? ok('asking for an overhaul asks what the document is for now')
-    : fail('the overhaul takes no purpose');
-  doc.getElementById('note-send').disabled
-    ? ok('and the send is dead until that sentence exists')
-    : fail('an overhaul could be sent with no purpose in it');
-  doc.getElementById('note-purpose').value = 'a short one';
-  doc.getElementById('note-purpose')
-     .dispatchEvent(new window.Event('input', { bubbles: true }));
-  doc.getElementById('note-send').disabled
-    ? ok('“make it better” is not a purpose, and is refused before it is sent')
-    : fail('a three-word purpose armed the send');
-  const AIM = 'a fifteen-minute briefing for the lab meeting on what kestrel '
-    + 'does to a transcript';
-  doc.getElementById('note-purpose').value = AIM;
-  doc.getElementById('note-purpose')
-     .dispatchEvent(new window.Event('input', { bubbles: true }));
-  !doc.getElementById('note-send').disabled
-    ? ok('and with one, the overhaul can go with nothing else typed')
-    : fail('a real purpose did not arm the send');
-  tap(doc.getElementById('note-send'));
-  await sleep(20);
-  const over = sent.filter((r) => /library\/feedback/.test(r.url))[0];
-  if (!over) {
-    fail('the overhaul was never sent');
-  } else {
-    const body = JSON.parse(over.opts.body || '{}');
-    body.ask === 'rework' && body.purpose === AIM
-      ? ok('it is sent as an overhaul, carrying the purpose')
-      : fail('the overhaul was sent as: ' + over.opts.body);
-    body.document === 'docs-stage2-reference-walkthrough'
-      && !/\.pdf|\.tex/.test(over.opts.body)
-      ? ok('against the document id, with no path anywhere in it')
-      : fail('the overhaul named a path: ' + over.opts.body);
-  }
-  tap(doc.getElementById('ask-revise'));
-  doc.getElementById('note-purpose-box').hidden
-    ? ok('and going back to a correction puts the purpose away again')
-    : fail('the purpose box stayed open for a correction');
+  !doc.getElementById('ask-rework') && !doc.getElementById('note-purpose-box')
+    ? ok('there is no overhaul button and no purpose box, only a correction')
+    : fail('an overhaul ask is still on the page');
   doc.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape' }));
 
   // 7. NOTHING HERE TOUCHES THE LESSON.
@@ -1608,7 +1569,7 @@ async function inkFollowsZoom() {
   const ID = 'writeups-zoom-zoom';
   const LIB = { workspace: 'research/Cohort-Study', writeups: 'writeups', documents: [{
     id: ID, dir: 'writeups/zoom', stem: 'zoom', title: 'A paper to zoom',
-    kind: 'paper', formats: ['pdf'], rel: 'writeups/zoom/zoom.pdf',
+    kind: 'markdown', formats: ['pdf'], rel: 'writeups/zoom/zoom.pdf',
     pages: 2, pdf: true, stale: false, iso: '2026-09-29', notes: [],
   }] };
   const d = new JSDOM(LIB_HTML, { runScripts: 'outside-only', pretendToBeVisual: true,
@@ -1669,7 +1630,7 @@ async function inkIsKept() {
   const P2 = 'doc/' + ID + '/p2';
   const LIB = { workspace: 'research/Cohort-Study', writeups: 'writeups', documents: [{
     id: ID, dir: 'writeups/notes', stem: 'notes', title: 'Notes on the cohort',
-    kind: 'paper', formats: ['pdf', 'tex'], rel: 'writeups/notes/notes.pdf',
+    kind: 'markdown', formats: ['pdf', 'tex'], rel: 'writeups/notes/notes.pdf',
     pages: 2, pdf: true, stale: false, iso: '2026-09-28', notes: [],
     marks: { pages: 0, strokes: 0 },
   }] };
@@ -2072,24 +2033,6 @@ async function inkIsKept() {
     ? ok('and is gone after a send that was filed')
     : fail('a filed note came back as a draft: ' + JSON.stringify(p4.byId('note-text').value));
 
-  // An overhaul's purpose is the other half of what is typed.
-  p4.click(p4.byId('ask-rework'));
-  const aim = p4.byId('note-purpose');
-  aim.value = 'a two-page brief for the clinical partners on what the model is for';
-  aim.dispatchEvent(new p4.w.Event('input', { bubbles: true }));
-  const p5 = await open(p4.storage());
-  p5.click(p5.byId('reader-say'));
-  p5.byId('note-purpose').value === aim.value && !p5.byId('note-purpose-box').hidden
-    ? ok('an overhaul’s purpose is kept too, and reopens as an overhaul')
-    : fail('the purpose after a reload: ' + JSON.stringify(p5.byId('note-purpose').value));
-
-  // Switching the ask with no keystroke after it is still part of the draft.
-  p5.click(p5.byId('ask-revise'));
-  const p6 = await open(p5.storage());
-  p6.click(p6.byId('reader-say'));
-  p6.byId('note-purpose-box').hidden && p6.byId('ask-revise').classList.contains('on')
-    ? ok('a tap on the ask with nothing typed after it is kept with the draft')
-    : fail('the ask switched without a keystroke came back as an overhaul');
 }
 
 /* ==========================================================================
@@ -2111,7 +2054,7 @@ async function lazyPagesArePictured() {
   const HALO = 'rgba(47,125,79,0.22)';
   const LIB = { workspace: 'research/Cohort-Study', writeups: 'writeups', documents: [{
     id: ID, dir: 'writeups/lazy', stem: 'lazy', title: 'A long deck',
-    kind: 'deck', formats: ['pdf', 'tex'], rel: 'writeups/lazy/lazy.pdf',
+    kind: 'article', formats: ['pdf', 'tex'], rel: 'writeups/lazy/lazy.pdf',
     pages: 4, pdf: true, stale: false, iso: '2026-10-01', notes: [],
     marks: { pages: 4, strokes: 4 },
   }] };
@@ -2445,7 +2388,7 @@ async function changesArePins() {
   const ID = 'writeups-led-led';
   const LIB = { workspace: 'research/Cohort-Study', writeups: 'writeups', documents: [{
     id: ID, dir: 'writeups/led', stem: 'led', title: 'A paper with requests',
-    kind: 'paper', formats: ['pdf', 'tex'], rel: 'writeups/led/led.pdf',
+    kind: 'markdown', formats: ['pdf', 'tex'], rel: 'writeups/led/led.pdf',
     pages: 2, pdf: true, stale: false, iso: '2026-09-29',
     notes: [{ name: '2026-09-29-v1.md', day: '2026-09-29', v: 1 },
             { name: '2026-09-30-v1.md', day: '2026-09-30', v: 1 }],
@@ -2854,7 +2797,7 @@ async function oldBuildInk() {
   const RING = { c: '#e0b45c', w: 2, pg: 1, p: [0.2, 0.2, 0.5, 0.2], pr: [0.5, 0.5] };
   const LIB = { workspace: 'research/Lab', writeups: 'writeups', documents: [{
     id: ID, dir: 'writeups/kestrel', stem: 'kestrel', title: 'Kestrel',
-    kind: 'deck', formats: ['pdf', 'tex'], rel: 'writeups/kestrel/kestrel.pdf',
+    kind: 'article', formats: ['pdf', 'tex'], rel: 'writeups/kestrel/kestrel.pdf',
     pages: 3, pdf: true, stale: false, iso: '2026-10-01', notes: [],
     marks: { pages: 3, strokes: 3 },
   }] };

@@ -8,6 +8,7 @@ a server dying mid-turn loses nothing.
 """
 
 import os
+import shlex
 import threading
 import time
 
@@ -281,7 +282,7 @@ def wrap_up(ctx, sent=None):
 def notes_up(ctx, pages, title, subject):
     """The End turn of a notes canvas: bind if unbound (to Random lessons,
     `subjects.SCRATCH`, unless the pages plainly belong elsewhere), transcribe `pages`
-    into `docs/<slug>/notes.md` (`board writeup new --md`), `board build` it.
+    into `docs/<slug>/notes.md` (`board writeup new --md`).
     `(ok, why)`. No brief or recap: the pages are the whole session."""
     log, logpath = ctx.log, ctx.logpath
     ctx.cfg, ctx.spec = recipes.load_config(), recipes.spec()
@@ -292,10 +293,14 @@ def notes_up(ctx, pages, title, subject):
         return False, why_not
     daemon.agent_state(ctx.live, state="wrapping up")
     log.write("\n=== %s notes ===\n" % time.strftime("%H:%M:%S"))
+    # The title reaches a shell command in the prompt, so it goes in as one
+    # already-quoted argument; a title with `$(...)` or backticks stays text.
+    said_title = " ".join(str(title or "Notes").split()) or "Notes"
     prompt = prompts.NOTES_PROMPT % {
         "pages": "\n".join("- page %d: %s" % (i, p)
                            for i, p in enumerate(pages, start=1)),
-        "title": str(title or "Notes").replace('"', "'"),
+        "title": said_title.replace('"', "'"),
+        "title_arg": shlex.quote(said_title),
         "subject": subject or "no course or project yet",
         "scratch": subjects.SCRATCH}
     cmd = recipes.argv(prompt, ctx.spec)

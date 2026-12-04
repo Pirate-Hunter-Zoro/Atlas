@@ -50,9 +50,9 @@ def state_of(where):
 
 def doing_now(where, signal=""):
     """Is this turn's product a change rather than a card? True in do mode,
-    and for a handover, rework, writeup or unfinished turn whatever the mode,
-    because those need the doing clock."""
-    if signal in ("handover", "rework", "writeup", "unfinished"):
+    and for a handover or unfinished turn whatever the mode, because those need
+    the doing clock."""
+    if signal in ("handover", "unfinished"):
         return True
     try:
         return config.mode_of(state_of(where)) == "do"
@@ -113,8 +113,6 @@ def turn_prompt(signal=""):
     Atlas root as its cwd and `--continue` would pick up another session's."""
     return {
         "revise": prompts.HEADLESS_REVISE_PROMPT,
-        "rework": prompts.HEADLESS_REWORK_PROMPT,
-        "writeup": prompts.HEADLESS_WRITEUP_PROMPT,
         "unfinished": prompts.HEADLESS_UNFINISHED_PROMPT,
         "code": prompts.HEADLESS_CODE_PROMPT,
     }.get(signal, prompts.HEADLESS_FIRST_PROMPT)
@@ -122,10 +120,10 @@ def turn_prompt(signal=""):
 
 def context_plan(signal=""):
     """`(brief, recap)`: what a turn woken for `signal` is handed above its
-    prompt. Revisions, reworks, write-ups and `[unfinished]` get the recap
-    only: a document turn runs in the session that asked for it, and that
-    session's lesson is what the document is about."""
-    if signal in ("revise", "rework", "writeup", "unfinished"):
+    prompt. Revisions and `[unfinished]` get the recap only: a document turn
+    runs in the session that asked for it, and that session's lesson is what
+    the document is about."""
+    if signal in ("revise", "unfinished"):
         return False, True
     return True, True
 

@@ -10,7 +10,6 @@
    /subject/delete?subject=<id> (whether a subject can be deleted, and why
    not). Everything it writes is one of: POST /sessions/new, /subjects/new,
    /subject/delete, /session/delete,
-   /artifact?subject=<id> (a deck or a paper from a subject's row),
    /client-error (what broke on this page, for the board's log), a past
    session's /s/<id>/send (an unbound one, sent to a course or project), and
    for Annotate a PDF the new session's own /s/<id>/bind, /upload (a file from
@@ -91,15 +90,6 @@ var els = {
   makerGo: $("maker-go"),
   makerGoSub: $("maker-go-sub"),
   makerClose: $("maker-close"),
-  artmaker: $("artmaker"),
-  artmakerWhere: $("artmaker-where"),
-  artmakerMake: $("artmaker-make"),
-  artmakerAbout: $("artmaker-about"),
-  artmakerSaid: $("artmaker-said"),
-  artmakerGo: $("artmaker-go"),
-  artmakerGoSub: $("artmaker-go-sub"),
-  artmakerClose: $("artmaker-close"),
-  artmakerOpen: $("artmaker-open"),
   health: $("health"),
   dropper: $("dropper"),
   dropperKind: $("dropper-kind"),
@@ -718,12 +708,6 @@ function paintPickers() {
 function subjectRow(s, last) {
   var box = el("div", "subj");
   box.appendChild(subjectLink(s, last));
-  var make = el("button", "row-make", "make");
-  make.type = "button";
-  make.title = "a deck or a paper about " + (s.name || s.id);
-  make.setAttribute("data-make-for", s.id);
-  make.onclick = function () { openArtmaker(s); };
-  box.appendChild(make);
   var drop = el("button", "row-delete", "delete");
   drop.type = "button";
   drop.title = "delete " + (s.name || s.id);
@@ -1048,76 +1032,6 @@ function senderNew(kind) {
   });
 }
 
-/* ------------------------------------- a deck or a paper, from a subject */
-/* `POST /artifact?subject=<id>`: the server makes the doc.json and the
-   newest open session on that subject (else a new one bound to it) writes
-   and builds it. The reply names the session, which is where it is seen
-   being written. */
-var artFor = null;
-var artMake = "deck";
-var artAsking = false;
-
-function openArtmaker(s) {
-  artFor = s;
-  artMake = "deck";
-  artAsking = false;
-  els.artmakerWhere.textContent = s.name || s.id;
-  els.artmakerAbout.value = "";
-  els.artmakerOpen.hidden = true;
-  artSay("");
-  paintArtmaker();
-  els.artmaker.hidden = false;
-  try { focusField(els.artmakerAbout); } catch (e) { /* a page without focus */ }
-}
-
-function closeArtmaker() { els.artmaker.hidden = true; }
-
-function artSay(text, bad) {
-  els.artmakerSaid.hidden = !text;
-  els.artmakerSaid.className = "sheet-line" + (bad ? " bad" : "");
-  els.artmakerSaid.textContent = text || "";
-}
-
-function paintArtmaker() {
-  Array.prototype.forEach.call(els.artmakerMake.querySelectorAll("button[data-make]"),
-    function (b) {
-      b.setAttribute("aria-pressed", b.getAttribute("data-make") === artMake ? "true" : "false");
-    });
-  var about = els.artmakerAbout.value.trim();
-  els.artmakerGo.disabled = artAsking || !about;
-  els.artmakerGoSub.textContent = artAsking ? "asking…"
-    : !about ? "say what it is about"
-    : artMake === "deck" ? "a beamer deck, built to PDF" : "a Markdown paper, built to .docx";
-}
-
-function askArtifact() {
-  var about = els.artmakerAbout.value.trim();
-  if (!artFor || !about || artAsking) return;
-  artAsking = true;
-  paintArtmaker();
-  postJSON("/artifact?subject=" + enc(artFor.id), { make: artMake, about: about })
-    .then(function (got) {
-      artAsking = false;
-      if (!got || !got.ok) {
-        paintArtmaker();
-        artSay((got && got.error) || "it was not asked for", true);
-        return;
-      }
-      els.artmakerAbout.value = "";
-      paintArtmaker();
-      artSay((artMake === "deck" ? "A deck" : "A paper") + " is being written: "
-             + (got.source || "its file") + ".");
-      if (got.session) {
-        els.artmakerOpen.href = "/s/" + enc(got.session) + "/board";
-        els.artmakerOpen.hidden = false;
-      }
-    }).catch(function () {
-      artAsking = false;
-      paintArtmaker();
-      artSay("the board did not answer", true);
-    });
-}
-
 /* ------------------------------------------------------- + new, the sheet */
 var makerKind = "course";
 var making = false;
@@ -1405,21 +1319,6 @@ els.makerClose.onclick = closeMaker;
 els.maker.addEventListener("click", function (ev) {
   if (ev.target === els.maker) closeMaker();
 });
-els.artmakerMake.addEventListener("click", function (ev) {
-  var b = ev.target.closest ? ev.target.closest("button[data-make]") : null;
-  if (!b) return;
-  artMake = b.getAttribute("data-make") === "paper" ? "paper" : "deck";
-  paintArtmaker();
-});
-els.artmakerAbout.addEventListener("input", function () { artSay(""); paintArtmaker(); });
-els.artmakerAbout.addEventListener("keydown", function (ev) {
-  if (ev.key === "Enter") askArtifact();
-});
-els.artmakerGo.onclick = askArtifact;
-els.artmakerClose.onclick = closeArtmaker;
-els.artmaker.addEventListener("click", function (ev) {
-  if (ev.target === els.artmaker) closeArtmaker();
-});
 els.actNotes.onclick = newNotes;
 els.actAnnotate.onclick = openAnnot;
 els.annotFile.addEventListener("change", function () { annotSay(""); paintAnnot(); });
@@ -1457,7 +1356,6 @@ els.sender.addEventListener("click", function (ev) {
 document.addEventListener("keydown", function (ev) {
   if (ev.key !== "Escape") return;
   if (!els.maker.hidden) closeMaker();
-  if (!els.artmaker.hidden) closeArtmaker();
   if (!els.annot.hidden) closeAnnot();
   if (!els.dropper.hidden) closeDropper();
   if (!els.sender.hidden) closeSender();

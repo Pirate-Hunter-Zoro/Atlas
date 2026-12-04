@@ -108,10 +108,6 @@ var els = {
   noteSaid: document.getElementById("note-said"),
   noteCancel: document.getElementById("note-cancel"),
   noteSend: document.getElementById("note-send"),
-  askRevise: document.getElementById("ask-revise"),
-  askRework: document.getElementById("ask-rework"),
-  purposeBox: document.getElementById("note-purpose-box"),
-  purpose: document.getElementById("note-purpose"),
   round: document.getElementById("round"),
   roundTitle: document.getElementById("round-title"),
   roundList: document.getElementById("round-list"),
@@ -182,7 +178,6 @@ var openPages = 0;           /* how many pages it turned out to have */
 var drawnPages = 0;          /* how many it had when the ink on it was drawn */
 var noteFor = null;          /* the document a note is being written about */
 var notePage = 0;
-var noteAsk = "revise";      /* which of the two asks the panel is on */
 
 /* HOW OFTEN THE CHEAP QUESTION IS ASKED, and only while the page is visible.
    The stamp is a walk and a stat per document with no `pdfinfo` in it, so this
@@ -199,11 +194,6 @@ var stampAll = "";           /* one hash of all of it */
    normal case and "the board forgot you asked" is the silence this removes. */
 var FLIGHT_KEY = LIB_SCOPE ? "library.flight:" + LIB_SCOPE : "library.flight";
 var flight = null;           /* {id, ask, at, stamp} */
-
-/* HOW SHORT A PURPOSE MAY BE. The server is the rule -- `library.PURPOSE_LEAST`
-   -- and this is the same number so the button is dead rather than the send
-   being refused. */
-var PURPOSE_LEAST = 25;
 
 try { flight = JSON.parse(localStorage.getItem(FLIGHT_KEY) || "null"); }
 catch (e) { flight = null; }
@@ -267,9 +257,7 @@ function paint(got) {
   els.list.innerHTML = "";
   els.none.hidden = !!docs.length;
   if (!docs.length) {
-    els.none.textContent = "Nothing has been written up in this workspace yet. "
-      + "A make sitting keeps what it writes in " + (got.writeups || "writeups")
-      + "/, one directory per document, and it appears here.";
+    els.none.textContent = "Nothing has been written up in this workspace yet.";
     return;
   }
 
@@ -350,7 +338,7 @@ function paintCurrent(got) {
   meta.textContent = [
     cur.set || "",
     doc ? (doc.group === "material" ? "material"
-      : (doc.type || (doc.kind === "deck" ? "deck" : "paper"))) : "",
+      : (doc.type || doc.kind || "document")) : "",
     cur.iso ? "built " + cur.iso : "",
     doc && doc.pages ? doc.pages + (doc.pages === 1 ? " page" : " pages") : ""
   ].filter(Boolean).join("  ·  ");
@@ -478,9 +466,7 @@ function paintFlight() {
 
 function flightWords(id) {
   if (!flight || flight.id !== id) return "";
-  return (flight.ask === "rework"
-    ? "being overhauled — asked " : "being revised — asked ")
-    + since(flight.at)
+  return "being revised — asked " + since(flight.at)
     + ". This page re-draws it the moment the file changes.";
 }
 
@@ -531,7 +517,7 @@ function row(doc) {
   meta.className = "lib-meta";
   meta.textContent = [
     doc.group === "material" ? "material"
-      : (doc.type || (doc.kind === "deck" ? "deck" : "paper")),
+      : (doc.type || doc.kind || "document"),
     doc.stem,
     (doc.formats || []).join(" · "),
     doc.pages ? doc.pages + (doc.pages === 1 ? " page" : " pages") : "",
@@ -1375,12 +1361,12 @@ function say(doc, page) {
      nothing -- and gone only when the note is actually filed. */
   var draft = draftOf(doc.id);
   els.noteText.value = (draft && draft.text) || "";
-  els.purpose.value = (draft && draft.purpose) || "";
   els.noteSaid.hidden = true;
   els.notePage.hidden = !notePage;
   if (notePage) els.notePage.textContent = "about page " + notePage;
-  els.askRework.title = "restructure, cut and rewrite it to a new purpose";
-  setAsk(draft && draft.ask === "rework" ? "rework" : "revise");
+  els.noteSend.textContent = "send it";
+  paintMarksLine();
+  paintSend();
   noteMerge = [];
   noteSplit = [];
   askSplit();
@@ -1391,8 +1377,7 @@ function say(doc, page) {
      half the glass, and with ink waiting the ink is the whole message -- so
      the box is focused for a note that has nothing else, or a draft to go
      on with, and otherwise "send it" is what is in front of them. */
-  if (noteAsk === "revise" && (els.noteText.value.trim()
-      || (!inkWaiting(doc) && !reopenedOn(doc)))) {
+  if (els.noteText.value.trim() || (!inkWaiting(doc) && !reopenedOn(doc))) {
     focusField(els.noteText);
   }
 }
@@ -1480,30 +1465,6 @@ function laterSplit() {
   splitTimer = setTimeout(askSplit, window.SPLIT_WAIT || 600);
 }
 
-/* WHICH OF THE TWO ASKS. Not a second question after the tap: the panel is on
-   one of them at all times, and which one is visible before anything is typed.
-   A correction keeps the document's structure, its names for things and its
-   claims; an overhaul may restructure, cut, reorder and rewrite, and costs a
-   sentence saying what the document is for now. */
-function setAsk(which) {
-  noteAsk = which === "rework" ? "rework" : "revise";
-  els.askRevise.classList.toggle("on", noteAsk === "revise");
-  els.askRework.classList.toggle("on", noteAsk === "rework");
-  els.purposeBox.hidden = noteAsk !== "rework";
-  els.noteText.placeholder = noteAsk === "rework"
-    ? "Anything else about it — what to keep, what to drop. Optional."
-    : "What is wrong with it, and what should it say instead.";
-  els.noteSend.textContent = noteAsk === "rework" ? "overhaul it" : "send it";
-  paintMarksLine();
-  paintSend();
-  if (noteAsk === "rework") focusField(els.purpose);
-  if (noteFor && !els.note.hidden) askSplit();
-}
-
-// A tap on the ask is part of the draft, as a keystroke is.
-els.askRevise.onclick = function () { setAsk("revise"); keepDraft(); };
-els.askRework.onclick = function () { setAsk("rework"); keepDraft(); };
-
 /* WHAT GOES WITH IT: every page of ink the note carries. */
 function paintMarksLine() {
   var ink = inkWaiting(noteFor);
@@ -1518,8 +1479,7 @@ function paintMarksLine() {
 
 /* Live as soon as there is either half of a complaint. The marks are already
    on disk, so nothing has to be collected here -- the server reads them where
-   it reads the text. An overhaul is live on its PURPOSE instead: the words are
-   optional there and the sentence saying what the document is for is not. */
+   it reads the text. */
 function reopenedOn(doc) {
   return (doc && doc.ledger && doc.ledger.reopened) || 0;
 }
@@ -1533,9 +1493,8 @@ function paintSend() {
   /* A REQUEST REOPENED ON AN EARLIER ROUND IS SOMETHING TO SEND, with nothing
      typed and nothing drawn: it rides the next round under its own id. */
   var ink = inkWaiting(noteFor);
-  els.noteSend.disabled = noteAsk === "rework"
-    ? els.purpose.value.trim().length < PURPOSE_LEAST
-    : !els.noteText.value.trim() && !ink && !reopenedOn(noteFor);
+  els.noteSend.disabled = !els.noteText.value.trim() && !ink
+    && !reopenedOn(noteFor);
 }
 
 /* ------------------------------------------------------ drafts, kept */
@@ -1553,12 +1512,11 @@ function draftOf(id) {
 function keepDraft() {
   if (!noteFor) return;
   var text = els.noteText.value;
-  var aim = els.purpose.value;
   var key = draftKey(noteFor.id);
   try {
-    if (!text.trim() && !aim.trim()) localStorage.removeItem(key);
+    if (!text.trim()) localStorage.removeItem(key);
     else localStorage.setItem(key, JSON.stringify(
-      { text: text, purpose: aim, ask: noteAsk, at: Date.now() }));
+      { text: text, at: Date.now() }));
   } catch (e) { /* private mode or full: the textarea still holds it */ }
 }
 
@@ -1567,10 +1525,8 @@ function dropDraft(id) {
 }
 
 els.noteText.addEventListener("input", paintSend);
-els.purpose.addEventListener("input", paintSend);
 els.noteText.addEventListener("input", keepDraft);
 els.noteText.addEventListener("input", laterSplit);
-els.purpose.addEventListener("input", keepDraft);
 
 els.noteCancel.onclick = shutNote;
 
@@ -1616,17 +1572,15 @@ els.roundClose.onclick = function () { els.round.hidden = true; };
 
 els.noteSend.onclick = function () {
   var said = els.noteText.value.trim();
-  var aim = els.purpose.value.trim();
   /* The same count `paintSend` lit the button on, so a tap on a live button
      is never a tap that does nothing. */
   var ink = inkWaiting(noteFor) + reopenedOn(noteFor);
   if (!noteFor) return;
-  if (noteAsk === "rework" ? aim.length < PURPOSE_LEAST : (!said && !ink)) return;
-  var asked = noteAsk;
+  if (!said && !ink) return;
   var was = els.noteSend.textContent;
   var forDoc = noteFor.id;
   els.noteSend.disabled = true;
-  els.noteSend.textContent = asked === "rework" ? "overhauling…" : "sending…";
+  els.noteSend.textContent = "sending…";
   holdPen();
   /* THE PICTURES GO FIRST. The note tells the turn to open each page's image,
      and an autosave never carries one (`Annotate.payload` makes it only for a
@@ -1640,10 +1594,9 @@ els.noteSend.onclick = function () {
     headers: { "Content-Type": "application/json" },
     credentials: "same-origin",
     /* THE ID, and the page if there is one. Never the path -- the server holds
-       the only mapping from one to the other. `ask` is which of the two this
-       is, and `purpose` is what an overhaul is written to. */
+       the only mapping from one to the other. */
     body: JSON.stringify({ document: forDoc, text: said, page: notePage,
-                           ask: asked, purpose: aim, merge: noteMerge.slice() })
+                           merge: noteMerge.slice() })
   }); }).then(function (r) {
     /* ONLY THE BOARD'S OWN YES IS A YES. A proxy's error page or a crash's 500
        parses as nothing, and nothing read as "filed" -- the ink still waiting
@@ -1695,7 +1648,6 @@ els.noteSend.onclick = function () {
       + (got.detail || "");
     els.noteSend.textContent = "sent";
     els.noteText.value = "";
-    els.purpose.value = "";
     /* FILED, so the draft goes -- here and nowhere earlier. A refusal above
        returned before this line, and its words are still waiting. */
     dropDraft(forDoc);
@@ -1703,7 +1655,7 @@ els.noteSend.onclick = function () {
        same as the document having changed -- so this is held against the
        document's own stamp and is cleared by its bytes moving, nothing else. */
     if (got.asked) {
-      remember({ id: forDoc, ask: asked, at: Date.now(),
+      remember({ id: forDoc, ask: "revise", at: Date.now(),
                  stamp: stamps[forDoc] || "" });
       paintFlight();
     }
@@ -1724,7 +1676,7 @@ els.noteSend.onclick = function () {
     load().then(function () {
       var now = null;
       docs.forEach(function (d) { if (d.id === forDoc) now = d; });
-      els.noteSend.disabled = !(said || aim || inkWaiting(now) > 0);
+      els.noteSend.disabled = !(said || inkWaiting(now) > 0);
     });
   });
 };

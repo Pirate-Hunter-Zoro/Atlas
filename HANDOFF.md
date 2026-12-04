@@ -112,16 +112,12 @@ These are built but not yet used for real. Strike each one after an evening on t
   - The session header: subject chip, teach and do, Make, End.
   - Teach and do persist until switched, and a do turn runs `board check`.
 - **Documents:**
-  - The Colibri deck's round 2. In the Colibri library, re-ask its revise: its 40 requests are
-    unanswered, because the last revise timed out. Let it finish, then End. End commits, and the
-    ledger shows round 2 answered.
-  - One document all the way round: Make, build, read, ink, "Say what's wrong", revise.
-  - The round as pairs on the Colibri deck: tap the chip, a row and a pip, and mark pairs fine
-    or not fixed.
-  - Pinch-zoom on a paper and a deck in the one reader. Safari's page zoom never starts, ink
-    stays on its words, and one finger scrolls a zoomed page sideways.
+  - One course write-up all the way round: build, read, ink, "Say what's wrong", revise.
+  - A round as pairs: tap the chip, a row and a pip, and mark pairs fine or not fixed.
+  - Pinch-zoom on a write-up in the reader. Safari's page zoom never starts, ink stays on its
+    words, and one finger scrolls a zoomed page sideways.
   - A canvas's "End and transcribe": each page's text lands under its image in the filed
-    notes.md, and it builds.
+    notes.md, as plain Markdown.
   - A canvas shows no Send and no Live, and the menu's "this page as PNG" and "PDF" each save.
   - "Give to the tutor" from a canvas's Continue row and from its Past row.
   - A canvas at a lecture: "New canvas" in one tap, three pages with the tutor still
@@ -131,7 +127,6 @@ These are built but not yet used for real. Strike each one after an evening on t
   - Annotate from Files, from a URL and from `board open`; "Keep a marked copy"; and the copy
     following the PDF into the chosen subject.
   - Sending selected annotations.
-  - A writeup appearing after handwritten answers in a project session.
   - A code excerpt with `path#L`, opening the read-only source viewer.
   - The ink clipboard across pages: copy on the board, then in annotate, then paste on the
     board, and the annotate ink pastes. Then the reverse.
@@ -168,6 +163,6 @@ These are built but not yet used for real. Strike each one after an evening on t
 Each item's open tasks live in its subject's TUTOR.md.
 
 1. **Probability and Galois Theory homework**, with items 10 and 11 taking the friction out.
-2. **The Colibri course** (`courses/Colibri`): the lesson from card 0048, and the pitch deck's
+2. **The Colibri course** (`courses/Colibri`): the lesson from card 0048, and its write-up
    rounds.
 3. **Longtable:** First roll in Rust, then The sheet and The table.

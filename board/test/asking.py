@@ -4,9 +4,6 @@
   * A STEP HANDED OVER (`POST /handover`) is a doing turn inside a teach
     session: the session is unchanged, the turn is told it is doing, and it
     gets the doing clock. Refused in do mode.
-  * A DECK OR A PAPER (`POST /artifact`) is an action, not a mode: no card, no
-    transcript turn, the mode untouched. Asked for from a subject's row it
-    lands in a session on that subject (`test/making.py`).
   * NO SITTING IS ABOUT A BOX: the map is gone, and a MISSION replaces the
     sitting rather than wearing it.
 
@@ -30,8 +27,7 @@ from http.server import ThreadingHTTPServer
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
-from tutorboard import sense, sessions, writeups
-from tutorboard.course import library
+from tutorboard import sense, sessions
 from tutorboard.course import repo as course_repo
 from tutorboard.lesson import turns
 from tutorboard.runner import turn as runturn
@@ -233,113 +229,6 @@ try:
           status == 400 and "already writing" in (body.get("error") or ""))
     post("/mode", {"mode": "teach"})
 
-    # ------------------------------------------------------- and a document
-    # A PAPER OR A DECK, ASKED FOR FROM ANY SITTING, WITHOUT CHANGING IT.
-    #
-    # **The want, and it was asked as a question:** *"at any point can I have a
-    # presentation or paper written up going through the things we talked about
-    # in that tutoring session? Can I do that in ANY tutoring session?"*
-    #
-    # A document is a PRODUCT rather than a mode: the mode must not move, and
-    # the lesson must not be filed away.
-    before_state = dict(repo.state())
-    turns_before = len(turns.load_turns(repo))
-
-    status, body = post("/artifact", {"make": "essay"})
-    check("a product that is not one of the two is refused by name",
-          status == 400 and "deck or paper" in (body.get("error") or ""))
-    status, body = post("/artifact", {})
-    check("and so is a request that does not say which",
-          status == 400 and not body.get("ok"))
-    check("neither of those asked for anything",
-          len(turns.load_turns(repo)) == turns_before
-          and not writeups.waiting(repo))
-
-    woke_before = len(woken)
-    status, body = post("/artifact", {"make": "deck"})
-    check("the board takes the ask",
-          status == 200 and body.get("ok") is True
-          and body.get("make") == "deck" and body.get("id"))
-    asked = body
-    check("THE SESSION'S STATE HAS NOT MOVED", repo.state() == before_state)
-    check("the lesson is not filed away",
-          not (os.path.isdir(repo.archive) and os.listdir(repo.archive)))
-    check("the cards are all still on the board",
-          len([n for n in os.listdir(repo.cards) if n.endswith(".md")]) == 3)
-    check("the tutor is not replaced", not replaced)
-    # `/mode` and `/handover` both put the tap in the transcript, because a card
-    # is coming back. Here no card is coming: the turn is told to write none, and
-    # a student turn with nothing answering it is what leaves the board waiting
-    # for a card that never arrives.
-    check("NOTHING GOES IN THE TRANSCRIPT, because no card is coming",
-          len(turns.load_turns(repo)) == turns_before)
-
-    with open(repo.messages_path, "r", encoding="utf-8") as fh:
-        lines = [json.loads(l) for l in fh if l.strip()]
-    line = lines[-1].get("text", "")
-    check("the line says what happened", line.startswith("[writeup]"))
-    check("it says which product", "a DECK of slides" in line)
-    check("it says the turn writes no card and leaves the sitting alone",
-          "Write no card" in line and "its mode has not changed" in line)
-    check("it carries the method for a document rather than restating it",
-          sense.MAKE_SENSE in line)
-    check("and the scope with nobody naming one is the session",
-          "THE CONCEPTS THIS SITTING COVERED" in line)
-    check("it arrives unread, or nothing wakes on it",
-          lines[-1].get("read") is False)
-    check("a turn is woken on it", len(woken) == woke_before + 1)
-
-    # WHAT THE BOARD SAYS WHILE IT IS BEING WRITTEN. The turn writes no card, so
-    # it is invisible on the board by construction -- which leaves "I asked for
-    # a deck and nothing happened" with nowhere to be answered.
-    writeups.forget()
-    said = board.build().get("writeups") or []
-    check("the board says a document is being written",
-          len(said) == 1 and said[0]["state"] == "writing"
-          and said[0]["makes"] == "slides")
-
-    # AND WHEN IT IS THERE, which is derived from the artifact's doc.json and
-    # mtimes rather than reported: nothing is alive to report it. The ask made
-    # the artifact first, and the line names its exact source.
-    source = asked.get("source") or ""
-    src = source if os.path.isabs(source) else os.path.join(fake, *source.split("/"))
-    check("the ask made its artifact first, and the line names the source and "
-          "board build", source.endswith(".tex")
-          and os.path.isfile(os.path.join(os.path.dirname(src), "doc.json"))
-          and ("THE FILE IS `%s`" % source) in line
-          and ("board build %s" % source) in line)
-    later = time.time() + 5
-    with open(src, "w", encoding="utf-8") as fh:
-        fh.write("\\documentclass{beamer}\\title{How the harness works}\n")
-    with open(src[:-4] + ".pdf", "wb") as fh:
-        fh.write(b"%PDF-1.4\n" + b"%" * 3000)
-    os.utime(src, (later, later))
-    os.utime(src[:-4] + ".pdf", (later, later))
-    library.forget()
-    writeups.forget()
-    said = board.build().get("writeups") or []
-    check("and says when it is in the library, naming which document",
-          len(said) == 1 and said[0]["state"] == "done"
-          and said[0]["doc"] == asked.get("doc"))
-
-    status, body = post("/writeup/seen", {"id": said[0]["id"]})
-    library.forget()
-    writeups.forget()
-    check("reading it takes the row away, and the server is what remembers",
-          status == 200 and body.get("ok") is True
-          and not board.build().get("writeups"))
-
-    # In do mode as well: a document is not a mode.
-    with open(repo.state_path, "w", encoding="utf-8") as fh:
-        json.dump({"course": "Test Course", "session": "lecture",
-                   "mode": "do"}, fh)
-    was = dict(repo.state())
-    status, body = post("/artifact", {"make": "paper"})
-    check("a paper can be asked for in do mode too",
-          status == 200 and body.get("ok") is True)
-    check("and the session is exactly as it was", repo.state() == was)
-    writeups.forget()
-
 finally:
     httpd.shutdown()
 
@@ -348,4 +237,4 @@ print()
 if fails:
     print("%d FAILURES" % len(fails))
     sys.exit(1)
-print("a handed-over step and a document each leave the session's mode alone")
+print("a handed-over step leaves the session's mode alone")

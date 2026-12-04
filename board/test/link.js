@@ -2361,8 +2361,6 @@ async function headerFlow() {
     if (url === '/sessions.json') return reply({ ok: true, sessions: [
       { id: '20261009-200000', subject: null }, { id: '20261009-190000', subject: 'projects/Cohort-Study' },
       { id: '20261009-180000', subject: 'projects/Cohort-Study' }] });
-    if (url === '/artifact') return reply({ ok: true, id: 't0009', make: body.make,
-      source: 'courses/Linear-Algebra/docs/x/x.' + (body.make === 'deck' ? 'tex' : 'md') });
     if (url === '/hw/build') return reply({ ok: false, detail: 'this session has no write-up yet' });
     return real(u, init);
   };
@@ -2407,11 +2405,11 @@ async function headerFlow() {
   const head = doc.getElementById('subjpick-head');
   make.click();
   await sleep(20);
-  doc.getElementById('make-deck').click();
+  doc.getElementById('make-writeup').click();
   await sleep(20);
   !pick.hidden && !head.hidden && /Bind this session/.test(head.textContent)
-    && posts('/artifact').length === 0 && posts('/bind').length === 0
-    ? ok('Make on an unbound session opens the picker to bind it first, and makes nothing yet')
+    && posts('/hw/build').length === 0 && posts('/bind').length === 0
+    ? ok('Make on an unbound session opens the picker to bind it first, and builds nothing yet')
     : fail('Make on an unbound session: picker hidden=' + pick.hidden + ' head='
            + head.textContent);
   doc.body.click();
@@ -2443,28 +2441,13 @@ async function headerFlow() {
     : fail('a stale payload undid the chip: ' + label.textContent);
   es.onmessage({ data: frame({ subject: 'courses/Linear-Algebra', course: 'Linear Algebra' }) });
 
-  // Make, bound: a deck about the line above, a paper about this session, and
-  // the session's write-up built.
+  // Make, bound: the session's write-up built. No paper and no deck exists.
   make.click();
   await sleep(20);
-  const about = doc.getElementById('make-about');
-  about.value = 'the k sweep';
-  doc.getElementById('make-deck').click();
-  await sleep(30);
-  const asks = posts('/artifact');
-  asks.length === 1 && asks[0].body.make === 'deck' && asks[0].body.about === 'the k sweep'
-    ? ok('deck posts /artifact with make deck and what it is about')
-    : fail('the deck ask was ' + JSON.stringify(asks));
-  /being written: courses\/Linear-Algebra\/docs\/x\/x\.tex/.test(
-    doc.getElementById('make-said').textContent) && about.value === '' && !menu.hidden
-    ? ok('and the menu names the file being written')
-    : fail('the menu said ' + doc.getElementById('make-said').textContent);
-  doc.getElementById('make-paper').click();
-  await sleep(30);
-  posts('/artifact').length === 2 && posts('/artifact')[1].body.make === 'paper'
-    && posts('/artifact')[1].body.about === ''
-    ? ok('paper with an empty line asks about this session')
-    : fail('the paper ask was ' + JSON.stringify(posts('/artifact')[1]));
+  !doc.getElementById('make-deck') && !doc.getElementById('make-paper')
+    && !doc.getElementById('make-about')
+    ? ok('the Make menu offers the write-up and no paper or deck')
+    : fail('the Make menu still offers a paper or a deck');
   doc.getElementById('make-writeup').click();
   await sleep(30);
   posts('/hw/build').length === 1
@@ -2660,20 +2643,20 @@ async function headerFlow() {
     : fail('after /send: ' + label.textContent + ' / ' + doc.getElementById('subjpick-said').textContent);
   doc.body.click();
 
-  // MAKE, unbound: bound through the picker, then the deck is asked for.
+  // MAKE, unbound: bound through the picker, then the write-up built.
   await fresh();
   make.click();
   await sleep(20);
-  doc.getElementById('make-deck').click();
+  doc.getElementById('make-writeup').click();
   await sleep(40);
-  const asked0 = posts('/artifact').length;
+  const built0 = posts('/hw/build').length;
   named('Linear Algebra').click();
   await sleep(60);
   posts('/bind').slice(-1)[0].body.subject === 'courses/Linear-Algebra'
-    && posts('/artifact').length === asked0 + 1 && posts('/artifact').slice(-1)[0].body.make === 'deck'
+    && posts('/hw/build').length === built0 + 1
     && pick.hidden && !menu.hidden
-    ? ok('Make on an unbound session binds it from the picker, then asks for the deck')
-    : fail('make then bind: artifacts=' + posts('/artifact').length + ' menu hidden=' + menu.hidden);
+    ? ok('Make on an unbound session binds it from the picker, then builds the write-up')
+    : fail('make then bind: builds=' + posts('/hw/build').length + ' menu hidden=' + menu.hidden);
   doc.body.click();
 
   // THE TUTOR'S CHIP IS STATUS ONLY: there is one assistant, so nothing to choose.

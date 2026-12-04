@@ -204,28 +204,10 @@
          up, so everything between the title and the answer scrolls here and
          the answer and the two buttons below it never leave the glass. -->
     <div id="note-body">
-      <!-- TWO ASKS, FROM ONE PANEL. A correction keeps the document's structure,
-           its names for things and its claims -- which is right for "figure 3 is
-           mislabelled" and wrong for "that presentation needs an overhaul now
-           that we plan to use colibrì". The prompt a correction is woken with
-           says outright *do not start it again and do not widen it*, so without
-           this the only route to an overhaul was a terminal. -->
-      <div id="note-ask">
-        <button id="ask-revise" type="button" class="on">fix what is wrong</button>
-        <button id="ask-rework" type="button">it needs an overhaul</button>
-      </div>
+      <!-- A correction keeps the document's structure, its names for things
+           and its claims. -->
       <textarea id="note-text" rows="7"
         placeholder="What is wrong with it, and what should it say instead."></textarea>
-      <!-- AN OVERHAUL COSTS A PURPOSE. Restructuring, cutting and rewriting with
-           no new purpose named is a rewrite for its own sake, so this sentence is
-           required and is what the turn works to. -->
-      <div id="note-purpose-box" hidden>
-        <p class="muted">It may restructure, cut, reorder and rewrite. Say what the
-          document is <strong>for</strong> now — that sentence outranks the shape
-          it presently has.</p>
-        <textarea id="note-purpose" rows="3"
-          placeholder="What this document is for now, and who reads it."></textarea>
-      </div>
       <p id="note-page" class="muted" hidden></p>
       <!-- THE SPLIT, BEFORE IT GOES. Each inked region and each paragraph is one
            request with an id the revision answers; a page's marks can be made one

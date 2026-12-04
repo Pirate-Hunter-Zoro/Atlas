@@ -40,9 +40,10 @@ The assistant runs these. The student never does.
                                        code/<session>, checked and pushed.
                                        --end commits them to main, --abandon
                                        drops the ref. `board code --help`
-    board round <document> [--print]   the ink on a paper, deck or write-up,
-                                       filed as a round of its ledger; prints
-                                       the ledger and the ids to answer
+    board round <document> [--print]   the ink on a course write-up or another
+                                       document, filed as a round of its
+                                       ledger; prints the ledger and the ids to
+                                       answer
     board inbox [--all]                what the student sent; marks it read
     board check [<path>]               run the bound subject's tutorboard.json
                                        `check` from its root (with a path, its
@@ -75,11 +76,9 @@ The assistant runs these. The student never does.
     board writeup new --md [title]     a notes canvas's notes.md, in
                                        docs/<slug>/ beside its doc.json
     board writeup use <name> | list    write into a course's set (hw04, ch07)
-    board build <file> [--format docx|pdf] [--strict] [--reference-doc F] [--keep-aux]
-                                       build a document beside its source: a .tex
-                                       with pdflatex (deck or article), a .md with
-                                       pandoc to .docx, and .pdf when the engine
-                                       exists. The only way anything here compiles
+    board build <file> [--keep-aux]    build a .tex beside its source with
+                                       pdflatex. The only way anything here
+                                       compiles; Markdown is never built
     board textbook ingest <course> [--upload <pdf>] [--write] [--check]
                                        index the course's textbook/ PDF from its
                                        outline: chapters, sections, printed
@@ -852,7 +851,7 @@ def cmd_writeup(live, args):
     board writeup new --md [title]
         a notes canvas's transcript: docs/<slug>/notes.md and its doc.json,
         <slug> from the title or the session's; prints the source's path from
-        the Atlas root, for `board build`. On a canvas it is the notes.md its
+        the Atlas root. On a canvas it is the notes.md its
         pages are filed beside, one picture per page already in it. The
         session's write-up is untouched.
     board writeup build          rebuild the PDF; a failure reaches the banner
@@ -1471,58 +1470,31 @@ EYES_WORDS = ["lattice", "kernel", "cyclotomic", "residue", "orbit", "cocycle",
 
 
 def cmd_build(live, args):
-    """Build documents beside their sources.
+    """Build a `.tex` beside its source.
 
-        board build path/to/deck.tex
-        board build paper/draft.md [--format docx|pdf] [--strict]
-                                         [--reference-doc journal.docx]
+        board build path/to/ch01-homework.tex [--keep-aux]
 
-    A .tex runs pdflatex in its own directory (beamer or article, detected),
-    twice and a third time when the log asks; TEXINPUTS holds the subject's
-    `latex/` and the board's `tex/`. Scratch files go on success; `--keep-aux`
-    keeps the `.aux`. A beamer deck with an Overfull or Underfull box fails,
-    its PDF built and each box named by page and source line. A .md builds a .docx with the reference document found
-    from the source upward (`formats/*.docx`), plus a .pdf when the PDF engine
-    exists. A figure that did not reach the .docx fails the build; one that will
-    not sit on the page fails it only with `--strict`.
+    A .tex runs pdflatex in its own directory, twice and a third time when the
+    log asks; TEXINPUTS holds the subject's `latex/` and the board's `tex/`.
+    Scratch files go on success; `--keep-aux` keeps the `.aux`. Markdown is
+    documentation and is never built.
     """
     from tutorboard import build
-    formats, ref, files = [], None, []
-    strict = keep_aux = False
-    i = 0
-    while i < len(args):
-        a = args[i]
-        if a in ("--format", "--reference-doc"):
-            if i + 1 >= len(args):
-                print("%s needs a value" % a, file=sys.stderr)
-                return 2
-            if a == "--format":
-                if args[i + 1] not in ("docx", "pdf"):
-                    print("--format is docx or pdf", file=sys.stderr)
-                    return 2
-                formats.append(args[i + 1])
-            else:
-                ref = args[i + 1]
-            i += 2
-            continue
-        if a in ("--strict", "-s"):
-            strict = True
-        elif a == "--keep-aux":
+    files, keep_aux = [], False
+    for a in args:
+        if a == "--keep-aux":
             keep_aux = True
         elif a.startswith("-"):
             print("unknown option: %s" % a, file=sys.stderr)
             return 2
         else:
             files.append(a)
-        i += 1
     if not files:
-        print("usage: board build <file.tex|file.md> [--format docx|pdf] "
-              "[--strict] [--reference-doc F] [--keep-aux]", file=sys.stderr)
+        print("usage: board build <file.tex> [--keep-aux]", file=sys.stderr)
         return 2
     status = 0
     for f in files:
-        rec = build.build(f, formats=formats or None, strict=strict,
-                          reference_docx=ref, keep_aux=keep_aux)
+        rec = build.build(f, keep_aux=keep_aux)
         if rec.get("detail"):
             print(rec["detail"], file=sys.stdout if rec["ok"] else sys.stderr)
         for out in rec["built"]:
@@ -1711,6 +1683,12 @@ def cmd_textbook(live, args):
         where = _course_root(want)
         if not where:
             return nowhere(want)
+        if subjects.kind_of(
+                where, base=os.path.dirname(os.path.dirname(where))) \
+                == "project" and (sub in scripts or sub == "ingest"):
+            print("board textbook %s: a project has no textbook; its "
+                  "documentation is Markdown" % sub, file=sys.stderr)
+            return 1
         if sub in scripts:
             return subprocess.call(["bash", os.path.join(TOOL, "scripts",
                                                          scripts[sub]), where] + rest)

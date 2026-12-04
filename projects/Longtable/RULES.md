@@ -145,7 +145,7 @@ tests, API integration tests, UI tests, and performance measurements as their ne
 
 Use `board memo` to keep the current quest, demonstrated skills, unresolved misconception,
 next exercise, and actual check commands/results in `TUTOR.md`. Keep it under 800 words.
-Write up agreed reasoning in the current turn using Atlas's write-up workflow. Never invent
+Record agreed reasoning in the project's own Markdown files in the current turn. Never invent
 an answer the owner did not give. Save only named project paths through Atlas's normal flow.
 
 The check contract is built only when code runs. `scripts/check.sh` runs

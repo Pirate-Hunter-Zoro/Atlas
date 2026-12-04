@@ -11,8 +11,9 @@
 
 `source` is relative to the artifact's directory; `sessions` lists the
 sessions that asked; `asked_at` is local time, or null for a document
-nobody asked for. Type comes from the source: beamer `.tex` is a deck, other
-`.tex` an article, `.md` a paper.
+nobody asked for. Type comes from the source: a `.tex` is an article (a
+course write-up), a `.md` is Markdown (a canvas note or a project's
+documentation).
 
 The constraint: ids are stable. `docs/<slug>/` has id `<slug>`; one placed
 in place keeps the id the library's walk gives its source, so ink keyed
@@ -42,8 +43,9 @@ SLUG_RE = re.compile(r"\A[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?\Z")
 # before an artifact with no output is "failed".
 QUIET = 120
 
-# What built output sits beside a source, by the source's extension.
-OUTPUTS = {".tex": (".pdf",), ".md": (".docx", ".pdf")}
+# What built output sits beside a source, by the source's extension. Markdown
+# is documentation, never built.
+OUTPUTS = {".tex": (".pdf",)}
 
 # A write-up builds two PDFs from one source: the accessible reading copy
 # beside it, and the formal turn-in copy beside its own `-formal.tex`. The
@@ -123,12 +125,13 @@ def subject_root(subject, base=None):
 
 
 def type_of(source):
-    """`deck`, `article` or `paper`, from the source's extension and class."""
+    """`article` for a `.tex`, `markdown` for a `.md`, and nothing else."""
     ext = os.path.splitext(str(source or ""))[1].lower()
     if ext == ".md":
-        return "paper"
-    from . import build                                  # local: TeX helpers
-    return "deck" if build.document_class(source) == "beamer" else "article"
+        return "markdown"
+    if ext == ".tex":
+        return "article"
+    return ""
 
 
 def read(d):
@@ -358,10 +361,10 @@ PULL_DEPTH = 4
 def pulled(path):
     """The files the source at `path` pulls in -- an image, a sub-file, a
     bibliography -- that exist inside its own directory, following sub-files
-    of sub-files. An overhaul that adds one beside
-    the deck has End commit it with the source that names it. Commented-out
-    LaTeX pulls nothing. A write-up source's `<stem>-formal.tex` is not
-    pulled: it is built from the source, not read by it."""
+    of sub-files. A revision that adds one beside the document has End commit
+    it with the source that names it. Commented-out LaTeX pulls nothing. A
+    write-up source's `<stem>-formal.tex` is not pulled: it is built from the
+    source, not read by it."""
     here = os.path.dirname(os.path.abspath(path))
     out, seen, todo = [], set(), [(os.path.abspath(path), 0)]
     while todo:

@@ -267,84 +267,6 @@ body { background: var(--paper); min-height: 100vh; min-height: 100dvh; }
 #newver-now { margin-left: auto; }
 .newver button.quiet { border-color: transparent; background: transparent; }
 
-/* DOCUMENTS ASKED FOR FROM THIS SESSION, in the chrome. Each row is the width
-   of the strip: a row somebody has to aim at on a tablet is one they stop
-   using. The quietest thing in the chrome: nothing is wrong, something is
-   being written or is ready. */
-.newsbar {
-  display: block;
-  padding: .55rem max(1rem, env(safe-area-inset-left)) .55rem max(1rem, env(safe-area-inset-right));
-  font-family: var(--ui);
-  border-bottom: 1px solid var(--rule);
-  background: color-mix(in srgb, var(--good) 11%, var(--paper));
-  animation: rise .25s ease-out both;
-}
-.newsbar-lead {
-  display: flex; align-items: center; gap: .5rem;
-  font-size: .7rem; text-transform: uppercase; letter-spacing: .07em;
-  color: var(--ink-2);
-}
-#news-lead { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#news-hide {
-  margin-left: auto; flex: none; font: inherit; font-size: .9rem; cursor: pointer;
-  line-height: 1; padding: .15rem .35rem; border-radius: .3rem;
-  border: 1px solid transparent; background: transparent; color: var(--ink-2);
-}
-/* The dot is the one thing on this strip somebody looks for rather than reads,
-   so it is the one thing that moves. */
-.news-dot {
-  flex: none; width: .5rem; height: .5rem; border-radius: 50%;
-  background: var(--good); animation: newspulse 2.4s ease-in-out infinite;
-}
-@keyframes newspulse { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
-@media (prefers-reduced-motion: reduce) {
-  .news-dot { animation: none; }
-}
-.news-row {
-  display: flex; align-items: baseline; gap: .55rem; width: 100%;
-  text-decoration: none;
-  margin-top: .35rem; text-align: left; cursor: pointer;
-  font: inherit; font-size: .86rem;
-  padding: .45rem .6rem; border-radius: .4rem;
-  border: 1px solid var(--rule); background: var(--paper); color: var(--ink);
-}
-/* Kept from taking the whole row, so the time and the arrow stay inside the
-   button that owns them. */
-.news-where {
-  font-weight: 700; flex: 0 1 auto; min-width: 0; max-width: 45%;
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-}
-.news-what { color: var(--ink-2); min-width: 0; overflow: hidden;
-             text-overflow: ellipsis; white-space: nowrap; }
-.news-when { margin-left: auto; flex: none; color: var(--ink-2); font-size: .76rem; }
-.news-go { flex: none; color: var(--ink-2); }
-
-/* A DOCUMENT ROW CARRIES ITS STATE as a pill, the only thing on it worth a
-   colour: `writing`, `done` or `failed`. The row wraps so a failed one can put
-   its reason on a second line. */
-.writeup-row { flex-wrap: wrap; }
-.writeup-state {
-  flex: none; font-size: .66rem; text-transform: uppercase; letter-spacing: .07em;
-  padding: .1rem .3rem; border-radius: .25rem;
-  border: 1px solid var(--rule); color: var(--ink-2);
-}
-.writeup-row[data-state="writing"] .writeup-state {
-  color: var(--good); border-color: color-mix(in srgb, var(--good) 45%, var(--rule));
-}
-.writeup-row[data-state="done"] .writeup-state {
-  color: var(--ask); border-color: color-mix(in srgb, var(--ask) 45%, var(--rule));
-}
-.writeup-row[data-state="failed"] .writeup-state {
-  color: var(--bad); border-color: color-mix(in srgb, var(--bad) 45%, var(--rule));
-}
-.writeup-row[data-state="failed"] {
-  border-color: color-mix(in srgb, var(--bad) 30%, var(--rule));
-}
-.writeup-why {
-  flex-basis: 100%; margin-top: .2rem;
-  font-size: .76rem; color: var(--bad);
-}
-
 .hwbar { background: color-mix(in srgb, var(--ask) 10%, var(--paper)); font-size: .82rem; }
 /* THE PROBLEM ON THEIR SCREEN (web/problem.js). In the chrome stack, so it
    never scrolls away; it wraps rather than scrolls, because a scroller inside
@@ -2017,8 +1939,6 @@ body.reading #calc, body.viewing #calc { z-index: 96; }
 #subjpick { left: max(.6rem, env(safe-area-inset-left)); right: auto; }
 .hdrmenu-note { margin: .3rem .4rem .1rem; font-size: .76rem; }
 .hdrmenu-note:empty { display: none; }
-#make-about { display: block; width: calc(100% - .4rem); margin: .2rem .2rem .35rem;
-              box-sizing: border-box; }
 #makemenu button:disabled { opacity: .5; }
 .subjpick-group { margin: .35rem .4rem .1rem; font-size: .7rem; letter-spacing: .08em;
                   text-transform: uppercase; color: var(--ink-3); }
@@ -2034,7 +1954,6 @@ body.reading #calc, body.viewing #calc { z-index: 96; }
                 margin-top: .3rem; padding-top: .3rem; }
 .subjpick-new button { flex: 1; }
 .subjpick-form { display: flex; flex-direction: column; gap: .35rem; padding: .3rem .2rem; }
-#make-about,
 .subjpick-form input {
   font: inherit; padding: .4rem .5rem; border-radius: .35rem;
   border: 1px solid var(--rule); background: var(--paper); color: var(--ink);

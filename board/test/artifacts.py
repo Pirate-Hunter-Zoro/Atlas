@@ -6,17 +6,15 @@
 Everything runs in a temp Atlas (`TUTORBOARD_COURSES`) with its own git
 repository and a temp trash.
 
-  * `create` makes `<subject>/docs/<slug>/doc.json` and reads "writing"; the
-    source plus `board build` reads "done"; a quiet session whose turn ended
-    with nothing built reads "failed".
-  * Type: a beamer `.tex` is a deck, another `.tex` an article, a `.md` a paper.
+  * `create` makes `<subject>/docs/<slug>/doc.json` and reads "writing"; a
+    quiet session whose turn ended with nothing built reads "failed".
+  * Type: a `.tex` is an article, a `.md` is Markdown.
   * The library lists artifacts first, legacy documents second with the ids
     they had before any doc.json existed, and `materials/*.pdf` last.
   * `delete` moves the directory to the trash, takes that document's ink keys
     and no other, and makes one commit.
   * `sessions.end` commits an in-place artifact that lists the session.
-  * The payload and `/library.json` build with `library.stamp` patched to raise,
-    and `writeups.waiting` judges an ask by its doc.json.
+  * The payload and `/library.json` build with `library.stamp` patched to raise.
 """
 
 import json
@@ -62,7 +60,7 @@ os.environ["TUTORBOARD_COURSES"] = base
 os.environ["TUTORBOARD_TRASH"] = trash
 os.environ.pop("TUTORBOARD_SESSION", None)
 
-from tutorboard import artifacts, gitops, paths, sessions, writeups   # noqa: E402
+from tutorboard import artifacts, gitops, paths, sessions   # noqa: E402
 from tutorboard.course import library                                 # noqa: E402
 from tutorboard.course import repo as course_repo                     # noqa: E402
 from tutorboard.server.routes import writing                          # noqa: E402
@@ -95,8 +93,6 @@ write(os.path.join(root, "materials", "reading.pdf"), b"%PDF-1.4\n%small\n")
 write(os.path.join(base, ".gitignore"), "/sessions/\n/courses/*/materials/\n.ink/\nlive/\n")
 git("add", "-A")
 git("commit", "-q", "-m", "fixture")
-
-ok_pandoc = bool(shutil.which("pandoc"))
 
 # ---------------------------------------------------------------------------
 # legacy ids, before any doc.json exists
@@ -136,22 +132,13 @@ time.sleep(1.1)
 write(src, "# Compactness, explained\n\nEvery open cover has a finite subcover.\n")
 check("a source with no build is still being written",
       artifacts.status(art["dir"]) == "writing")
-if ok_pandoc:
-    p = subprocess.run([sys.executable, BOARD, "build", src, "--format", "docx"],
-                       stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                       universal_newlines=True)
-    check("board build builds it", p.returncode == 0, p.stdout)
-    check("the source plus board build reads done",
-          artifacts.status(art["dir"]) == "done")
-else:
-    print("skip  pandoc is not installed; the build half of status is untested")
 
-check("type: a .md is a paper", art["type"] == "paper")
+check("type: a .md is Markdown", art["type"] == "markdown")
 write(os.path.join(again["dir"], again["source"]),
-      "\\documentclass[aspectratio=169]{beamer}\n\\title{Slides}\n")
-check("type: a beamer .tex is a deck",
-      artifacts.type_of(os.path.join(again["dir"], again["source"])) == "deck")
-check("type: another .tex is an article",
+      "\\documentclass{article}\n\\title{Compactness}\n")
+check("type: a .tex is an article",
+      artifacts.type_of(os.path.join(again["dir"], again["source"])) == "article")
+check("type: another .tex is an article too",
       artifacts.type_of(os.path.join(hw_dir, "ch01-homework.tex")) == "article")
 
 # failed: the asking session's turn is over, and nothing moved for QUIET.
@@ -271,7 +258,7 @@ check("an untracked artifact leaves without a commit",
       got["ok"] and not got["committed"] and commits() == n0)
 
 # ---------------------------------------------------------------------------
-# the payload, the route, and the strip
+# the payload and the route
 # ---------------------------------------------------------------------------
 from tutorboard.server import handler, hub, tikz            # noqa: E402
 from tutorboard.runner import service as runner_service  # noqa: E402
@@ -287,30 +274,13 @@ def refuse(*_a, **_k):
 library.stamp = refuse
 try:
     library.forget()
-    writeups.forget()
     status = library.status(repo)
     check("/library.json builds with library.stamp patched to raise",
           status["documents"] and status["subject"] == "courses/Topo")
-    wid = "t0042"
-    shown_art = artifacts.create(root, "A strip row", ext="md", base=base)
-    writeups.ask(repo, wid, "paper", "a strip row", doc_dir=shown_art["rel"])
     worker = tikz.TikzWorker(repo)
     board = hub.Hub(repo, worker)
-    rows = board.build().get("writeups") or []
-    check("the payload builds with library.stamp patched to raise, and the "
-          "strip reads the doc.json", len(rows) == 1 and rows[0]["state"] == "writing",
-          rows)
-    if ok_pandoc:
-        time.sleep(1.1)
-        s = os.path.join(shown_art["dir"], shown_art["source"])
-        write(s, "# A strip row\n")
-        subprocess.run([sys.executable, BOARD, "build", s, "--format", "docx"],
-                       stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
-        writeups.forget()
-        rows = writeups.waiting(repo) or []
-        check("built, the strip says done and names the document",
-              rows and rows[0]["state"] == "done" and rows[0]["doc"] == "a-strip-row",
-              rows)
+    board.build()
+    check("the payload builds with library.stamp patched to raise", True)
 finally:
     library.stamp = real_stamp
 

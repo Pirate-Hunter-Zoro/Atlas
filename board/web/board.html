@@ -45,7 +45,7 @@
     <span id="agent" class="agent" hidden></span>
   </div>
   <div class="bar-right">
-    <button id="btn-make" class="sess-ctl" type="button" title="a write-up, a deck or a paper from this session">make<span class="caret"> ▾</span></button>
+    <button id="btn-make" class="sess-ctl" type="button" title="compile this session's write-up">make<span class="caret"> ▾</span></button>
     <button id="btn-end" class="sess-ctl" type="button" title="end this session (tap twice)">end</button>
     <button id="btn-annotate" title="write on the lesson itself">✎<span class="bar-word"> annotate</span></button>
     <a id="btn-slate" href="/slate" title="write with the Apple Pencil">✎<span class="bar-word"> slate</span></a>
@@ -162,18 +162,6 @@
     inbox until it is up.</span>
 </div>
 
-<!-- DOCUMENTS ASKED FOR FROM THIS SESSION. The turn writing one is told to
-     write no card, so this strip is the only place it can be said that it is
-     being written and that it is there. In the chrome, never over the lesson. -->
-<div id="newsbar" class="newsbar" hidden>
-  <div class="newsbar-lead">
-    <span class="news-dot"></span>
-    <span id="news-lead">A document is being written</span>
-    <button id="news-hide" type="button" class="quiet" title="not now">✕</button>
-  </div>
-  <div id="writeup-list"></div>
-</div>
-
 <!-- New code has arrived, and taking it means reloading the page. Which is
      somebody's decision, not the app's: a reload landing unasked in the middle
      of a lesson is a white screen, a scroll position gone, and every card
@@ -200,16 +188,10 @@
      Out here it is a layer over the lesson, which is what a menu is. `board.js`
      hangs it under the bar and caps it against the VISIBLE viewport, which is
      the one measurement that survives a keyboard coming up or a pinch. -->
-<!-- MAKE: from this session. write-up builds the session's write-up now
-     (POST /hw/build); deck and paper ask for a new document (POST /artifact),
-     about the line above them, or about this session when it is empty. The
-     strip says when it is written. -->
+<!-- MAKE: from this session. write-up builds the session's course write-up
+     now (POST /hw/build). -->
 <div id="makemenu" class="barmenu hdrmenu" hidden>
-  <input id="make-about" type="text" autocomplete="off"
-         placeholder="about… (empty: this session)">
   <button id="make-writeup" type="button">write-up</button>
-  <button id="make-deck" type="button">deck</button>
-  <button id="make-paper" type="button">paper</button>
   <p id="make-said" class="hdrmenu-note muted"></p>
 </div>
 
@@ -278,12 +260,11 @@
   <button id="btn-export-hw" title="compile the problem set you are writing up, and keep it in the repository">⇩  export the written-up homework</button>
   <!-- AND EVERY DOCUMENT THIS WORKSPACE HAS WRITTEN, which is a different list
        from the two above. Those are the two the BOARD makes -- the exported
-       lesson and the compiled write-up. This is the papers and the decks
-       themselves, grouped as documents rather than files, with a way to say
-       what is wrong with one. It is a page rather than a panel because
-       feedback written from it must not touch the lesson somebody else is
-       mid-proof in. -->
-  <button id="btn-library" title="every paper and deck in this workspace, every figure and table a job wrote, and feedback on one">▤  library · papers, decks &amp; results</button>
+       lesson and the compiled write-up. This is the documents themselves,
+       grouped as documents rather than files, with a way to say what is wrong
+       with one. It is a page rather than a panel because feedback written from
+       it must not touch the lesson somebody else is mid-proof in. -->
+  <button id="btn-library" title="every document in this workspace, every figure and table a job wrote, and feedback on one">▤  library · documents &amp; results</button>
   <!-- WHAT THE BOARD ACTUALLY DID, because a rendering fault cannot be reported
        in prose. Two of them have now been diagnosed from a sentence and one of
        those diagnoses was wrong: there was no way to see whether a card typed,

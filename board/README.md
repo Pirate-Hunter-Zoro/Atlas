@@ -63,7 +63,7 @@ A server started by hand or by a test sets neither variable, so it never pulls t
 | `tutorboard/lesson/` | cards, inbox, slate, turns, uploads, the save |
 | `tutorboard/course/` | a subject on disk: config, Repo, homework, library, reader pages, ledger, burn, book (the textbook index) |
 | `tutorboard/agents/` | the DeepSeek recipe, usage and cost, `board doctor`, speech |
-| `tutorboard/` (top level) | sessions, subjects, artifacts, memo, mode, brief, sense, build, writeups, sync, code, gitops, audit |
+| `tutorboard/` (top level) | sessions, subjects, artifacts, memo, mode, brief, sense, build, sync, code, gitops, audit |
 | `web/` | home, board, slate and library pages; reader; ink; `sw.js`; vendored KaTeX and math.js |
 | `tex/` | `board-macros.tex` (generated from `web/macros.js` by `tools/sync-macros.py`) and the write-up template |
 | `scripts/` | install, ship, save-and-push |
@@ -145,7 +145,7 @@ enters it. `board brief` and `board recap` print the same text.
 **Uploads** land in the session's `uploads/` with a non-waking line. The tutor files them into
 the bound subject with `board file`, `materials/` by default, and their ink follows.
 
-**Non-session asks** (library feedback, Make from home) go to the newest open session bound
+**Non-session asks** (library feedback) go to the newest open session bound
 to the target subject, else to a new session bound to it.
 
 ## Subjects
@@ -220,15 +220,14 @@ no marker file.
 ## Artifacts and documents
 
 An **artifact** is a directory holding `doc.json` = {title, source, sessions, asked_at}
-(`artifacts.py`). Its type comes from the source's extension and document class; its status
-(writing, done, failed) from mtimes. New ones live at `<subject>/docs/<slug>/`. An existing
-tree gets a `doc.json` written in place, so its ids hold.
+(`artifacts.py`). Its type comes from the source's extension: a `.tex` is an article (a course
+write-up), a `.md` is Markdown (a canvas note or a project's documentation); its status
+(writing, done, failed) comes from mtimes. New ones live at `<subject>/docs/<slug>/`. An
+existing tree gets a `doc.json` written in place, so its ids hold.
 
-- **Build.** `board build <file>` is the only compiler: pdflatex for `.tex` (beamer or
-  article, detected), pandoc for `.md` to `.docx`, plus PDF when an engine exists. Output lands
-  beside the source. A beamer deck with an Overfull or Underfull box fails, its PDF written
-  and each box named by page and source line. Built PDFs are ignored; one already tracked
-  stays tracked, and End commits it rebuilt.
+- **Build.** `board build <file>` is the only compiler, and it takes a `.tex`: pdflatex
+  beside the source, twice and a third time when the log asks. Markdown is never built.
+  Built PDFs are ignored; one already tracked stays tracked, and End commits it rebuilt.
 - **Write-ups.** In teach mode every agreed answer goes in with `board writeup add`, and the
   PDF is rebuilt. A course's assigned set is the same artifact, written in place
   (`board writeup use hw04`). `board writeup pose <label>` comes first: it writes a missing
@@ -243,8 +242,8 @@ tree gets a `doc.json` written in place, so its ids hold.
   given typeset as `server/tikz.py`'s kind-`latex` figure, drawn under the ink and in the
   sent PNG, moved by the lasso, rubbed out whole and undone like ink. Where an SVG would
   taint the canvas the slate draws the figure's dvipng PNG instead.
-- **Deck or paper.** The Make menu creates the `doc.json`; a `[writeup]` turn writes and
-  builds it.
+- **Project documentation is Markdown.** A project holds no write-up, no LaTeX and no PDF:
+  it documents itself in `README.md` and its other `.md` files.
 - **Reader.** One reader (`web/reader.js`) shows every PDF as page pictures drawn on the Mac.
   "Say what's wrong" files the marked pages as a round of the document's ledger and wakes a
   `[revise]` turn, which edits the source or writes `TUTOR.md`. The turn runs in the
@@ -283,8 +282,8 @@ tree gets a `doc.json` written in place, so its ids hold.
 
 - **Home** (`/`, `web/home.js`): open sessions, New session with New canvas beside it, the
   Tutor chooser, notices, a search, courses and projects most recently used first (each row
-  can make a deck or paper, or be deleted), the newest ten past sessions (an unbound one can be
-  sent to a subject, a canvas given to the tutor), the Annotate a PDF action,
+  can be deleted), the newest ten past sessions (an unbound one can be sent to a subject, a
+  canvas given to the tutor), the Annotate a PDF action,
   the sync health, settings. An open session can be hidden from Continue, and shown
   again, without being ended or deleted. A script that did not load shows a Retry
   line, and what breaks is posted to `/client-error`.

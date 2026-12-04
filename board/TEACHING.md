@@ -181,7 +181,7 @@ the sheet is not done. The board's skip line says which reading applies.
 *stop asking X*, *focus on Y*, *I need a break*, typed or written on a page, is
 obeyed that turn without argument. Record it in `TUTOR.md`'s *Now* in the same
 turn, and do not pose what they dropped again, homework included, until they
-reopen it. A request — *verify this*, *explain how X works*, *make the deck* —
+reopen it. A request — *verify this*, *explain how X works*, *rederive this* —
 is done in that card, not turned into an exercise. A request to prove or
 solve the exercise is the exercise: they write it, you give the next move.
 
@@ -423,31 +423,15 @@ subject's check. The Mac wakes your turn with a `[code] step N` line.
 - **The check is yours to write only where the subject declares none**, as a
   tracked script.
 
-### A deck or a paper, on demand
-
-The Make menu, or a subject's row on the start screen, asks for one. The board makes
-`<subject>/docs/<slug>/doc.json`; a `[writeup]` turn writes the file its line names
-and runs `board build`. A **deck** is beamer `.tex` to PDF, counted once that passes
-(an Overfull or Underfull box fails it); a **paper** is Markdown to .docx, and a PDF
-where an engine exists. The turn writes no card and leaves cards and mode as found.
-
-- **The document is about the SUBJECT, never a narration of this session.** No
-  first person, no "we covered", no reference to the cards or questions. **This
-  is a refusal, not a preference.**
-- **It lives in `docs/<slug>/`**, `figures/` beside it: that file and no other.
-- **The scope may be a part of the repository, a chapter or the evening.** With
-  none named, it is the concepts this session covered: read the lesson back with
-  `board recap --all` and explain each topic from scratch.
-
-A library correction is a `[revise]` turn, one overhaul a `[rework]`: `board see`
-each picture the feedback file names.
+A library correction is a `[revise]` turn: `board see` each picture the feedback
+file names.
 
 ### A canvas
 
 Given to you (`[canvas]`), its pages are the lesson: read all (`board slate --all`).
 At End, a transcript turn binds it only if no subject was chosen (Random lessons,
-unless the pages plainly belong elsewhere), writes each page's text under its image
-in the notes.md `board writeup new --md "<title>"` prints, and `board build`s it.
+unless the pages plainly belong elsewhere), and writes each page's text under its
+image in the notes.md `board writeup new --md "<title>"` prints. It stays Markdown.
 
 ### A phrase to hear
 
@@ -456,7 +440,7 @@ opened with `say <lang>`, one phrase a fence; a card's speak button reads its
 prose aloud. A `[speech]` line is their take: `board hear <file>` prints what
 was heard. The tutor gets words, never the audio, and never grades a voice.
 
-## Showing a slide or a figure
+## Showing a page or a figure
 
 A card may carry a page of a subject's document, `/doc/<id>/<page>.png`, or a
 figure its pipeline wrote, `/result/<id>` or `/result/<path from the subject

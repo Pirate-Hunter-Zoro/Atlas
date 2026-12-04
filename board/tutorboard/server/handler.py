@@ -73,7 +73,6 @@ UNPREFIXED = (
     ("GET", "/library/marked/*", "subject"),
     ("POST", "/annotate/burn", "subject"),
     ("POST", "/doc/delete", "subject"),
-    ("POST", "/artifact", "subject"),
     ("GET", "/materials.json", "subject"),
     ("GET", "/textbook.json", "subject"),
     ("POST", "/material/delete", "subject"),
@@ -96,7 +95,7 @@ UNPREFIXED = (
 # answer. A coding step reopens it (`sessions.reopen`).
 ENDED_REFUSES = ("/say", "/slate/save", "/text/save", "/handover", "/session",
                  "/mode", "/bind", "/problem", "/upload", "/fetch", "/file",
-                 "/annotate/save", "/annotate/burn", "/artifact", "/textbook",
+                 "/annotate/save", "/annotate/burn", "/textbook",
                  "/speech/say")
 
 # The route classes UNPREFIXED names. A cross-subject one is 404 under

@@ -62,7 +62,8 @@ FORMAL_HEADER = ("% board-engine: pdflatex\n"
                  "\\usepackage{formal}\n")
 
 # A project holds no write-up; every entry into one says so.
-PROJECT_REFUSAL = "writeups are for courses only; a project holds no writeup"
+PROJECT_REFUSAL = ("writeups are for courses only; a project holds no writeup. "
+                   "A project documents itself in Markdown, in README.md")
 
 
 # ---------------------------------------------------------------------------

@@ -19,8 +19,8 @@ repository and a temp trash. Nothing touches the real `sessions/`.
     and End commits the set.
   * A build failure is in the payload the board's banner paints, LaTeX error
     and all.
-  * An Arena-Lab teach brief names `board writeup`; a do brief carries no
-    write-up rule.
+  * An Arena-Lab teach brief names no write-up, since a project gets none; a
+    do brief carries no write-up rule either.
   * The old scaffold is gone: one template, no course templates.
 """
 
@@ -362,8 +362,8 @@ A fixed statement.
     s3 = sessions.new("Two pointers", base=base)
     sessions.bind(s3["id"], "%s/Arena-Lab" % (algo_parent or "projects"), base=base)
     taught = brief.briefing(sessions.repo(s3["id"], base), sense)
-    check("an Arena-Lab teach brief names board writeup",
-          "board writeup add <label>" in taught and "writeup: none yet" in taught)
+    check("an Arena-Lab teach brief names no writeup, since a project gets none",
+          "board writeup add <label>" not in taught and "writeup:" not in taught)
     from tutorboard import mode as session_mode                    # noqa: E402
     session_mode.set_mode(sessions.repo(s3["id"], base), "do", "test")
     done = brief.briefing(sessions.repo(s3["id"], base), sense)

@@ -345,8 +345,6 @@ DRIVE = {
         ("/library/feedback", {"document": "{doc}", "text": "fix {mark}"}, OK)]),
     ("POST", "/doc/delete", "library"): ("subject", [
         ("/doc/delete", {"id": "nope"}, (404,))]),
-    ("POST", "/artifact", "library"): ("subject", [
-        ("/artifact", {"make": "paper", "about": "{mark}"}, OK, OK, REFUSED)]),
     ("GET", "/materials.json", "library"): ("subject", [("/materials.json", None, OK)]),
     ("POST", "/material/delete", "library"): ("subject", [
         ("/material/delete", {"name": "nope.pdf"}, (404,)),
@@ -354,8 +352,6 @@ DRIVE = {
     ("GET", "/library/marked/", "library"): ("subject", [
         ("/library/marked/nope/x.pdf", None, (404,)),
         ("/library/marked/{doc}/..%2Fnotes.pdf", None, (404,))]),
-    ("POST", "/writeup/seen", "library"): ("session", [
-        ("/writeup/seen", {"id": "t0001"}, OK)]),
     # machines
     ("GET", "/sync.json", "machines"): ("atlas", [("/sync.json", None, OK)]),
     ("POST", "/seen", "machines"): ("session", [("/seen", {}, OK)]),
@@ -657,30 +653,6 @@ status, _, grew = landed("POST", "/s/%s/library/feedback" % SID["B"],
                          {"document": DOC["B"], "text": "a note from B's board"})
 check("library feedback from a session's own board lands in that session",
       status == 200 and only(grew, DIR["B"], "[revise]"))
-status, _, grew = landed("POST", "/artifact?subject=" + SUBJECT["B"],
-                         {"make": "deck", "about": "a deck from home"})
-check("a deck asked for from a subject's row lands in its subject's session",
-      status == 200 and only(grew, DIR["B"], "[writeup]"))
-status, _, grew = landed("POST", "/artifact?subject=" + LONE,
-                         {"make": "paper", "about": "nobody is here"})
-made = [r for r in sessions.all(atlas) if r["subject"] == LONE]
-check("an ask of a course with no open session opens one bound to it, titled for it",
-      status == 200 and len(made) == 1
-      and (made[0].get("title") or "").startswith("Gamma: ")
-      and list(grew) == [sessions.path(made[0]["id"], atlas)])
-
-# A project has no tutor session to route to, so a project's row asks on the
-# project's own workspace: the server refuses before anything is made.
-had = set(r["id"] for r in sessions.all(atlas))
-status, reply, wrote, calls = drive_one(
-    "POST", "/artifact?subject=" + PROJECT,
-    {"make": "paper", "about": "a project holds none"}, "A")
-check("a write-up asked for on a project is refused with the CLI's sentence",
-      status == 400 and json.loads(reply.decode("utf-8")).get("error")
-      == "writeups are for courses only; a project holds no writeup")
-check("and writes no file anywhere, opens no session and queues no turn",
-      not wrote and not calls and set(r["id"] for r in sessions.all(atlas)) == had)
-
 # An unbound session keeps document ink in its own annotations.
 loose = sessions.new("unbound", base=atlas, now=1.7e9 + 6)
 before = snapshot()
