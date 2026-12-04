@@ -9,15 +9,13 @@
 
 ## Now
 
-hw05, Chapters 5 and 8 sheet, sheet order: 5.1, 5.2, 5.4, 5.6, 5.15, 5.21, 8.3, 8.13. 5.2* and 8.12* dropped. Set: homework/hw05/hw05.tex. Sheet PDF: homework/hw05/assignment/Prob.Homework5.pdf, out of git.
+hw06, Homework VI on Chapter 9 (Reliability Theory): one problem, parts (a)-(h) in sheet order. Sheet: homework/hw06/assignment/Prob.Homework6.pdf (out of git). Set: homework/hw06/hw06.tex, label `1`, posed in full, solution region empty. Notebook: sessions/20261204-082623/uploads/reliability_explorer.HW-VI.nb.
 
-THE SHEET IS DONE, all eight written up, nothing outstanding, nothing owed. No direction given on what comes next; wait for the owner.
-
-Card 0040 put the literal answer into 5.4(b): the region had only the triple count, and now ends on a boxed $\Pr=\tfrac{1}{27}$ after their sentence. Card 0039 fixed two overflowing displays the owner spotted: 5.4(c)'s chained equality was clipped off the paper, 5.21's integral chain reached both margins. Both now break into aligned lines inside the text block; mathematics untouched. hw05.pdf rebuilds clean at 5 pages. The set lists 5.4 first in the tex, though 5.1 is first on the sheet.
-
-8.13: their setup is theirs -- idle-server state, cyclic balance (pi2+pi3)mu1=pi1(mu2+mu3), normalization, A (4x3, first three rows rank 2), b=(0,0,0,1). At their request I solved it: pi_i = mu_i/(mu1+mu2+mu3). At their later request (card 0038) the Mathematica code solves the FULL 4x3 Ax=b with LinearSolve, no row dropped, and shows both outputs: the pi vector and the residual {0,0,0,0}. Full system is consistent, so least squares is exact; verified on several exact-fraction triples. Region prose and code updated; hw05.pdf rebuilds clean at 5 pages. Page filed as handwritten/hw05-8.13.png.
+On part (a). Card 0001 asks for subsystem A's minimal path sets (rung 1); A is the notebook's systemParallelOfSeries[2,2]. Next rung: the bridge B's path sets, then re-pose (a) to assemble the whole list. The whole system is A in series with B. Verified by exact enumeration: 8 minimal path sets, {1,2} or {3,4} unioned with each of {5,6},{7,8},{5,8,9},{6,7,9}; 8 minimal cut sets, A's {1,3},{1,4},{2,3},{2,4} plus B's {5,7},{6,8},{5,8,9},{6,7,9}. The notebook's systemBridge uses a different numbering (bridge = component 3): paths {1,4},{2,5},{1,3,5},{2,3,4}.
 
 ## Open decisions
+
+- Homework VI part (g) prints $p(t)=\lambda e^{-\lambda t}$. That gives $p(0)=0.01$ and decreases, so $r(p(t))$ stays far below $1/2$ and (h) has no solution. Likely intended $e^{-\lambda t}$. Confirm when reaching (g) rather than silently changing the sheet.
 
 ## Done recently
 

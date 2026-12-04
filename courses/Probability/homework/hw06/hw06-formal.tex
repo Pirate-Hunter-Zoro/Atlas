@@ -1,0 +1,39 @@
+% board-engine: pdflatex
+\documentclass[11pt]{article}
+\usepackage{formal}
+\title{Homework 06}
+\author{Mikey Ferguson}
+\date{\today}
+
+\begin{document}
+\maketitle
+\problemnav
+
+% One problem/solution pair per question, in the order the sheet or the
+% session posed them.
+
+\begin{problem}{1}
+Consider the two-component system shown on the sheet. Subsystem A is two series pairs in parallel: branch $C_1$--$C_2$ beside branch $C_3$--$C_4$. Subsystem B is a bridge on $C_5,\ldots,C_9$: $C_5$ and $C_7$ leave the input node, $C_6$ and $C_8$ enter the output node, and $C_9$ joins the middle of the upper rail to the middle of the lower rail. Subsystem A is in series with subsystem B, from the input to the output.
+
+You may use the supplied Mathematica notebook, but put all of your work at the end.
+
+(a) Provide a complete list of minimal path sets. You do not need to name them $C_1,C_2,\ldots$; you can just use the numbers $1,2,\ldots$.
+
+(b) Provide a complete list of minimal cut sets.
+
+(c) Determine a formula for $\phi(p)$ and make a plot. (Do not expand the formula; leave it as a product.)
+
+(d) Determine a value of $p$ so that the probability of failure is less than $.01$.
+
+(e) Letting $p_i=p$ be constant, determine a formula for the Esary--Proschan bounds for $r(p)$.
+
+(f) Compare these upper and lower bounds with $r(p)$ for $p=.9$.
+
+(g) For $p(t)=\lambda e^{-\lambda t}$ with $\lambda=.01$, make a graph of $r(p(t))$.
+
+(h) Determine the time $t$ at which the probability of failure is $1/2$.
+\end{problem}
+% ===== SOLUTION 1 =====
+% ===== END SOLUTION 1 =====
+
+\end{document}
