@@ -9,9 +9,13 @@
 
 ## Now
 
-hw06, Homework VI on Chapter 9 (Reliability Theory): one problem, parts (a)-(h) in sheet order. Sheet: homework/hw06/assignment/Prob.Homework6.pdf (out of git). Set: homework/hw06/hw06.tex, label `1`, posed in full, solution region empty. Notebook: sessions/20261204-082623/uploads/reliability_explorer.HW-VI.nb.
+hw06, Homework VI on Chapter 9 (Reliability Theory): one problem, parts (a)-(h) in sheet order. Sheet: homework/hw06/assignment/Prob.Homework6.pdf (out of git). Set: homework/hw06/hw06.tex, label `1`. Notebook: sessions/20261204-082623/uploads/reliability_explorer.HW-VI.nb.
 
-On part (a). Card 0001 asks for subsystem A's minimal path sets (rung 1); A is the notebook's systemParallelOfSeries[2,2]. Next rung: the bridge B's path sets, then re-pose (a) to assemble the whole list. The whole system is A in series with B. Verified by exact enumeration: 8 minimal path sets, {1,2} or {3,4} unioned with each of {5,6},{7,8},{5,8,9},{6,7,9}; 8 minimal cut sets, A's {1,3},{1,4},{2,3},{2,4} plus B's {5,7},{6,8},{5,8,9},{6,7,9}. The notebook's systemBridge uses a different numbering (bridge = component 3): paths {1,4},{2,5},{1,3,5},{2,3,4}.
+System is A in series with B. A is two series pairs {1,2} and {3,4} in parallel. B is the bridge with edges 5=s-a, 6=a-t, 7=s-b, 8=b-t, 9=a-b.
+
+(a) and (b) are both complete and written into label 1 from t0008-r1; both PDFs built. Path sets: {1,2,7,8}, {1,2,5,6}, {1,2,5,8,9}, {1,2,6,7,9} and {3,4,7,8}, {3,4,5,6}, {3,4,5,8,9}, {3,4,6,7,9}. Cut sets: A's {1,3},{1,4},{2,3},{2,4} plus B's {5,7},{6,8},{5,8,9},{6,7,9}; series means the system's are exactly these eight. t0008-r1 gave B's cleaned list correctly.
+
+On (c): card 0009 asks for phi_A(p), subsystem A's reliability, left as a product. Plan for (c): phi = phi_A * phi_B by series and independence; phi_A = 1 - (1-p1 p2)(1-p3 p4), their step; then phi_B for the bridge; I draw the plot once the formula is fixed. Do not hand them the bridge formula.
 
 ## Open decisions
 
@@ -19,4 +23,4 @@ On part (a). Card 0001 asks for subsystem A's minimal path sets (rung 1); A is t
 
 ## Done recently
 
-Problem 76 closed at card 0031, written up from t0002-r22 (handwritten/hw04-76.png). Problem 60 closed at card 0027: the system was theirs, the solving was arithmetic at their request, both parts in the SOLUTION 60 region; page t0002-r19 is handwritten/hw04-60b.png, and the part (a) page t0002-r17 is handwritten/hw04-60.png. Problem 52 closed at card 0021. Exercise 34 transcribed in full at card 0017; exercise 14 from t0002-r5, and its region keeps the four TikZ diagrams credited to DeepSeek. 5.2 closed at card 0005, written up from t0003-r3 (handwritten/hw05-5.2.png). 5.1 was written up from t0003-r1 (handwritten/hw05-5.1.png).
+Problem 1(b) closed at card 0009 and written into label 1 with (a) from t0008-r1 (handwritten/hw06-1.png); both PDFs built. Problem 1(a) closed and written up from t0005-r1. Problem 76 closed at card 0031, written up from t0002-r22 (handwritten/hw04-76.png). Problem 60 closed at card 0027: the system was theirs, the solving was arithmetic at their request, both parts in the SOLUTION 60 region; page t0002-r19 is handwritten/hw04-60b.png, and the part (a) page t0002-r17 is handwritten/hw04-60.png. Problem 52 closed at card 0021. Exercise 34 transcribed in full at card 0017; exercise 14 from t0002-r5, and its region keeps the four TikZ diagrams credited to DeepSeek. 5.2 closed at card 0005, written up from t0003-r3 (handwritten/hw05-5.2.png). 5.1 was written up from t0003-r1 (handwritten/hw05-5.1.png).

@@ -34,6 +34,32 @@ You may use the supplied Mathematica notebook, but put all of your work at the e
 (h) Determine the time $t$ at which the probability of failure is $1/2$.
 \end{problem}
 % ===== SOLUTION 1 =====
+\boardplan{Goal: the complete minimal path sets (a) and the complete minimal cut sets (b) of the system, A in series with B.
+Route: A's sets, then B's sets, then the join. A path set is one path set of A together with one of B; a cut set is one cut set of A or one of B.}
+\textbf{(a) Minimal path sets.}
+\begin{enumerate}
+  \item Subsystem A, the two series branches $\{1,2\}$ and $\{3,4\}$ in parallel, has path sets $\{1,2\}$ and $\{3,4\}$.
+  \item Subsystem B, the bridge, has path sets $\{5,6\}$, $\{7,8\}$, $\{5,8,9\}$, $\{6,7,9\}$.
+  \item Joining each path set of A to each path set of B gives the eight minimal path sets
+    \[
+      \{1,2,7,8\},\quad \{1,2,5,6\},\quad \{1,2,5,8,9\},\quad \{1,2,6,7,9\},
+    \]
+    \[
+      \{3,4,7,8\},\quad \{3,4,5,6\},\quad \{3,4,5,8,9\},\quad \{3,4,6,7,9\}.
+    \]
+\end{enumerate}
+\textbf{(b) Minimal cut sets.}
+\begin{enumerate}
+  \item Subsystem A, the two series branches $\{1,2\}$ and $\{3,4\}$ in parallel, has minimal cut sets
+    \[
+      \{1,3\},\quad \{1,4\},\quad \{2,3\},\quad \{2,4\}.
+    \]
+  \item Subsystem B, the bridge, has minimal cut sets
+    \[
+      \{5,7\},\quad \{6,8\},\quad \{5,8,9\},\quad \{6,7,9\}.
+    \]
+  \item Because A and B are in series, any set that disconnects A or disconnects B disconnects the whole system. So the system's minimal cut sets are A's together with B's, all of the eight above.
+\end{enumerate}
 % ===== END SOLUTION 1 =====
 
 \end{document}
