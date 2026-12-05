@@ -13,9 +13,11 @@ hw06, Homework VI on Chapter 9 (Reliability Theory): one problem, parts (a)-(h) 
 
 System is A in series with B. A is two series pairs {1,2} and {3,4} in parallel. B is the bridge with edges 5=s-a, 6=a-t, 7=s-b, 8=b-t, 9=a-b.
 
-(a) and (b) are both complete and written into label 1 from t0008-r1; both PDFs built. Path sets: {1,2,7,8}, {1,2,5,6}, {1,2,5,8,9}, {1,2,6,7,9} and {3,4,7,8}, {3,4,5,6}, {3,4,5,8,9}, {3,4,6,7,9}. Cut sets: A's {1,3},{1,4},{2,3},{2,4} plus B's {5,7},{6,8},{5,8,9},{6,7,9}; series means the system's are exactly these eight. t0008-r1 gave B's cleaned list correctly.
+(a), (b) complete and written into label 1 (both PDFs built). Still on (c). phi_A = 1-(1-p1p2)(1-p3p4) correct. phi_B = p9 R(9 works)+(1-p9) R(9 fails), with R(9 fails)=1-(1-p5p6)(1-p7p8), correct. R(9 works) fixed at t0014 = [1-(1-p5)(1-p7)]·[1-(1-p6)(1-p8)], correct. Card 0015 asks them to assemble phi(p) = phi_A·phi_B as one factored product, substituting the three correct pieces. Do not hand the assembled formula. After phi confirmed: make the plot (a figure, mine to produce), then (d)-(h).
 
-On (c): card 0009 asks for phi_A(p), subsystem A's reliability, left as a product. Plan for (c): phi = phi_A * phi_B by series and independence; phi_A = 1 - (1-p1 p2)(1-p3 p4), their step; then phi_B for the bridge; I draw the plot once the formula is fixed. Do not hand them the bridge formula.
+## Open decisions
+
+- Homework VI part (g) prints $p(t)=\lambda e^{-\lambda t}$. That gives $p(0)=0.01$ and decreases, so $r(p(t))$ stays far below $1/2$ and (h) has no solution. Likely intended $e^{-\lambda t}$. Confirm when reaching (g) rather than silently changing the sheet.
 
 ## Open decisions
 

@@ -34,8 +34,9 @@ You may use the supplied Mathematica notebook, but put all of your work at the e
 (h) Determine the time $t$ at which the probability of failure is $1/2$.
 \end{problem}
 % ===== SOLUTION 1 =====
-\boardplan{Goal: the complete minimal path sets (a) and the complete minimal cut sets (b) of the system, A in series with B.
-Route: A's sets, then B's sets, then the join. A path set is one path set of A together with one of B; a cut set is one cut set of A or one of B.}
+\boardplan{Goal: the minimal path sets (a), the minimal cut sets (b), and the reliability formula $\phi(p)$ with its plot (c), for subsystem $A$ in series with subsystem $B$.
+Route: $A$'s path sets, then the bridge's, then the join; $A$'s cut sets together with the bridge's. Then $\phi_A$ for the series-parallel half, $\phi_B$ for the bridge by pivoting on edge $9$, and $\phi=\phi_A\,\phi_B$, left factored.}
+
 \textbf{(a) Minimal path sets.}
 \begin{enumerate}
   \item Subsystem A, the two series branches $\{1,2\}$ and $\{3,4\}$ in parallel, has path sets $\{1,2\}$ and $\{3,4\}$.
@@ -60,6 +61,43 @@ Route: A's sets, then B's sets, then the join. A path set is one path set of A t
     \]
   \item Because A and B are in series, any set that disconnects A or disconnects B disconnects the whole system. So the system's minimal cut sets are A's together with B's, all of the eight above.
 \end{enumerate}
+
+\textbf{(c) Reliability formula and plot.}
+\begin{enumerate}
+  \item Subsystem $A$ is its two series branches in parallel, so
+    \[ \phi_A = 1-(1-p_1p_2)(1-p_3p_4). \]
+  \item Pivot the bridge $B$ on edge $9$. With edge $9$ failed, the bridge is two series branches in parallel,
+    \[ R(9\text{ fails}) = 1-(1-p_5p_6)(1-p_7p_8). \]
+  \item With edge $9$ working, nodes $a$ and $b$ are joined, so each side is a parallel pair and the two sides are in series,
+    \[ R(9\text{ works}) = \bigl[1-(1-p_5)(1-p_7)\bigr]\bigl[1-(1-p_6)(1-p_8)\bigr]. \]
+  \item Edge $9$ is working with probability $p_9$ and failed otherwise, so total probability gives the bridge, and $A$ in series with $B$ gives the product, left unexpanded as the sheet asks:
+    \begin{align*}
+      \phi(p) = \phi_A\,\phi_B
+      &= \bigl[1-(1-p_1p_2)(1-p_3p_4)\bigr] \\
+      &\quad\times\Bigl\{p_9\bigl[1-(1-p_5)(1-p_7)\bigr]\bigl[1-(1-p_6)(1-p_8)\bigr] \\
+      &\quad\qquad + (1-p_9)\bigl[1-(1-p_5p_6)(1-p_7p_8)\bigr]\Bigr\}.
+    \end{align*}
+  \item With every component at the common probability $p$, this becomes
+    \[
+      \phi(p) = \bigl[1-(1-p^2)^2\bigr]\Bigl\{p\,(2p-p^2)^2 + (1-p)\bigl[1-(1-p^2)^2\bigr]\Bigr\},
+    \]
+    rising from $0$ at $p=0$ to $1$ at $p=1$. The plot follows.
+\end{enumerate}
+\begin{center}
+\begin{tikzpicture}[x=8cm,y=7cm]
+  \foreach \t in {0.2,0.4,0.6,0.8} {
+    \draw[gray!25] (\t,0) -- (\t,1);
+    \draw[gray!25] (0,\t) -- (1,\t);
+  }
+  \draw[->] (0,0) -- (1.07,0) node[right] {$p$};
+  \draw[->] (0,0) -- (0,1.07) node[above] {$\phi(p)$};
+  \foreach \t in {0.2,0.4,0.6,0.8,1.0} {
+    \draw (\t,0.012) -- (\t,-0.012) node[below,font=\scriptsize] {$\t$};
+    \draw (0.012,\t) -- (-0.012,\t) node[left,font=\scriptsize] {$\t$};
+  }
+  \draw[very thick,blue] plot coordinates { (0.000,0.0000) (0.020,0.0000) (0.040,0.0000) (0.060,0.0001) (0.080,0.0002) (0.100,0.0004) (0.120,0.0009) (0.140,0.0017) (0.160,0.0028) (0.180,0.0046) (0.200,0.0069) (0.220,0.0101) (0.240,0.0143) (0.260,0.0196) (0.280,0.0261) (0.300,0.0341) (0.320,0.0436) (0.340,0.0549) (0.360,0.0680) (0.380,0.0831) (0.400,0.1002) (0.420,0.1195) (0.440,0.1410) (0.460,0.1647) (0.480,0.1906) (0.500,0.2188) (0.520,0.2490) (0.540,0.2814) (0.560,0.3156) (0.580,0.3517) (0.600,0.3894) (0.620,0.4284) (0.640,0.4686) (0.660,0.5097) (0.680,0.5513) (0.700,0.5931) (0.720,0.6349) (0.740,0.6761) (0.760,0.7165) (0.780,0.7557) (0.800,0.7932) (0.820,0.8288) (0.840,0.8619) (0.860,0.8922) (0.880,0.9194) (0.900,0.9432) (0.920,0.9631) (0.940,0.9790) (0.960,0.9906) (0.980,0.9976) (1.000,1.0000) };
+\end{tikzpicture}
+\end{center}
 % ===== END SOLUTION 1 =====
 
 \end{document}
