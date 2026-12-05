@@ -13,7 +13,11 @@ hw06, Homework VI on Chapter 9 (Reliability Theory): one problem, parts (a)-(h) 
 
 System is A in series with B. A is two series pairs {1,2} and {3,4} in parallel. B is the bridge with edges 5=s-a, 6=a-t, 7=s-b, 8=b-t, 9=a-b.
 
-(a), (b) complete and written into label 1 (both PDFs built). Still on (c). phi_A = 1-(1-p1p2)(1-p3p4) correct. phi_B = p9 R(9 works)+(1-p9) R(9 fails), with R(9 fails)=1-(1-p5p6)(1-p7p8), correct. R(9 works) fixed at t0014 = [1-(1-p5)(1-p7)]·[1-(1-p6)(1-p8)], correct. Card 0015 asks them to assemble phi(p) = phi_A·phi_B as one factored product, substituting the three correct pieces. Do not hand the assembled formula. After phi confirmed: make the plot (a figure, mine to produce), then (d)-(h).
+(a)-(d) complete and written into label 1; accessible and formal PDFs both build. (c) and the (d) assembly were mine at their direction; pieces and (a),(b) theirs. (c) plot is inline TikZ (51 points).
+
+(d): root of r(p)=.99 is p≈0.95882, so every p in (0.95882,1] keeps failure under .01; r(0.96)=0.99056. Written into (d) with the FindRoot code.
+
+(e) Esary–Proschan bounds of book eq. 9.13 at constant p. At card 0020 they wrote the bound pair correctly and asked for the set sizes. I gave the counts (verified by enumeration): path sets eight, four of size 4 and four of size 5; cut sets eight, six of size 2 and two of size 3. Re-posed writing the upper bound 1 - prod(1 - p^{|A_i|}) as 1 minus a product of two powers. Awaiting that product, then the lower bound from the cut sets; parts 1(f)-(h) remain.
 
 ## Open decisions
 
@@ -25,4 +29,6 @@ System is A in series with B. A is two series pairs {1,2} and {3,4} in parallel.
 
 ## Done recently
 
-Problem 1(b) closed at card 0009 and written into label 1 with (a) from t0008-r1 (handwritten/hw06-1.png); both PDFs built. Problem 1(a) closed and written up from t0005-r1. Problem 76 closed at card 0031, written up from t0002-r22 (handwritten/hw04-76.png). Problem 60 closed at card 0027: the system was theirs, the solving was arithmetic at their request, both parts in the SOLUTION 60 region; page t0002-r19 is handwritten/hw04-60b.png, and the part (a) page t0002-r17 is handwritten/hw04-60.png. Problem 52 closed at card 0021. Exercise 34 transcribed in full at card 0017; exercise 14 from t0002-r5, and its region keeps the four TikZ diagrams credited to DeepSeek. 5.2 closed at card 0005, written up from t0003-r3 (handwritten/hw05-5.2.png). 5.1 was written up from t0003-r1 (handwritten/hw05-5.1.png).
+Problem 1(d) closed at card 0018: they chose Mathematica, the root of r(p)=.99 is p≈0.95882, p in (0.95882,1] suffices, r(0.96)=0.99056; written into label 1 at their "write it up", page t0017-r1 now filed as handwritten/hw06-1.png. Both PDFs built.
+
+Problem 1(c) closed at card 0015 and written into label 1 with (a),(b); the assembly was delegated to me at t0015, so it is mine at their direction. Problem 1(b) closed at card 0009 and written into label 1 with (a) from t0008-r1. Problem 1(a) closed and written up from t0005-r1. Problem 76 closed at card 0031, written up from t0002-r22 (handwritten/hw04-76.png). Problem 60 closed at card 0027: the system was theirs, the solving was arithmetic at their request, both parts in the SOLUTION 60 region; page t0002-r19 is handwritten/hw04-60b.png, and the part (a) page t0002-r17 is handwritten/hw04-60.png. Problem 52 closed at card 0021. Exercise 34 transcribed in full at card 0017; exercise 14 from t0002-r5, and its region keeps the four TikZ diagrams credited to DeepSeek. 5.2 closed at card 0005, written up from t0003-r3 (handwritten/hw05-5.2.png). 5.1 was written up from t0003-r1 (handwritten/hw05-5.1.png).

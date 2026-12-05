@@ -34,8 +34,8 @@ You may use the supplied Mathematica notebook, but put all of your work at the e
 (h) Determine the time $t$ at which the probability of failure is $1/2$.
 \end{problem}
 % ===== SOLUTION 1 =====
-\boardplan{Goal: the minimal path sets (a), the minimal cut sets (b), and the reliability formula $\phi(p)$ with its plot (c), for subsystem $A$ in series with subsystem $B$.
-Route: $A$'s path sets, then the bridge's, then the join; $A$'s cut sets together with the bridge's. Then $\phi_A$ for the series-parallel half, $\phi_B$ for the bridge by pivoting on edge $9$, and $\phi=\phi_A\,\phi_B$, left factored.}
+\boardplan{Goal: the minimal path sets (a), the minimal cut sets (b), the reliability formula $\phi(p)$ with its plot (c), and (d) the value of $p$ that pushes failure below $.01$.
+Route: $A$'s path sets, then the bridge's, then the join; $A$'s cut sets together with the bridge's. Then $\phi_A$ for the series-parallel half, $\phi_B$ for the bridge by pivoting on edge $9$, and $\phi=\phi_A\,\phi_B$, left factored. In (d), solve $\phi(p)=.99$ for the threshold in $p$, then name any value above it.}
 
 \textbf{(a) Minimal path sets.}
 \begin{enumerate}
@@ -98,6 +98,20 @@ Route: $A$'s path sets, then the bridge's, then the join; $A$'s cut sets togethe
   \draw[very thick,blue] plot coordinates { (0.000,0.0000) (0.020,0.0000) (0.040,0.0000) (0.060,0.0001) (0.080,0.0002) (0.100,0.0004) (0.120,0.0009) (0.140,0.0017) (0.160,0.0028) (0.180,0.0046) (0.200,0.0069) (0.220,0.0101) (0.240,0.0143) (0.260,0.0196) (0.280,0.0261) (0.300,0.0341) (0.320,0.0436) (0.340,0.0549) (0.360,0.0680) (0.380,0.0831) (0.400,0.1002) (0.420,0.1195) (0.440,0.1410) (0.460,0.1647) (0.480,0.1906) (0.500,0.2188) (0.520,0.2490) (0.540,0.2814) (0.560,0.3156) (0.580,0.3517) (0.600,0.3894) (0.620,0.4284) (0.640,0.4686) (0.660,0.5097) (0.680,0.5513) (0.700,0.5931) (0.720,0.6349) (0.740,0.6761) (0.760,0.7165) (0.780,0.7557) (0.800,0.7932) (0.820,0.8288) (0.840,0.8619) (0.860,0.8922) (0.880,0.9194) (0.900,0.9432) (0.920,0.9631) (0.940,0.9790) (0.960,0.9906) (0.980,0.9976) (1.000,1.0000) };
 \end{tikzpicture}
 \end{center}
+\textbf{(d) A value of $p$ with failure below $.01$.}
+\begin{enumerate}
+  \item Failure is $1-r(p)$, so failure below $.01$ is $r(p)>.99$. With every $p_i=p$ the reliability is
+    \[
+      r(p)=(2p^2-p^4)(2p^2+2p^3-5p^4+2p^5),
+    \]
+    which is $0$ at $p=0$, $1$ at $p=1$, and increasing on $[0,1]$, so $r(p)=.99$ has one root and the condition holds exactly to its right.
+  \item Mathematica returns that root, the lowest $p$ that works, from the notebook call
+\begin{verbatim}
+r[p_] := (2 p^2 - p^4) (2 p^2 + 2 p^3 - 5 p^4 + 2 p^5)
+FindRoot[r[p] == 0.99, {p, 0.96}]
+\end{verbatim}
+  \item This gives $p\approx0.95882$. Hence every $p\in(0.95882,\,1]$ keeps failure below $.01$. For one value, $r(0.96)=0.99056>.99$, so $p=0.96$ works.
+\end{enumerate}
 % ===== END SOLUTION 1 =====
 
 \end{document}
