@@ -48,7 +48,7 @@ You may use the supplied Mathematica notebook, but put all of your work at the e
 \end{problem}
 % ===== SOLUTION 1 =====
 \boardplan{Goal: the minimal path sets (a), the minimal cut sets (b), the reliability formula $\phi(p)$ with its plot (c), and (d) the value of $p$ that pushes failure below $.01$.
-Route: $A$'s path sets, then the bridge's, then the join; $A$'s cut sets together with the bridge's. Then $\phi_A$ for the series-parallel half, $\phi_B$ for the bridge by pivoting on edge $9$, and $\phi=\phi_A\,\phi_B$, left factored. In (d), solve $\phi(p)=.99$ for the threshold in $p$, then name any value above it.}
+Route: $A$'s path sets, then the bridge's, then the join; $A$'s cut sets together with the bridge's. Then $\phi_A$ for the series-parallel half, $\phi_B$ for the bridge by pivoting on edge $9$, and $\phi=\phi_A\,\phi_B$, left factored. In (d), solve $\phi(p)=.99$ for the threshold in $p$, then name any value above it. Parts (e)--(h): the Esary--Proschan path and cut products bracket $r(p)$ at $p=.9$, and with the component reliability $p(t)=e^{-.01t}$ the composed $r(p(t))$ is graphed and set to $1/2$ to get the failure-half time.}
 
 \textbf{(a) Minimal path sets.}
 \begin{enumerate}
@@ -124,6 +124,65 @@ r[p_] := (2 p^2 - p^4) (2 p^2 + 2 p^3 - 5 p^4 + 2 p^5)
 FindRoot[r[p] == 0.99, {p, 0.96}]
 \end{verbatim}
   \item This gives $p\approx0.95882$. Hence every $p\in(0.95882,\,1]$ keeps failure below $.01$. For one value, $r(0.96)=0.99056>.99$, so $p=0.96$ works.
+\end{enumerate}
+
+\textbf{(e) Esary--Proschan bounds.}
+\begin{enumerate}
+  \item With every $p_i=p$ equal and $q=1-p$, the Esary--Proschan bounds are
+    \[
+      \prod_i\Bigl[1-\prod_{j\in C_i} q_j\Bigr] \;\le\; r(p) \;\le\; 1-\prod_i\Bigl[1-\prod_{j\in A_i} p_j\Bigr].
+    \]
+  \item By (a) the eight minimal path sets are four of size $4$ and four of size $5$, so the upper-bound product is
+    \[
+      1-(1-p^4)^4(1-p^5)^4.
+    \]
+  \item By (b) the eight minimal cut sets are six of size $2$ and two of size $3$, so each lower-bound factor is $1-q^2$ or $1-q^3$, giving
+    \[
+      \bigl(1-q^2\bigr)^6\bigl(1-q^3\bigr)^2=\bigl(1-(1-p)^2\bigr)^6\bigl(1-(1-p)^3\bigr)^2.
+    \]
+  \item Hence
+    \[
+      \bigl(1-(1-p)^2\bigr)^6\bigl(1-(1-p)^3\bigr)^2 \;\le\; r(p) \;\le\; 1-(1-p^4)^4(1-p^5)^4.
+    \]
+\end{enumerate}
+
+\textbf{(f) Comparison at $p=.9$.}
+\begin{enumerate}
+  \item Substitute $p=.9$ into both bounds and into $r(p)$. The lower bound is
+    \[
+      \bigl(1-.1^2\bigr)^6\bigl(1-.1^3\bigr)^2=(.99)^6(.999)^2=.9396,
+    \]
+    the reliability is
+    \[
+      r(.9)=\bigl(2(.9)^2-(.9)^4\bigr)\bigl(2(.9)^2+2(.9)^3-5(.9)^4+2(.9)^5\bigr)=.9639\times.97848=.9432,
+    \]
+    and the upper bound is
+    \[
+      1-(1-.9^4)^4(1-.9^5)^4=1-(.3439)^4(.40951)^4=.9996.
+    \]
+  \item Thus $.9396\le .9432\le .9996$: both bounds hold at $p=.9$. The lower bound is within $.0036$ of $r(.9)$, so it is tight; the upper bound is about $.056$ above it, so it is loose.
+\end{enumerate}
+
+\textbf{(g) Graph of $r(p(t))$.}
+\begin{enumerate}
+  \item The sheet's $p(t)=\lambda e^{-\lambda t}$ cannot be a reliability: it is $0$ at $t=0$ and rises. Take the component reliability as $p(t)=e^{-\lambda t}$ with $\lambda=.01$, so that $p(0)=1$ and $p$ falls to $0$.
+  \item Composing with the reliability from (d) gives $r(p(t))=r\!\left(e^{-.01t}\right)$, which falls from $r(1)=1$ at $t=0$ toward $0$.
+  \item Its graph is below. The curve crosses $r=1/2$ once, near $t=42.3$, which is the time part (h) asks for.
+\end{enumerate}
+\begin{center}
+\includegraphics[width=0.82\linewidth]{../../results/hw06/rpt.png}
+\end{center}
+
+\textbf{(h) Time at which failure is $1/2$.}
+\begin{enumerate}
+  \item Failure is $1-r(p(t))$, so failure $=1/2$ means $r(p(t))=1/2$.
+  \item The function $r$ increases on $[0,1]$ from $0$ to $1$, so this has one solution in $p$. Mathematica finds it:
+\begin{verbatim}
+r[p_] := (2 p^2 - p^4) (2 p^2 + 2 p^3 - 5 p^4 + 2 p^5)
+pRoot = p /. FindRoot[r[p] == 1/2, {p, 0.65}]
+tRoot = -Log[pRoot]/0.01
+\end{verbatim}
+  \item This gives $p\approx0.655317$ and $t\approx42.264$. Check: $r(0.655317)\approx0.5$ and $e^{-.01(42.264)}\approx0.655317$.
 \end{enumerate}
 % ===== END SOLUTION 1 =====
 
