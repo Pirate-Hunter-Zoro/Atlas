@@ -75,6 +75,7 @@ os.environ.update(ENV)
 
 from tutorboard import artifacts, brief, sense, sessions, tex     # noqa: E402
 from tutorboard.course import homework                            # noqa: E402
+from tutorboard.course import paper as paper_mod                  # noqa: E402
 
 HAVE_TEX = tex.have_tex()
 HAVE_TEXT = bool(shutil.which("pdftotext"))
@@ -313,6 +314,18 @@ A fixed statement.
     check("and fixing it clears it",
           not can_build or ((data.get("hw") or {}).get("build") or {}).get("ok") is True,
           out)
+    # BOTH PDFs ARE ON THE PAYLOAD AND RESOLVE. The formal turn-in copy is
+    # built beside the reading one; a file nobody can open is not a write-up
+    # you can hand in.
+    offered = paper_mod.describe(repo)
+    check("both PDFs of the write-up are exposed to the board, not only built",
+          not can_build or ("homework" in offered and "homework-formal" in offered),
+          offered)
+    check("and the turn-in copy resolves to the formal PDF beside the source",
+          not can_build or (paper_mod.resolve(repo, "homework-formal")[0] == fpdf
+                            and "turn-in" in paper_mod.resolve(
+                                repo, "homework-formal")[1]),
+          paper_mod.resolve(repo, "homework-formal"))
 
     # --- the chapter course's own set, in place -------------------------------
     s2 = sessions.new("Ch 7 homework", base=base)

@@ -1,7 +1,8 @@
-# Galois Theory — coursework
+# Math Explorations — coursework
 
-Reading, notes, and assigned homework for a graduate course in Galois theory, following
-D. J. H. Garling, *A Course in Galois Theory* (Cambridge University Press).
+Reading, notes, and assigned homework for a mathematics course worked through problem sets,
+beginning with Galois theory following D. J. H. Garling, *A Course in Galois Theory*
+(Cambridge University Press).
 
 > **AI assistants: read [`RULES.md`](./RULES.md) and [`TUTOR.md`](./TUTOR.md) before doing
 > anything.** RULES.md is the owner's standing rules for this course. TUTOR.md is where the
@@ -62,7 +63,7 @@ every region below it.
 
 ## Build
 
-Handled by the assistant. `board textbook ingest Galois-Theory` indexes the book, and
+Handled by the assistant. `board textbook ingest Math-Explorations` indexes the book, and
 `board textbook find "7.6"` turns an exercise, a section or a printed page into its PDF page and
 text. `board textbook split` cuts the readings, `board textbook scaffold` writes a chapter's .tex
 files, and `board build <file>` compiles one. `board writeup list` names every set, a worksheet

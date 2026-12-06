@@ -142,15 +142,18 @@ with open(repo.state_path, "w", encoding="utf-8") as fh:
     json.dump({"course": "Galois Theory", "chapter": "Ch 7", "session": "homework"}, fh)
 
 HW_REL = os.path.join("chapters", "ch07-splitting", "build", "ch07-homework.pdf")
+FORMAL_REL = os.path.join("chapters", "ch07-splitting", "build",
+                          "ch07-homework-formal.pdf")
 LESSON_REL = os.path.join("transcripts", "ch07-v3.pdf")
-for rel, pages in ((HW_REL, 3), (LESSON_REL, 2)):
+for rel, pages in ((HW_REL, 3), (FORMAL_REL, 2), (LESSON_REL, 2)):
     full = os.path.join(COURSE, rel)
     os.makedirs(os.path.dirname(full), exist_ok=True)
     with open(full, "wb") as fh:
         fh.write(pdf_bytes(pages))
 with open(os.path.join(repo.live, "hw.json"), "w", encoding="utf-8") as fh:
     json.dump({"ok": True, "at": 1757000000.0, "iso": "2026-09-08 11:00",
-               "set": "ch07", "pdf": HW_REL, "detail": "Output written"}, fh)
+               "set": "ch07", "pdf": HW_REL, "formal_pdf": FORMAL_REL,
+               "detail": "Output written"}, fh)
 with open(os.path.join(repo.live, "export.json"), "w", encoding="utf-8") as fh:
     json.dump({"ok": True, "at": 1757000100.0, "iso": "2026-09-08 11:01",
                "scope": "lesson", "pdf": LESSON_REL, "pages": 2}, fh)
@@ -173,9 +176,12 @@ print("\n-- whether a document exists is answered on every payload --")
 
 seen = lesson_state.load_papers(repo)
 check("the payload says which documents are on disk",
-      set(seen) == {"lesson", "homework"})
+      set(seen) == {"lesson", "homework", "homework-formal"})
 check("and names the write-up for its SET, not for its file",
       "ch07" in (seen.get("homework", {}).get("name") or ""))
+check("and names the formal turn-in copy as such, off the same record",
+      "ch07" in (seen.get("homework-formal", {}).get("name") or "")
+      and "turn-in" in (seen.get("homework-formal", {}).get("name") or ""))
 check("and puts the course in front of both, because a Files app is not this "
       "repository",
       all((seen[k].get("name") or "").lower().startswith("galois")
@@ -187,7 +193,23 @@ check("and says how big and how old, so the panel can say which one this is",
 # Take the record away and leave the PDF -- the document is still there.
 os.rename(os.path.join(repo.live, "hw.json"), os.path.join(repo.live, "hw.away"))
 check("a build record that is gone means the document cannot be resolved",
-      "homework" not in lesson_state.load_papers(repo))
+      "homework" not in lesson_state.load_papers(repo)
+      and "homework-formal" not in lesson_state.load_papers(repo))
+
+# A record from before the formal copy was split out has no `formal_pdf`. The
+# pinned source still names both files beside it, so both are offered.
+with open(repo.state_path, "r", encoding="utf-8") as fh:
+    keep_state = json.load(fh)
+with open(repo.state_path, "w", encoding="utf-8") as fh:
+    json.dump(dict(keep_state,
+                   writeup="chapters/ch07-splitting/build/ch07-homework.tex"), fh)
+check("a record without formal_pdf still offers the sibling turn-in copy",
+      paper.resolve(repo, "homework-formal")[0]
+      == os.path.realpath(os.path.join(COURSE, FORMAL_REL))
+      and paper.resolve(repo, "homework")[0]
+      == os.path.realpath(os.path.join(COURSE, HW_REL)))
+with open(repo.state_path, "w", encoding="utf-8") as fh:
+    json.dump(keep_state, fh)
 os.rename(os.path.join(repo.live, "hw.away"), os.path.join(repo.live, "hw.json"))
 
 # And a record pointing at nothing is not a document, however cheerful it is.
@@ -203,7 +225,7 @@ with open(os.path.join(repo.live, "export.json"), "w", encoding="utf-8") as fh:
 # The payload the board actually sends.
 built = hub.build()
 check("and the board's own payload carries it", "papers" in built
-      and set(built["papers"]) == {"lesson", "homework"})
+      and set(built["papers"]) == {"lesson", "homework", "homework-formal"})
 
 
 # ---------------------------------------------------------------------------
@@ -211,7 +233,8 @@ check("and the board's own payload carries it", "papers" in built
 # ---------------------------------------------------------------------------
 print("\n-- taking it off the board --")
 
-for kind, want in (("homework", "ch07"), ("lesson", "ch07-v3")):
+for kind, want in (("homework", "ch07"), ("homework-formal", "turn-in"),
+                   ("lesson", "ch07-v3")):
     status, headers, body = get(PORT, "/download/" + kind)
     disp = headers.get("Content-Disposition", "")
     check("/download/%s comes back as a PDF" % kind,
@@ -302,12 +325,31 @@ else:
           status == 200 and view.get("ok") is False
           and view.get("why") == "no-renderer" and view.get("detail"))
 
+# THE SECOND PDF IS READABLE TOO. A write-up that can only be read, never
+# handed in, is half a write-up; the turn-in copy is its own pages.
+status, _headers, body = get(PORT, "/view/homework-formal")
+formal_view = json.loads(body.decode("utf-8"))
+if have_renderer:
+    check("/view/homework-formal draws the turn-in copy's pages",
+          status == 200 and formal_view.get("ok") and formal_view.get("n") == 2)
+    check("and names it for the set and as a turn-in copy",
+          "ch07" in (formal_view.get("name") or "")
+          and "turn-in" in (formal_view.get("name") or ""))
+else:
+    check("with no renderer, the turn-in copy degrades the same way",
+          status == 200 and formal_view.get("ok") is False
+          and formal_view.get("why") == "no-renderer")
+
 # Nothing to draw is not an error either, and it says what to press.
 os.rename(os.path.join(repo.live, "hw.json"), os.path.join(repo.live, "hw.away"))
 none = json.loads(get(PORT, "/view/homework")[2].decode("utf-8"))
 check("a document that has never been built says so, and is not a failure",
       none.get("ok") is False and none.get("why") == "none"
       and "compiled" in (none.get("detail") or ""))
+formal_none = json.loads(get(PORT, "/view/homework-formal")[2].decode("utf-8"))
+check("and the same for its turn-in copy, saying a compile makes both",
+      formal_none.get("ok") is False and formal_none.get("why") == "none"
+      and "both copies" in (formal_none.get("detail") or ""))
 os.rename(os.path.join(repo.live, "hw.away"), os.path.join(repo.live, "hw.json"))
 
 
@@ -369,6 +411,10 @@ check("whether a document exists comes from the payload's `papers`",
       "var papers = {};" in js and "papers = data.papers || {};" in js)
 check("and the banner offers reading as well as keeping",
       'id="pushed-view"' in html and "readKind(bannerKind)" in js)
+check("and both PDFs of a write-up: the reading copy and the turn-in copy",
+      'id="pushed-turnin"' in html and 'id="pushed-get-turnin"' in html
+      and "readKind(bannerTurninKind)" in js
+      and "saveCopy(bannerTurninKind" in js)
 
 # 3. Reachable at any moment, not only in the banner of the build that made it.
 #

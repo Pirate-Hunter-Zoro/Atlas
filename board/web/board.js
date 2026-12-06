@@ -209,6 +209,8 @@ var els = {
   pushedText: document.getElementById("pushed-text"),
   pushedGet: document.getElementById("pushed-get"),
   pushedView: document.getElementById("pushed-view"),
+  pushedTurnin: document.getElementById("pushed-turnin"),
+  pushedGetTurnin: document.getElementById("pushed-get-turnin"),
   carry: document.getElementById("carry"),
   busy: document.getElementById("busy"),
   busyText: document.getElementById("busy-text"),
@@ -2676,6 +2678,7 @@ function paperIdent(kind) {
 
 function paperTitle(kind) {
   if (kind === "homework") return "the written-up homework";
+  if (kind === "homework-formal") return "the formal turn-in copy";
   if (kind === "lesson") return "this lesson";
   /* A document the board did not build has no name of its own until `/view`
      answers with one, and "this lesson" would be a lie in the meantime. */
@@ -2720,8 +2723,9 @@ function nameFrom(res, fallback) {
   return (m && decodeURIComponent(m[1])) || fallback;
 }
 
-/* ------------------------------------------------- the banner's two buttons */
+/* ------------------------------------------------- the banner's buttons */
 var bannerKind = null;
+var bannerTurninKind = null;
 
 function offerDocument(kind) {
   if (!els.pushedGet) return;
@@ -2730,6 +2734,11 @@ function offerDocument(kind) {
      button at all beats a button that hands over nothing. */
   var have = kind && papers[kind];
   bannerKind = have ? kind : null;
+  /* THE TURN-IN COPY IS THE HOMEWORK'S OTHER PDF. It is offered only beside a
+     built write-up, and only when the formal file is on disk. */
+  var turnin = have && kind === "homework" && papers["homework-formal"]
+    ? "homework-formal" : null;
+  bannerTurninKind = turnin;
   if (els.pushedView) {
     els.pushedView.hidden = !have;
     els.pushedView.disabled = false;
@@ -2738,7 +2747,18 @@ function offerDocument(kind) {
   els.pushedGet.hidden = !have;
   els.pushedGet.disabled = false;
   els.pushedGet.textContent = "save a copy";
+  if (els.pushedTurnin) {
+    els.pushedTurnin.hidden = !turnin;
+    els.pushedTurnin.disabled = false;
+    els.pushedTurnin.textContent = "read turn-in";
+  }
+  if (els.pushedGetTurnin) {
+    els.pushedGetTurnin.hidden = !turnin;
+    els.pushedGetTurnin.disabled = false;
+    els.pushedGetTurnin.textContent = "save turn-in";
+  }
   if (have) warmPaper(kind);
+  if (turnin) warmPaper(turnin);
 }
 
 /* Is this the installed app, with no browser chrome around it?
@@ -7678,6 +7698,15 @@ if (window.TutorShot) {
 /* Three controls, one document, and none of them navigates this window. */
 els.pushedGet.onclick = function (e) { saveCopy(bannerKind, e.currentTarget); };
 els.pushedView.onclick = function () { readKind(bannerKind); };
+/* THE WRITE-UP'S SECOND PDF, on the same banner and the same rules. */
+if (els.pushedTurnin) {
+  els.pushedTurnin.onclick = function () { readKind(bannerTurninKind); };
+}
+if (els.pushedGetTurnin) {
+  els.pushedGetTurnin.onclick = function (e) {
+    saveCopy(bannerTurninKind, e.currentTarget);
+  };
+}
 
 /* A PAGE, so it is a navigation rather than a panel -- and a plain one, the way
    the slate is: the lesson is files and is still here when you come back, and

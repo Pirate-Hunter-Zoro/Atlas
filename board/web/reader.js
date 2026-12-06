@@ -108,7 +108,8 @@ function mount(opts) {
     els: els, built: built, current: null,
     url: opts.url || function (p) { return p; },
     open: open, close: close, redraw: redraw, pageInView: pageInView,
-    keepCopy: keepCopy, showCopy: showCopy, paintKeep: paintKeep, say: say,
+    keepCopy: keepCopy, offerCopy: offerCopy, showCopy: showCopy,
+    paintKeep: paintKeep, say: say,
     keeping: function () { return keeping; },
   };
   R.zoomer = window.ReaderZoom && els.pages ? window.ReaderZoom.make({
@@ -384,6 +385,18 @@ function keepCopy() {
     if (h.opts.paint) h.opts.paint();
     return got;
   });
+}
+
+/* A READY-MADE COPY, NOT BURNED HERE. The formal turn-in PDF already exists
+   beside the reading one, so there is nothing to keep: hand the same copy over
+   with the same share-first save as a kept copy. */
+function offerCopy(copy) {
+  if (!R) return;
+  keptCopy = copy && copy.url
+    ? { id: copy.id || "", name: copy.name, url: copy.url, got: null } : null;
+  if (!keptCopy) { showCopy(null); return; }
+  showCopy(copy.said || ("Ready to save: " + copy.name + "."));
+  warmCopy(keptCopy);
 }
 
 /* Fetched as soon as it exists, so the tap on *save a copy* can share it in the

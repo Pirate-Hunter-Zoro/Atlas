@@ -230,6 +230,8 @@ def stored_root(session):
     atlas = os.path.dirname(os.path.dirname(os.path.abspath(session)))
     subject = _read_json(os.path.join(session, SESSION_JSON)).get("subject")
     if subject:
+        from .. import subjects                             # local: light here
+        subject = subjects.canonical(subject, atlas)
         where = os.path.abspath(os.path.join(atlas, str(subject)))
         inside = os.path.relpath(os.path.realpath(where), os.path.realpath(atlas))
         if os.path.isdir(where) and not inside.startswith(".."):
@@ -380,6 +382,9 @@ class Repo:
                 return {}
         s = _read_json(self.state_path)
         said = s.get("writeup")
+        if said:
+            from .. import subjects                         # local: light here
+            said = s["writeup"] = subjects.canonical_path(said, self.atlas)
         if said and not s.get("hw"):
             rel = os.path.relpath(os.path.join(self.atlas, str(said)), self.root)
             if not rel.startswith("..") and _is_set_source(rel):

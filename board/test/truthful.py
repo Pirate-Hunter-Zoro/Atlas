@@ -72,7 +72,7 @@ def tracked_markdown():
 # nobody has to go and look it up.
 RETIRED = {
     "~/Tutor-Board": "board/",
-    "~/Galois-Theory": "courses/Galois-Theory",
+    "~/Galois-Theory": "courses/Math-Explorations",
     "~/Probability": "courses/Probability",
     "~/.config/tutor-board/courses.txt": "nothing -- workspaces are discovered",
 }

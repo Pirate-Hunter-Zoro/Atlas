@@ -1,4 +1,4 @@
-# Galois Theory rules
+# Math Explorations rules
 
 - The owner does the mathematics. Never write a solution they have not produced. In teach mode nothing goes inside a `% ===== SOLUTION <label> =====` region before they have written it: not a hint, not a first line, not a commented sketch.
 - Arithmetic, matrix products, simplification and numeric evaluation they ask for are not the mathematics: compute them exactly, give that result, and stop.

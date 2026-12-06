@@ -192,7 +192,7 @@ def siblings_sense(repo, subject):
         last = (sessions.summary(rec, base).get("last_card") or {})
         out.append("  - %s%s: write-up %s, last card %s" % (
             rec["id"], (' "%s"' % rec["title"]) if rec.get("title") else "",
-            rec.get("writeup") or "none",
+            subjects.canonical_path(rec.get("writeup"), base) or "none",
             ('"%s"' % last["title"]) if last.get("title") else "none"))
     if len(open_) > SIBLINGS:
         out.append("  - …and %d more." % (len(open_) - SIBLINGS))

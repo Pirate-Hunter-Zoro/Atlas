@@ -32,6 +32,14 @@ CREATE = DIRS
 # named for the board's uploads drawer, which `board.js` calls Scratch.
 SCRATCH = "courses/Random"
 
+# A subject whose directory was renamed after sessions were stored against the
+# old id. A session keeps the id it was bound to, so every lookup maps it
+# forward here. Compatibility shim for pre-rename sessions only: a renaming
+# moves its entry, and a new subject needs none.
+LEGACY = {
+    "courses/Galois-Theory": "courses/Math-Explorations",
+}
+
 # TUTOR.md's sections, in order. `board memo <section>` writes one of them.
 TUTOR_SECTIONS = ("Where things are", "Now", "Open decisions", "Done recently")
 
@@ -64,8 +72,18 @@ def _name(where, slug):
     return str(said) if said else slug.replace("-", " ")
 
 
+def _residue(parent, slug, where):
+    """Is this directory only what a rename left behind? A `LEGACY` id whose
+    tracked files moved away, keeping ignored files (`textbook/`, readings,
+    built PDFs), has no `tutorboard.json`. It is not a subject, or every
+    rename would leave a ghost course beside the real one."""
+    return ("%s/%s" % (parent, slug) in LEGACY
+            and not os.path.isfile(os.path.join(where, "tutorboard.json")))
+
+
 def walk(base=None):
-    """`(parent, kind, slug, root)` for every subject, reading no file."""
+    """`(parent, kind, slug, root)` for every subject. Reads no file except a
+    `LEGACY` id's marker, to tell a husk from a real directory."""
     base = _base(base)
     out = []
     for parent, kind in DIRS:
@@ -78,7 +96,7 @@ def walk(base=None):
             if slug.startswith("."):
                 continue
             where = os.path.join(here, slug)
-            if os.path.isdir(where):
+            if os.path.isdir(where) and not _residue(parent, slug, where):
                 out.append((parent, kind, slug, where))
     return out
 
@@ -97,12 +115,49 @@ def _record(parent, kind, slug, where):
             "name": _name(where, slug), "root": where}
 
 
+def _exists(ident, base):
+    """Is `ident`, a `<parent>/<slug>` id, a directory in this tree?"""
+    for parent, _, slug, _ in walk(base):
+        if "%s/%s" % (parent, slug) == ident:
+            return True
+    return False
+
+
+def canonical(ident, base=None):
+    """`ident` with a pre-rename subject id mapped to its current id; every
+    other id is returned unchanged. The map applies once the old id is no
+    longer a subject: its directory is gone, or only ignored residue
+    (`_residue`). A tree that still has a real old subject (a fixture) keeps
+    using it. See `LEGACY`."""
+    said = str(ident or "").strip().rstrip("/")
+    new = LEGACY.get(said)
+    if not new or _exists(said, base):
+        return said
+    return new
+
+
+def canonical_path(path, base=None):
+    """`path`, relative to the Atlas root, with a pre-rename subject prefix
+    mapped forward; every other path is returned unchanged. Safe to call on
+    session.json's `writeup` before that path is resolved. As with
+    `canonical`, the map applies once the old id is not a subject, residue
+    included."""
+    said = str(path or "")
+    for old, new in LEGACY.items():
+        if said == old or said.startswith(old + "/"):
+            if _exists(old, base):
+                return said
+            return new + said[len(old):]
+    return said
+
+
 def find(ident, base=None):
     """One subject by qualified id, slug or root, else None. Matched only
-    against `walk()`; `<parent>/<slug>` under any other parent finds nothing."""
+    against `walk()`; `<parent>/<slug>` under any other parent finds nothing.
+    A pre-rename id (`canonical`) finds its renamed subject."""
     if not ident:
         return None
-    ident = str(ident).strip().rstrip("/")
+    ident = canonical(str(ident).strip().rstrip("/"), base)
     every = walk(base)
     for one in every:
         if "%s/%s" % (one[0], one[2]) == ident.lstrip("/"):
@@ -162,7 +217,7 @@ def kind_of(path, base=None):
 
 def slugify(name):
     """A directory name from a subject's name: letters and digits, with one
-    dash for every run of anything else. Case is kept (`Galois-Theory`)."""
+    dash for every run of anything else. Case is kept (`Math-Explorations`)."""
     return re.sub(r"[^A-Za-z0-9]+", "-", str(name or "")).strip("-")
 
 

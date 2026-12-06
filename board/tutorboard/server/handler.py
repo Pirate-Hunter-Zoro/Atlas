@@ -65,6 +65,8 @@ UNPREFIXED = (
     ("GET", "/library/results.json", "subject"),
     ("GET", "/library/table/*", "subject"),
     ("GET", "/library/view/*", "subject"),
+    ("GET", "/library/turnin/*", "subject"),
+    ("GET", "/library/download/*", "subject"),
     ("GET", "/library/note/*", "subject"),
     ("GET", "/library/ledger/*", "subject"),
     ("GET", "/library/evidence/*", "subject"),

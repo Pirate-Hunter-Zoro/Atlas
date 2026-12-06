@@ -609,6 +609,18 @@ function row(doc) {
   if (doc.pdf) {
     acts.appendChild(act("read it", "quiet", function () { read(doc); }));
   }
+  /* A WRITE-UP HAS TWO PDFs: the accessible reading copy above, and the formal
+     turn-in copy beside it. Both are one row, both open in the reader, and the
+     turn-in one saves as the file itself rather than a marked copy. */
+  if (doc.turnin_pdf) {
+    acts.appendChild(act("turn-in", "quiet", function () {
+      read(doc, false, 0, true);
+    }));
+    acts.appendChild(act("save turn-in", "quiet", function () {
+      window.open(libUrl("/library/download/" + encodeURIComponent(doc.id)),
+                  "_blank", "noopener");
+    }));
+  }
   if (doc.group !== "material") {
     acts.appendChild(act("say what is wrong", "quiet", function () {
       say(doc, 0);
@@ -850,7 +862,11 @@ var reader = window.Reader ? window.Reader.mount({
 }) : null;
 var zoomer = reader ? reader.zoomer : null;
 
-function read(doc, changes, page) {
+/* Whether the copy on offer is the formal turn-in file: it must not linger
+   onto the reading copy of the same document, which has no such save. */
+var offeredTurnin = false;
+
+function read(doc, changes, page, turnin) {
   openDoc = doc;
   /* THE ROUNDS' REQUESTS, as pins on these pages -- on from the row's "see the
      changes", off (and one tap away) otherwise. */
@@ -861,18 +877,41 @@ function read(doc, changes, page) {
   openPages = 0;
   drawnPages = 0;
   if (!reader) return;
+  /* THE TURN-IN COPY IS THE SAME DOCUMENT'S OTHER PDF. Its pages are a
+     different route, and the formal file is what gets saved; the reading copy
+     is the default. */
+  var formal = !!(turnin && doc.turnin_pdf);
   /* A page asked for is a place to be put, the way a re-draw puts the reader
      back: `keepPlace` lands on it as the pictures above it arrive. */
   reader.open({
-    pagesUrl: libUrl("/library/view/" + encodeURIComponent(doc.id)),
-    id: doc.id, title: doc.title || doc.stem,
-    burn: "library/" + doc.id,
+    pagesUrl: libUrl(formal
+      ? "/library/turnin/" + encodeURIComponent(doc.id)
+      : "/library/view/" + encodeURIComponent(doc.id)),
+    id: doc.id,
+    title: formal ? (doc.turnin_title || doc.title || doc.stem)
+                  : (doc.title || doc.stem),
+    burn: formal ? "" : "library/" + doc.id,
     place: page > 1 ? page : 0,
     src: libUrl,
     drawing: drawing, page: pageMade, ink: inkCame, drawn: drawn,
     paint: paintKept,
     onClose: closed
   });
+  /* The formal file is served as an attachment, so it can be saved without
+     being burned into a new copy. */
+  if (formal && reader.offerCopy) {
+    offeredTurnin = true;
+    reader.offerCopy({
+      id: doc.id,
+      name: doc.turnin_name || (doc.id + "-turn-in.pdf"),
+      url: "/library/download/" + encodeURIComponent(doc.id),
+      said: "The turn-in copy, ready to save."
+    });
+  } else if (offeredTurnin) {
+    /* The reading copy has no separate file to save; drop the turn-in's. */
+    offeredTurnin = false;
+    if (reader.showCopy) reader.showCopy(null);
+  }
 }
 
 /* THE SAME DOCUMENT AGAIN, BECAUSE ITS BYTES MOVED. Asked for by the stamp
@@ -1103,6 +1142,7 @@ function closed() {
   openPages = 0;
   drawnPages = 0;
   placeWanted = 0;
+  offeredTurnin = false;
   if (ledger) ledger.close();
   els.readerSaid.hidden = true;
   paintRebuilt(null);
@@ -1737,8 +1777,8 @@ function paintResults(got) {
     : "";
   els.resFind.hidden = !groups.length;
   /* AND A WAY DOWN TO THEM FROM THE TOP OF THE PAGE. The documents come first
-     -- forty-five of them in Galois-Theory -- so a gallery under that list is
-     a surface somebody has to already know is there. */
+     -- forty-five of them in Math-Explorations -- so a gallery under that list
+     is a surface somebody has to already know is there. */
   els.libFigures.hidden = !figs;
   els.libFigures.textContent = figs
     ? "▦ " + figs + (figs === 1 ? " figure" : " figures") : "";

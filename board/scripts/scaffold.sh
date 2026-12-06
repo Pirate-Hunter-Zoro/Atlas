@@ -11,7 +11,7 @@
 #
 # Every file comes from the one template, board/tex/writeup.tex.in, with
 # @@TITLE@@ and @@AUTHOR@@ filled in (the author is the course's git user.name).
-# A course that sets homework per chapter (Galois-Theory) uses
+# A course that sets homework per chapter (Math-Explorations) uses
 # --chapter-homework; one that numbers its sets across chapters (Probability)
 # uses --hw.
 #

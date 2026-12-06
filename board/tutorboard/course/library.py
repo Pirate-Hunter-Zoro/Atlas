@@ -58,6 +58,11 @@ FURNITURE = {"readme", "handoff", "license", "licence", "notice", "changelog",
 # is generated from the accessible source and listed with it, never on its own.
 FORMAL_STEM = re.compile(r"\A.+%s\Z" % re.escape("-formal"))
 
+# The turn-in PDF that sits beside a document's reading PDF. It is the SAME
+# document's alternate, not a row of its own: `<stem>.pdf` and
+# `<stem>-formal.pdf` are one write-up in two formats.
+TURNIN_SUFFIX = "-formal.pdf"
+
 # `writing.ANN_DOC` allows forty characters for `doc/<ident>/p<n>`.
 IDENT_MAX = 40
 
@@ -261,6 +266,13 @@ def _record(root, rel, stem, formats, ident, group="legacy", art=None):
         title, kind = _from_source(src, stem)
     where = "" if rel in (".", "") else rel.replace(os.sep, "/")
     built = _mtime(pdf)
+    # THE TURN-IN COPY IS AN ALTERNATE OF THIS DOCUMENT, not a document of its
+    # own (`_walk` skips its stem). Found from the reading PDF beside it.
+    turnin = ""
+    if pdf:
+        beside = os.path.splitext(pdf)[0] + TURNIN_SUFFIX
+        if os.path.isfile(beside):
+            turnin = beside
     rec = {
         "id": ident,
         "group": group,
@@ -280,6 +292,12 @@ def _record(root, rel, stem, formats, ident, group="legacy", art=None):
         # Source newer than PDF.
         "stale": bool(src and pdf and _mtime(src) > built),
         "pdf": bool(pdf),
+        # The formal copy beside the reading one, in the same row.
+        "turnin": (os.path.relpath(turnin, root).replace(os.sep, "/")
+                   if turnin else ""),
+        "turnin_pdf": bool(turnin),
+        "turnin_title": ("%s (turn-in)" % title) if turnin else "",
+        "turnin_name": (os.path.basename(turnin) if turnin else ""),
         # A `docs/<slug>/` artifact's feedback needs no stem in its name.
         "own": bool(art and art["own"]),
     }
@@ -482,6 +500,46 @@ def pages(repo, ident_wanted, width=paper.PAGE_WIDTH):
         # the ink drawn on the build on the glass.
         out["builds"] = ink_builds(repo, out["ink"])
     return out
+
+
+def turnin(root, ident_wanted):
+    """`(path, name)` of a document's formal turn-in PDF, or `(None, None)`.
+
+    Recomputed from the discovered document's own reading PDF: the turn-in copy
+    is the sibling `<stem>-formal.pdf` (`homework.FORMAL_SUFFIX`). A browser
+    names a document by id; the id is matched against discovery, and nothing it
+    sends is ever joined onto a path.
+    """
+    doc = find(root, ident_wanted)
+    if not doc:
+        return None, None
+    # `rel` is the reading PDF when the document has one; fall back to the
+    # stem only for a document discovered without a PDF.
+    rel = str(doc.get("rel") or "")
+    if rel.lower().endswith(".pdf"):
+        pdf = os.path.join(root, *rel.split("/"))
+    else:
+        pdf = path_of(root, doc, ".pdf")
+    if not pdf:
+        return None, None
+    target = os.path.splitext(pdf)[0] + TURNIN_SUFFIX
+    real_root = os.path.realpath(root)
+    real = os.path.realpath(target)
+    if real != real_root and not real.startswith(real_root + os.sep):
+        return None, None
+    if not os.path.isfile(real):
+        return None, None
+    return real, os.path.basename(real)
+
+
+def turnin_pages(repo, ident_wanted, width=paper.PAGE_WIDTH):
+    """Every page of one document's formal turn-in copy, drawn and cached by
+    `course/paper.py`, or a sentence saying there is none."""
+    target, name = turnin(repo.root, ident_wanted)
+    if not target:
+        return {"ok": False, "why": "none",
+                "detail": "This document has no turn-in copy beside its PDF."}
+    return paper.pages_of(repo, target, name, "turn-in", width)
 
 
 def ink_builds(repo, ink_now):
@@ -1129,13 +1187,14 @@ def _current_writeup(repo, subject):
     if not subject:
         return None
     base = getattr(repo, "atlas", None) or subjects.root()
+    subject = subjects.canonical(subject, base)
     found = sessions.subject_dir(subject, base)
     if not found:
         return None
     root = os.path.realpath(found["root"])
     for rec in sessions.all(base):
         sid = rec.get("id")
-        if rec.get("subject") != subject or not sid:
+        if subjects.canonical(rec.get("subject"), base) != subject or not sid:
             continue
         try:
             home = sessions.repo(sid, base)
@@ -1146,7 +1205,7 @@ def _current_writeup(repo, subject):
         if not target:
             # Not compiled through hw.json: the set's own PDF beside its pin,
             # when the pin is inside this subject.
-            rel = str(rec.get("writeup") or "")
+            rel = subjects.canonical_path(str(rec.get("writeup") or ""), base)
             if not rel.endswith(".tex") or not rel.startswith(subject + "/"):
                 continue
             parts = rel.replace("\\", "/").split("/")

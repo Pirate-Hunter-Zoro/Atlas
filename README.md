@@ -59,7 +59,9 @@ Inside a subject:
 | `results/`, `.env` | job output, and a machine's secrets | no |
 
 Textbooks, lecture slides, assignment handouts, `materials/` and session uploads are ignored.
-Worked solutions, write-ups and the owner's handwritten answers are tracked.
+Worked solutions, write-ups and the owner's handwritten answers are tracked. A course write-up
+builds two PDFs -- an accessible reading copy and a formal turn-in copy -- and the board serves
+both.
 
 ## The one Mac
 

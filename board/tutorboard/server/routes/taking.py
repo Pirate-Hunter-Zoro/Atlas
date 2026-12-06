@@ -14,7 +14,8 @@ rest. A session reads a document in the subject the board names
 WHERE EACH IS SERVED (`handler.UNPREFIXED` is the table that serves them):
 
     session   under `/s/<id>/` only: GET /download/lesson  /download/homework
-              /view/lesson  /view/homework  /view/doc/<id>  /doc/<id>/<n>.png
+              /download/homework-formal  /view/lesson  /view/homework
+              /view/homework-formal  /view/doc/<id>  /doc/<id>/<n>.png
               /marked/<kind>/<name>, a marked copy `/annotate/burn` kept
               beside the PDF of `homework`, `lesson` or `doc/<id>`
     both      GET /paper/<digest>-<n>.png: one page cache for every session
@@ -41,14 +42,15 @@ def _inked(repo, got, ident):
     return got
 
 def get(h, repo, path):
-    if path in ("/download/lesson", "/download/homework"):
+    if path in ("/download/lesson", "/download/homework",
+                "/download/homework-formal"):
         kind = path.rsplit("/", 1)[1]
         target, filename = paper.resolve(repo, kind)
         if not target:
             return h.send_bytes(_nothing_yet(kind), "text/plain", status=404)
         return h.send_file(target, download=filename)
 
-    if path in ("/view/lesson", "/view/homework"):
+    if path in ("/view/lesson", "/view/homework", "/view/homework-formal"):
         # Rendering behind a GET: idempotent, and cached on the PDF's mtime.
         kind = path.rsplit("/", 1)[1]
         return h.send_json(_inked(repo, paper.pages(repo, kind), kind))
@@ -116,5 +118,8 @@ def _nothing_yet(kind):
     if kind == "homework":
         return (b"There is no compiled homework PDF yet. Build it first "
                 b"(the menu: export the written-up homework).")
+    if kind == "homework-formal":
+        return (b"There is no turn-in PDF yet. Compiling the write-up builds "
+                b"both copies (the menu: export the written-up homework).")
     return (b"There is no exported lesson PDF yet. Export it first "
             b"(the menu: export this lesson).")

@@ -172,6 +172,10 @@ no marker file.
   (`open-session`, `coding` or empty), one `blocker` sentence naming every
   reason, and the open `sessions`. Tracked files leave by `git rm` in one local commit; the
   directory goes to the trash, whose path the reply names.
+- **Rename.** A git rename moves the tracked files; run
+  `bash board/scripts/move-residue.sh` to move the ignored ones (`textbook/`, readings, built
+  PDFs) and remove the old directory. `subjects.LEGACY` maps an old session id and write-up
+  path forward, and a `LEGACY` directory with no `tutorboard.json` is residue, not a subject.
 - **Check.** `board check [<path>]` runs the subject's `check` from its root.
 - **Tools.** `board tools add brew|cask|mise <name>` writes one line to the subject's or the
   root's `Brewfile` or `mise.toml` (`toolplan.declare`), commits and pushes it, and installs
@@ -229,7 +233,11 @@ existing tree gets a `doc.json` written in place, so its ids hold.
   beside the source, twice and a third time when the log asks. Markdown is never built.
   Built PDFs are ignored; one already tracked stays tracked, and End commits it rebuilt.
 - **Write-ups.** In teach mode every agreed answer goes in with `board writeup add`, and the
-  PDF is rebuilt. A course's assigned set is the same artifact, written in place
+  PDF is rebuilt. Every build writes two PDFs from the one source: an accessible reading copy
+  (`hw.json` `pdf`) and a formal turn-in copy (`hw.json` `formal_pdf`). Both are always
+  produced, and both are viewable and downloadable from the board banner (`homework` and
+  `homework-formal`) and from the library (the turn-in copy is listed as an alternate of the
+  same document). A course's assigned set is the same artifact, written in place
   (`board writeup use hw04`). `board writeup pose <label>` comes first: it writes a missing
   statement and pins session.json `problem`, the problem on their screen; the panel switches
   it with `POST /problem`. The payload's `problem` is that problem's statement as a card and

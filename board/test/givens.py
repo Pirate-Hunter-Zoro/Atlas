@@ -4,13 +4,13 @@
     python3 test/givens.py
 
 The fixtures are tracked write-ups: Probability's hw04 as committed at
-0a591419, so the owner adding a problem does not move it, and Galois Theory's
+0a591419, so the owner adding a problem does not move it, and Math Explorations'
 ch07 homework.
 
   * hw04 problem 5 gives P and p, each with math.js text the calculator
     defines; problem 14 gives its four matrices.
-  * Galois ch07 problem 17 renders whole: its italic title, (a) to (d), and
-    its mathematics exactly as written.
+  * Math Explorations ch07 problem 17 renders whole: its italic title, (a) to
+    (d), and its mathematics exactly as written.
   * An entry that is not a number leaves `calc` null and keeps the given; a
     signed fraction is a number; an inverse, transpose or power after a
     value is part of it, and an operator after it leaves `calc` null.
@@ -51,7 +51,7 @@ HW04 = os.path.join(tempfile.mkdtemp(prefix="tutor-hw04-"), "hw04.tex")
 with open(HW04, "wb") as fh:
     fh.write(subprocess.run(["git", "-C", ATLAS, "show", HW04_AT],
                             capture_output=True, check=True).stdout)
-CH07 = os.path.join(ATLAS, "courses", "Galois-Theory", "chapters",
+CH07 = os.path.join(ATLAS, "courses", "Math-Explorations", "chapters",
                     "ch07-splitting-fields", "homework", "ch07-homework.tex")
 
 # --- hw04 problem 5 ------------------------------------------------------------

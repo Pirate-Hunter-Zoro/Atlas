@@ -1,4 +1,4 @@
-# Galois Theory
+# Math Explorations
 
 ## Where things are
 

@@ -72,6 +72,37 @@ def put(rel, text="", size=0):
     return where
 
 
+def put_pdf(rel, pages=1):
+    """A real, valid PDF, so the page renderer can draw it. Written out here
+    rather than compiled: this suite must run with no LaTeX."""
+    objs = ["<< /Type /Catalog /Pages 2 0 R >>",
+            "<< /Type /Pages /Count %d /Kids [%s] >>"
+            % (pages, " ".join("%d 0 R" % (4 + 2 * i) for i in range(pages))),
+            "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"]
+    for i in range(pages):
+        body = "BT /F1 28 Tf 72 700 Td (page %d) Tj ET" % (i + 1)
+        objs.append("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] "
+                    "/Resources << /Font << /F1 3 0 R >> >> "
+                    "/Contents %d 0 R >>" % (5 + 2 * i))
+        objs.append("<< /Length %d >>\nstream\n%s\nendstream" % (len(body), body))
+    out = b"%PDF-1.4\n"
+    offsets = []
+    for n, obj in enumerate(objs, start=1):
+        offsets.append(len(out))
+        out += ("%d 0 obj\n" % n).encode() + obj.encode() + b"\nendobj\n"
+    start = len(out)
+    out += ("xref\n0 %d\n" % (len(objs) + 1)).encode() + b"0000000000 65535 f \n"
+    for off in offsets:
+        out += ("%010d 00000 n \n" % off).encode()
+    out += ("trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n"
+            % (len(objs) + 1, start)).encode()
+    where = os.path.join(tmp, rel)
+    os.makedirs(os.path.dirname(where), exist_ok=True)
+    with open(where, "wb") as fh:
+        fh.write(out)
+    return where
+
+
 # Speech-Lab's shape: a beamer source and its PDF, in `docs/`.
 put("docs/stage1_pipeline_walkthrough.tex",
     "\\documentclass[aspectratio=169]{beamer}\n\\usetheme{Boadilla}\n"
@@ -176,10 +207,18 @@ flat = one("TRD prediction from EHR text")
 put("writeups/serve-harness/serve-harness.tex",
     "\\documentclass{article}\n\\title{How the serve harness works}\n")
 put("writeups/serve-harness/serve-harness.pdf", size=30000)
+# The formal turn-in copy beside it: an alternate of the same document, not a
+# second row (`_walk` skips its stem).
+put_pdf("writeups/serve-harness/serve-harness-formal.pdf")
 library.forget()
 found = library.documents(tmp)
 mine = one("How the serve harness works")
 check("a document the board made in writeups/ is found the same way", bool(mine))
+check("and its formal turn-in copy is an alternate of that same document",
+      mine.get("turnin_pdf") is True
+      and mine.get("turnin") == "writeups/serve-harness/serve-harness-formal.pdf"
+      and not any(d.get("stem") == "serve-harness-formal" for d in found),
+      (mine.get("turnin"), [d.get("stem") for d in found]))
 
 first = library.next_note(tmp, flat)
 check("a note on a flat layout carries the stem, because four share a directory",
@@ -592,6 +631,17 @@ try:
           and (not body.get("ok") or isinstance(body.get("wiped"), dict)))
     status, body = get("/library/view/not-a-document")
     check("and a name that is not one of ours draws nothing",
+          status == 200 and body.get("ok") is False and body.get("why") == "none")
+
+    # THE TURN-IN COPY IS A ROUTE OF ITS OWN, for the same document. The
+    # formal PDF beside the reading one is drawn by the same renderer, tagged
+    # so the reader can say which copy is on the glass.
+    status, body = get("/library/turnin/" + mine["id"])
+    check("a write-up's formal turn-in copy is served as pages too",
+          status == 200 and body.get("ok") is True
+          and body.get("kind") == "turn-in", body)
+    status, body = get("/library/turnin/not-a-document")
+    check("and a document nobody has has no turn-in copy",
           status == 200 and body.get("ok") is False and body.get("why") == "none")
 
     # THE STAMP, OVER THE WIRE. Asked every few seconds while the page is in

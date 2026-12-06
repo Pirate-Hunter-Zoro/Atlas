@@ -515,6 +515,19 @@ try:
     check("which builds to its own PDF",
           not HAVE_TEX or (os.path.isfile(formal + ".pdf")
                            and os.path.getsize(formal + ".pdf") > 0))
+
+    # BOTH PDFs ARE DOCUMENTS THE BOARD OFFERS. A formal copy built but not
+    # resolvable is a PDF nobody on the iPad can open or save.
+    from tutorboard.course import paper as paper_mod               # noqa: E402
+    from tutorboard.course import repo as course_repo              # noqa: E402
+    viewed = course_repo.Repo(prob, os.path.join(prob, "live"))
+    offered = paper_mod.describe(viewed)
+    check("the payload offers both the reading copy and the turn-in copy",
+          not HAVE_TEX or set(offered) == {"homework", "homework-formal"})
+    formal_pdf, formal_name = paper_mod.resolve(viewed, "homework-formal")
+    check("and the turn-in copy resolves to the formal PDF, named for the set",
+          not HAVE_TEX or (formal_pdf and os.path.isfile(formal_pdf)
+                           and "turn-in" in formal_name))
 finally:
     shutil.rmtree(tmp, ignore_errors=True)
 

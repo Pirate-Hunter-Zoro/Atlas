@@ -15,6 +15,9 @@ lands beside its document and wakes a turn that is not the lesson's.
                                     every few seconds
     GET  /library/view/<id>         the pages of one, drawn by the renderer the
                                     board already has
+    GET  /library/turnin/<id>       the pages of one's formal turn-in copy, the
+                                    sibling `<stem>-formal.pdf`, when there is one
+    GET  /library/download/<id>     that formal turn-in copy as an attachment
     GET  /library/marked/<id>/<name> a marked copy `POST /annotate/burn` kept
                                     beside one's PDF, as an attachment
     GET  /library/note/<id>/<name>  one round of feedback, read back -- which is
@@ -121,6 +124,20 @@ def get(h, repo, path):
     if path.startswith("/library/view/"):
         # The lesson's own rasteriser, cache and page addresses.
         return h.send_json(library.pages(repo, path[len("/library/view/"):]))
+
+    # A formal turn-in copy is an alternate of the same document: its pages are
+    # drawn by the same renderer, and the file is served as an attachment. The
+    # sibling is recomputed from the discovered document, never a path.
+    if path.startswith("/library/turnin/"):
+        return h.send_json(library.turnin_pages(repo, path[len("/library/turnin/"):]))
+
+    if path.startswith("/library/download/"):
+        target, name = library.turnin(repo.root,
+                                      unquote(path[len("/library/download/"):]))
+        if not target:
+            return h.send_json({"ok": False, "error": "no such turn-in copy"},
+                               status=404)
+        return h.send_file(target, download=name)
 
     # One round's text, including the turn's `## What was changed`.
     if path.startswith("/library/note/"):

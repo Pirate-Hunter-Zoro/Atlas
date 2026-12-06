@@ -5,7 +5,7 @@ scripts off it, and every answer the page writes landing in that session.
     python3 board/test/onesession.py                    a fixture subject, port 0
     python3 board/test/onesession.py --galois --port 8779
                                                         the rehearsal: a copy of
-                                                        courses/Galois-Theory
+                                                        courses/Math-Explorations
 
 The server runs in this process with every command it would start recorded
 instead, so no tutor and no model runs. `sessionpage.js` loads the board in
@@ -31,7 +31,7 @@ sys.path.insert(0, ROOT)
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--galois", action="store_true",
-                help="serve a copy of courses/Galois-Theory instead of a fixture")
+                help="serve a copy of courses/Math-Explorations instead of a fixture")
 ap.add_argument("--port", type=int, default=0)
 args = ap.parse_args()
 
@@ -76,7 +76,7 @@ def write(path, text):
         fh.write(text)
 
 
-SUBJECT = "courses/Galois-Theory"
+SUBJECT = "courses/Math-Explorations"
 MARK = "onesession-marker-5e1a"
 real = os.path.join(os.path.dirname(ROOT), SUBJECT)
 if args.galois:
@@ -87,8 +87,8 @@ if args.galois:
                     ignore=shutil.ignore_patterns(".git", "results"))
 else:
     write(os.path.join(atlas, SUBJECT, "tutorboard.json"),
-          json.dumps({"name": "Galois Theory"}))
-    write(os.path.join(atlas, SUBJECT, "TUTOR.md"), "# Galois Theory\n")
+          json.dumps({"name": "Math Explorations"}))
+    write(os.path.join(atlas, SUBJECT, "TUTOR.md"), "# Math Explorations\n")
 write(os.path.join(atlas, ".gitignore"), "/sessions/\n**/.ink/\n")
 GIT = ["git", "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false"]
 subprocess.run(["git", "init", "-q", atlas], check=True)

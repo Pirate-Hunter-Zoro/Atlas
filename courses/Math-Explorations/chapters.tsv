@@ -1,6 +1,6 @@
 # Single source of truth for the chapter layout of this course.
 # Used by `board textbook split` and `board textbook scaffold`; checked against
-# the PDF outline by `board textbook ingest Galois-Theory --check`.
+# the PDF outline by `board textbook ingest Math-Explorations --check`.
 #
 # Columns (TAB separated):
 #   num  first_pdf_page  last_pdf_page  slug  title

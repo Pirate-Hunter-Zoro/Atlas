@@ -54,6 +54,34 @@ def write(path, text, mtime=None):
         os.utime(path, (mtime, mtime))
 
 
+def pdf_bytes(pages=1):
+    """A real, valid PDF with `pages` pages, so the page renderer can draw it
+    and `/library/turnin` can answer honestly. Copied in rather than compiled:
+    this suite must run on a machine with no LaTeX."""
+    objs = ["<< /Type /Catalog /Pages 2 0 R >>",
+            "<< /Type /Pages /Count %d /Kids [%s] >>"
+            % (pages, " ".join("%d 0 R" % (4 + 2 * i) for i in range(pages))),
+            "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"]
+    for i in range(pages):
+        body = "BT /F1 28 Tf 72 700 Td (page %d) Tj ET" % (i + 1)
+        objs.append("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] "
+                    "/Resources << /Font << /F1 3 0 R >> >> "
+                    "/Contents %d 0 R >>" % (5 + 2 * i))
+        objs.append("<< /Length %d >>\nstream\n%s\nendstream" % (len(body), body))
+    out = b"%PDF-1.4\n"
+    offsets = []
+    for n, obj in enumerate(objs, start=1):
+        offsets.append(len(out))
+        out += ("%d 0 obj\n" % n).encode() + obj.encode() + b"\nendobj\n"
+    start = len(out)
+    out += ("xref\n0 %d\n" % (len(objs) + 1)).encode() + b"0000000000 65535 f \n"
+    for off in offsets:
+        out += ("%010d 00000 n \n" % off).encode()
+    out += ("trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n"
+            % (len(objs) + 1, start)).encode()
+    return out
+
+
 base = os.path.realpath(tempfile.mkdtemp(prefix="tutor-artifacts-"))
 trash = os.path.realpath(tempfile.mkdtemp(prefix="tutor-artifacts-trash-"))
 os.environ["TUTORBOARD_COURSES"] = base
@@ -88,6 +116,9 @@ hw_dir = os.path.join(root, "chapters", "ch01-spaces", "homework")
 write(os.path.join(hw_dir, "ch01-homework.tex"),
       "\\documentclass{article}\\title{Chapter 1 homework}\n")
 write(os.path.join(hw_dir, "ch01-homework.pdf"), b"%PDF-1.4\n" + b"%" * 30000)
+# The formal turn-in copy beside it: the same document's alternate, never a
+# row of its own.
+write(os.path.join(hw_dir, "ch01-homework-formal.pdf"), pdf_bytes(1))
 write(os.path.join(root, "notes", "intro.md"), "# An introduction\n\ntext\n")
 write(os.path.join(root, "materials", "reading.pdf"), b"%PDF-1.4\n%small\n")
 write(os.path.join(base, ".gitignore"), "/sessions/\n/courses/*/materials/\n.ink/\nlive/\n")
@@ -190,6 +221,12 @@ hw_doc = next(d for d in docs if d["rel"].endswith("ch01-homework.pdf"))
 check("the placed document is an artifact under its old id, titled by doc.json",
       hw_doc["group"] == "artifact" and hw_doc["artifact"] == "chapters/ch01-spaces/homework"
       and hw_doc["title"] == "Chapter 1, written up" and hw_doc["status"] == "done")
+check("a formal PDF beside the reading one is an alternate of the SAME row, "
+      "not a duplicate document",
+      hw_doc["turnin_pdf"] is True
+      and hw_doc["turnin"].endswith("ch01-homework-formal.pdf")
+      and not any(d.get("stem") == "ch01-homework-formal" for d in docs),
+      (hw_doc.get("turnin"), [d["stem"] for d in docs]))
 mat = [d for d in docs if d["group"] == "material"]
 check("a material PDF is listed and readable, however small",
       len(mat) == 1 and mat[0]["pdf"] and mat[0]["id"] == "materials-reading")
@@ -307,7 +344,32 @@ def post(path, body):
         return exc.code, json.loads(exc.read().decode("utf-8"))
 
 
+def get(path):
+    """(status, body bytes) for a GET. The route test reads bytes for the
+    download and JSON for the pages."""
+    try:
+        with urllib.request.urlopen("http://127.0.0.1:%d%s" % (port, path),
+                                    timeout=60) as r:
+            return r.status, r.read()
+    except urllib.error.HTTPError as exc:
+        return exc.code, exc.read()
+
+
 try:
+    # A DOCUMENT'S TURN-IN COPY IS SERVABLE, not merely built: the pages route
+    # draws the formal sibling, and the download route hands the file over.
+    status, raw = get("/library/turnin/" + hw_doc["id"])
+    check("the turn-in pages route serves an artifact's formal PDF",
+          status == 200 and json.loads(raw.decode("utf-8")).get("ok") is True,
+          raw[:300])
+    status, raw = get("/library/download/" + hw_doc["id"])
+    check("and the turn-in download route hands over that PDF as an attachment",
+          status == 200 and raw.startswith(b"%PDF"),
+          raw[:32])
+    status, _raw = get("/library/turnin/no-such-document")
+    check("a document nobody has has no turn-in copy",
+          status == 200 and json.loads(_raw.decode("utf-8")).get("why") == "none")
+
     code, body = post("/doc/delete", {"subject": "courses/Topo", "id": "no-such"})
     check("an id the library does not have is a miss", code == 404)
     code, body = post("/doc/delete", {"subject": "../../etc", "id": "x"})

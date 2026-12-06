@@ -24,9 +24,13 @@ import time
 from .. import paths, tex
 
 
-# Kinds the client names (never a path), and the record that builds each.
-KINDS = ("lesson", "homework")
-_RECORD = {"lesson": "export.json", "homework": "hw.json"}
+# Kinds the client names (never a path), and the record that builds each. A
+# homework set builds two PDFs from one source: the accessible reading copy
+# (`homework`) and the formal turn-in copy (`homework-formal`). Both are served,
+# because a write-up that can only be read but not handed in is half a write-up.
+KINDS = ("lesson", "homework", "homework-formal")
+_RECORD = {"lesson": "export.json", "homework": "hw.json",
+           "homework-formal": "hw.json"}
 
 # A little over an iPad Pro's reading column at 2x; wider buys nothing.
 PAGE_WIDTH = 1240
@@ -80,16 +84,57 @@ def named(repo, stem):
     return stem if stem.lower().startswith(course.lower()) else course + "-" + stem
 
 
+def _sibling(repo, suffix):
+    """A PDF beside the session's pinned write-up, when a build record is
+    missing or silent about it. `homework` regenerates both copies from one
+    source, so the files are named from that source: `<stem>.pdf` and
+    `<stem>-formal.pdf`. A stored session's `writeup` is relative to the
+    Atlas root; a live workspace's `hw` is relative to its own."""
+    st = repo.state() or {}
+    said = st.get("writeup") or st.get("hw")
+    if not said:
+        return None
+    bases = [repo.root]
+    atlas = getattr(repo, "atlas", None)
+    if atlas:
+        bases.insert(0, atlas)
+    for base in bases:
+        stem = os.path.splitext(os.path.join(base, str(said)))[0]
+        rel = os.path.relpath(stem + suffix, repo.root)
+        if rel == os.pardir or rel.startswith(os.pardir + os.sep):
+            continue
+        target = pdf_in(repo, rel)
+        if target:
+            return target
+    return None
+
+
 def resolve(repo, kind):
     """`(path, filename)` for one kind of document, or `(None, None)` when
     there is none yet, which is ordinary."""
     rec = record(repo, kind)
-    target = pdf_in(repo, (rec or {}).get("pdf"))
+    if kind == "homework-formal":
+        # The formal turn-in copy is the same build record's `formal_pdf`,
+        # else the sibling of the pinned source when the record is older. A
+        # record that failed the formal build says so with null, and is not
+        # papered over by an older PDF.
+        target = pdf_in(repo, (rec or {}).get("formal_pdf"))
+        if not target and (rec is None or "formal_pdf" not in rec):
+            target = _sibling(repo, "-formal.pdf")
+    else:
+        target = pdf_in(repo, (rec or {}).get("pdf"))
+        if kind == "homework" and not target \
+                and (rec is None or "pdf" not in rec):
+            target = _sibling(repo, ".pdf")
     if not target:
         return None, None
-    if kind == "homework":
+    if kind in ("homework", "homework-formal"):
         # The set's name, not the file's.
         stem = (rec or {}).get("set") or os.path.splitext(os.path.basename(target))[0]
+        if kind == "homework-formal":
+            if stem.endswith("-formal"):
+                stem = stem[:-len("-formal")]
+            stem = stem + "-turn-in"
     else:
         stem = os.path.splitext(os.path.basename(target))[0]
     return target, named(repo, stem) + ".pdf"
@@ -114,7 +159,8 @@ def describe(repo):
             "at": at,
             "size": _size(target),
             "iso": time.strftime("%Y-%m-%d %H:%M", time.localtime(at)),
-            "set": rec.get("set") if kind == "homework" else None,
+            "set": (rec.get("set") if kind in ("homework", "homework-formal")
+                    else None),
             "scope": rec.get("scope") if kind == "lesson" else None,
         }
     return out
@@ -198,14 +244,23 @@ def _page_number(path):
 
 
 def pages(repo, kind, width=PAGE_WIDTH):
-    """Every page of one of the two built documents, as PNGs, cached on the
+    """Every page of one of the built documents, as PNGs, cached on the
     PDF's mtime."""
     target, filename = resolve(repo, kind)
     if not target:
         return {"ok": False, "why": "none",
-                "detail": ("There is no %s PDF yet."
-                           % ("compiled write-up" if kind == "homework" else "exported lesson"))}
+                "detail": _nothing_yet_detail(kind)}
     return pages_of(repo, target, filename, kind, width)
+
+
+def _nothing_yet_detail(kind):
+    """The sentence a reader gets when one of these is not built yet."""
+    if kind == "homework":
+        return "There is no compiled write-up PDF yet."
+    if kind == "homework-formal":
+        return ("There is no turn-in PDF yet. Compiling the write-up builds "
+                "both copies.")
+    return "There is no exported lesson PDF yet."
 
 
 def pages_of(repo, target, filename, tag, width=PAGE_WIDTH):

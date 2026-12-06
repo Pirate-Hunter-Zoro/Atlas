@@ -484,7 +484,8 @@ write into a solution region an answer the student has not produced.**
 
 ### The shape of a solution
 
-**Two copies are built**: an accessible reading copy, 14pt OpenDyslexic,
+**Two copies are always built, and both are viewable and downloadable** from the
+board banner and the library: an accessible reading copy, 14pt OpenDyslexic,
 problems boxed, with a contents list and an "On the board" plan, and a formal
 turn-in copy, 11pt plain. **One problem per block, with a short title for the
 contents.** Every solution opens with `\boardplan` (goal and route, the moves

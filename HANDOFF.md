@@ -162,7 +162,7 @@ These are built but not yet used for real. Strike each one after an evening on t
 
 Each item's open tasks live in its subject's TUTOR.md.
 
-1. **Probability and Galois Theory homework**, with items 10 and 11 taking the friction out.
+1. **Probability and Math Explorations homework**, with items 10 and 11 taking the friction out.
 2. **The Colibri course** (`courses/Colibri`): the lesson from card 0048, and its write-up
    rounds.
 3. **Longtable:** First roll in Rust, then The sheet and The table.

@@ -1569,7 +1569,7 @@ def cmd_textbook(live, args):
         board textbook scaffold <course> [--chapter-homework] [NN ...]
         board textbook scaffold <course> --hw NN [NN ...]
 
-    <course> is a subject id (`courses/Galois-Theory`), its slug, or a path to
+    <course> is a subject id (`courses/Math-Explorations`), its slug, or a path to
     the course directory; `find` defaults to the session's bound course.
 
     `ingest` reads the one PDF in textbook/ (`--upload` files one there

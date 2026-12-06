@@ -434,9 +434,9 @@ def bind(sid, subject, base=None, now=None, force=False):
         raise Refused("no subject %r: name one of courses/<name> or "
                       "projects/<name>, or make it with --create" % subject)
     rec = get(sid, base)
-    if rec.get("subject") == found["id"]:
+    if subjects.canonical(rec.get("subject"), base) == found["id"]:
         return _filed(sid, base, rec), False
-    was = rec.get("subject")
+    was = subjects.canonical(rec.get("subject"), base)
     if was and not force:
         left = _left_in(where, base, was, rec)
         if left:
@@ -509,7 +509,7 @@ def _left_in(where, base, subject, rec):
             out += [f for f in one.get("files") or ()
                     if isinstance(f, str) and f.startswith(head) and f not in out]
     out += [a for a in _artifacts(base, subject, rec["id"]) if a not in out]
-    writeup = rec.get("writeup")
+    writeup = subjects.canonical_path(rec.get("writeup"), base)
     if isinstance(writeup, str) and writeup.startswith(head) and writeup not in out:
         out.append(writeup)
     return out
@@ -812,6 +812,7 @@ def subject_dir(subject, base=None):
     None. What a document's `subject` must be before anything reads there."""
     if not isinstance(subject, str) or "\\" in subject or "\0" in subject:
         return None
+    subject = subjects.canonical(subject, base)
     bits = subject.split("/")
     if len(bits) != 2 or bits[0] not in dict(subjects.DIRS) \
             or bits[1] in ("", ".", ".."):
@@ -933,6 +934,7 @@ def _filed_pdf(where, base, after):
         if any("\0" in b for b in bits):
             continue
         subject, rel = "/".join(bits[:2]), "/".join(bits[2:])
+        subject = subjects.canonical(subject, base)
         found = subjects.find(subject, base)
         if not found or found["id"] != subject:
             continue

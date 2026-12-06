@@ -331,6 +331,10 @@ DRIVE = {
     ("GET", "/library/table/", "library"): ("subject", [("/library/table/{table}", None, OK),
                                                         ("/library/table/nope", None, (404,))]),
     ("GET", "/library/view/", "library"): ("subject", [("/library/view/{doc}", None, OK)]),
+    ("GET", "/library/turnin/", "library"): ("subject", [
+        ("/library/turnin/{doc}", None, OK)]),
+    ("GET", "/library/download/", "library"): ("subject", [
+        ("/library/download/nope", None, (404,))]),
     ("GET", "/library/note/", "library"): ("subject", [
         ("/library/note/{doc}/nope", None, (404,))]),
     ("GET", "/library/ledger/", "library"): ("subject", [("/library/ledger/{doc}", None, OK)]),
@@ -373,8 +377,12 @@ DRIVE = {
     ("GET", "/download/lesson", "taking"): ("session", [("/download/lesson", None, None)]),
     ("GET", "/download/homework", "taking"): ("session", [
         ("/download/homework", None, None)]),
+    ("GET", "/download/homework-formal", "taking"): ("session", [
+        ("/download/homework-formal", None, None)]),
     ("GET", "/view/lesson", "taking"): ("session", [("/view/lesson", None, OK)]),
     ("GET", "/view/homework", "taking"): ("session", [("/view/homework", None, OK)]),
+    ("GET", "/view/homework-formal", "taking"): ("session", [
+        ("/view/homework-formal", None, OK)]),
     ("GET", "/view/doc/", "taking"): ("session", [("/view/doc/{doc}", None, None)]),
     ("GET", "/doc/", "taking"): ("session", [("/doc/{doc}/1.png", None, (404,))]),
     ("GET", "/paper/", "taking"): ("both", [("/paper/abcdef12-1.png", None, OK),
