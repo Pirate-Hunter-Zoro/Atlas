@@ -350,6 +350,8 @@ class Handler(BaseHTTPRequestHandler):
             if not chunk:
                 break
             buf += chunk
+        if len(buf) == length:
+            self._body_read = True
         return buf
 
     # -- routing ---------------------------------------------------------
@@ -427,6 +429,21 @@ class Handler(BaseHTTPRequestHandler):
             self.head_only = False
 
     def do_POST(self):
+        self._body_read = False
+        try:
+            return self._handle_post()
+        finally:
+            # A route that ignored its body leaves those bytes in the keep-alive
+            # socket; the next request is parsed into them ("{}GET") and gets a
+            # 501. Close instead when this request's body was not consumed.
+            try:
+                length = int((self.headers or {}).get("Content-Length") or 0)
+            except (TypeError, ValueError):
+                length = 0
+            if length > 0 and not getattr(self, "_body_read", False):
+                self.close_connection = True
+
+    def _handle_post(self):
         scoped = self._scope()
         if scoped is None:
             return None

@@ -86,7 +86,7 @@ class _Body(object):
 
 
 def save_parts(rfile, length, boundary, folder, name_for, chunk=CHUNK,
-               fields=None, types=None):
+               fields=None, types=None, consumed=None):
     """Write every file part of the body into `folder`.
 
     `name_for(index, filename)` gives the path a whole part is renamed to;
@@ -95,7 +95,9 @@ def save_parts(rfile, length, boundary, folder, name_for, chunk=CHUNK,
     form and `OSError` when the disk refuses; either way nothing is left in
     `folder`. A dict `fields` is filled with every plain field, as text, each
     at most `MAX_FIELD` bytes; a list `types` gets each file part's
-    Content-Type, in order.
+    Content-Type, in order; a list `consumed` gets the number of Content-Length
+    bytes read from the socket, so a caller can tell whether the whole body
+    left the connection and may be kept alive.
     """
     if not boundary:
         raise Broken("no boundary")
@@ -171,6 +173,14 @@ def save_parts(rfile, length, boundary, folder, name_for, chunk=CHUNK,
                 out = None
             if value is not None:
                 fields[field] = bytes(value).decode("utf-8", "replace")
+        # The closing boundary ends the form but not necessarily the body: the
+        # epilogue counts in Content-Length, so read it before the socket is
+        # reused for the next request.
+        while body.left > 0:
+            if not body.more():
+                break
+        if consumed is not None:
+            consumed.append(length - body.left)
         saved = []
         for index, (tmp, filename, size) in enumerate(parts):
             final = name_for(index, filename)

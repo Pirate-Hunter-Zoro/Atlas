@@ -28,6 +28,7 @@ import json
 import os
 import re
 import shutil
+import socket
 import subprocess
 import sys
 import tempfile
@@ -447,6 +448,86 @@ def request(method, path, body):
     if isinstance(body, tuple):
         body, headers = body
     return ask(method, path, body, headers)
+
+
+# A POST that ignores its body (here /hw/build) must not leave those bytes in
+# the keep-alive socket: the next request on the connection is parsed into them
+# as "{}GET ..." and answered 501, which is what "save a copy" reported. Both
+# requests go out on ONE socket; with the fix the server closes after the POST.
+_c = socket.socket()
+_c.settimeout(20)
+_c.connect(("127.0.0.1", PORT))
+_c.sendall(
+    ("POST /s/%s/hw/build HTTP/1.1\r\nHost: board\r\n"
+     "Content-Length: 2\r\n\r\n{}" % SID["A"]).encode("ascii")
+    + ("GET /s/%s/board.json HTTP/1.1\r\nHost: board\r\n"
+       "Connection: close\r\n\r\n" % SID["A"]).encode("ascii"))
+_raw = b""
+while True:
+    try:
+        _chunk = _c.recv(65536)
+    except socket.timeout:
+        break
+    if not _chunk:
+        break
+    _raw += _chunk
+_c.close()
+check("a POST that ignores its body does not poison the next request",
+      _raw.startswith(b"HTTP/1.1 200") and b" 501 " not in _raw)
+
+
+# A POST that DOES read its body (here /push, `read_body`) must leave the
+# connection usable: both responses arrive on the one socket.
+_pbody = b'{"include_memo": true}'
+_p = socket.socket()
+_p.settimeout(20)
+_p.connect(("127.0.0.1", PORT))
+_p.sendall(
+    ("POST /s/%s/push HTTP/1.1\r\nHost: board\r\nContent-Type: application/json\r\n"
+     "Content-Length: %d\r\n\r\n" % (SID["A"], len(_pbody))).encode("ascii")
+    + _pbody
+    + ("GET /s/%s/board.json HTTP/1.1\r\nHost: board\r\n"
+       "Connection: close\r\n\r\n" % SID["A"]).encode("ascii"))
+_praw = b""
+while True:
+    try:
+        _piece = _p.recv(65536)
+    except socket.timeout:
+        break
+    if not _piece:
+        break
+    _praw += _piece
+_p.close()
+check("a POST that reads its body keeps the connection alive",
+      _praw.count(b"HTTP/1.1 200") >= 2 and b" 501 " not in _praw)
+
+
+# A multipart POST that DOES read its body (here /upload) must leave the
+# connection usable: save_parts consumes the whole Content-Length and marks it
+# read, so the GET sent after it on the same socket is answered, not dropped.
+_mbody, _mhead = upload("A")
+_m = socket.socket()
+_m.settimeout(20)
+_m.connect(("127.0.0.1", PORT))
+_m.sendall(
+    ("POST /s/%s/upload HTTP/1.1\r\nHost: board\r\n"
+     "Content-Type: %s\r\nContent-Length: %d\r\n\r\n"
+     % (SID["A"], _mhead["Content-Type"], len(_mbody))).encode("ascii")
+    + _mbody
+    + ("GET /s/%s/board.json HTTP/1.1\r\nHost: board\r\n"
+       "Connection: close\r\n\r\n" % SID["A"]).encode("ascii"))
+_mraw = b""
+while True:
+    try:
+        _piece = _m.recv(65536)
+    except socket.timeout:
+        break
+    if not _piece:
+        break
+    _mraw += _piece
+_m.close()
+check("a multipart POST that reads its body keeps the connection alive",
+      _mraw.count(b"HTTP/1.1 200") >= 2 and b" 501 " not in _mraw)
 
 
 def drive_one(method, path, body, who):

@@ -103,6 +103,7 @@ def say(h, repo):
     # before the turn is written, as every other route takes it.
     base = take_name()
     fields, types = {}, []
+    consumed = []
 
     def name_for(index, filename):
         ext = hear.ext_for(filename, types[index] if index < len(types) else "")
@@ -110,12 +111,14 @@ def say(h, repo):
                             + ext)
     try:
         got = multipart.save_parts(h.rfile, length, boundary, folder, name_for,
-                                   fields=fields, types=types)
+                                   fields=fields, types=types, consumed=consumed)
     except multipart.Broken as exc:
         h.note("speech take refused: %s" % exc)
         return _refuse(h, 400, "the take did not arrive whole: %s" % exc)
     except OSError as exc:
         return _refuse(h, 500, "the take could not be written: %s" % exc)
+    if consumed and consumed[0] == length:
+        h._body_read = True
     if not got or not got[0][2]:
         return h.send_json({"ok": False, "error": "no audio in the take"}, status=400)
     for _f, extra, _s in got[1:]:

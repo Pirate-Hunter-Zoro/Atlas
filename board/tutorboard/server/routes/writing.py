@@ -508,16 +508,20 @@ def upload(h, repo):
                       % _size(length))
     boundary = m.group(1).strip().strip('"').encode("utf-8")
     os.makedirs(repo.uploads, exist_ok=True)
+    consumed = []
     try:
         got = multipart.save_parts(
             h.rfile, length, boundary, repo.uploads,
-            lambda _i, filename: _free_name(repo.uploads, filename))
+            lambda _i, filename: _free_name(repo.uploads, filename),
+            consumed=consumed)
     except multipart.Broken as exc:
         h.note("upload refused: %s" % exc)
         return refuse(400, "the upload did not arrive whole: %s" % exc)
     except OSError as exc:
         h.note("upload failed: %s" % exc)
         return refuse(500, "the upload could not be written: %s" % exc)
+    if consumed and consumed[0] == length:
+        h._body_read = True
     return _landed(h, repo, [(where, size) for _filename, where, size in got])
 
 
