@@ -486,11 +486,22 @@ write into a solution region an answer the student has not produced.**
 
 **Two copies are always built, and both are viewable and downloadable** from the
 board banner and the library: an accessible reading copy, 14pt OpenDyslexic,
-problems boxed, with a contents list and an "On the board" plan, and a formal
-turn-in copy, 11pt plain. **One problem per block, with a short title for the
-contents.** Every solution opens with `\boardplan` (goal and route, the moves
-written on the board), then a short numbered sequence of steps, one idea per
-step, math displayed: never a wall of prose, no comment on the transcription.
+problems boxed and with a contents list, and a formal turn-in copy, 11pt plain.
+**One problem per block, with a short title for the contents. A hand-in has no
+strategy section:** no `\boardplan`, no goal-and-route opener. The solution
+starts with a short numbered sequence of steps, one idea per step, math
+displayed: never a wall of prose, no comment on the transcription.
+
+**Figures and their source.** On minimal path sets or minimal cut sets, draw the
+circuit for each component concerned (both A and B) as a LaTeX diagram, and cite
+DeepSeek as the tool that wrote that LaTeX. On a plotted graph -- a phi(p)
+reliability curve, an r(p(t)) curve -- type up the Mathematica code that yields
+the plot and set it beside the figure. The diagram, the code and its citation
+are your plumbing, not a justification, a second route or commentary.
+
+**The present, not the past.** State the correct result plainly. Never revisit
+an erratum, a corrected draft or a formula the sheet once carried wrongly: a
+hand-in has no "this cannot be a reliability" passage, only the reliability.
 
 ### Nothing goes in that they did not write
 
