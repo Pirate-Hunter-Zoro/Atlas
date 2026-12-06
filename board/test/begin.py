@@ -195,10 +195,9 @@ try:
     check("a signal with no sentence always carries its meaning",
           "ready for you to check" in lines[-1].get("text", ""))
 
-    # A course that follows a book says so on disk, and the cold start names its
-    # actual first chapter rather than telling the assistant to work it out. This
-    # is the defect: "the floor of the subject" and "the start of the book" are
-    # not the same place, and a tutor left to choose picked chapter four.
+    # A course that carries a textbook still starts from what they ask for.
+    # The textbook is a resource, not a syllabus: uploading one must not narrow
+    # the topics, mandate the book's order, or name a chapter as the opening.
     with open(os.path.join(tmp, "chapters.tsv"), "w", encoding="utf-8") as fh:
         fh.write("# num\tfrom\tto\tslug\ttitle\n")
         fh.write("01\t1\t20\tch01-groups\tGroups, fields and vector spaces\n")
@@ -208,14 +207,18 @@ try:
     with open(repo.messages_path, "r", encoding="utf-8") as fh:
         lines = [json.loads(l) for l in fh if l.strip()]
     text = lines[-1].get("text", "")
-    check("a book course is told which chapter is first, by name",
-          "Groups, fields and vector spaces" in text)
-    check("and how many there are, so it knows it is a course not a topic",
-          "3 chapters" in text)
-    check("and is told not to open at the foundation of the subject instead",
-          "where the book starts" in text)
-    check("chapter four does not get named as the opening",
-          "Field extensions" not in text)
+    check("a course with a textbook still takes what they ask for first",
+          "What they ask for comes first" in text)
+    check("and the textbook is offered as a resource, not a syllabus",
+          "carries a textbook" in text and "does not decide the topics" in text)
+    check("and the course is not ordered by the book",
+          "where the book starts" not in text and "follows a book" not in text)
+    check("and no chapter is named as a mandatory opening",
+          not any(name in text for name in (
+              "Groups, fields and vector spaces", "The axiom of choice",
+              "Field extensions")))
+    check("and it is still pointed at TUTOR.md rather than left to survey",
+          "TUTOR.md" in text)
 
     # A labelled sitting names its own starting point.
     with open(repo.state_path, "w", encoding="utf-8") as fh:

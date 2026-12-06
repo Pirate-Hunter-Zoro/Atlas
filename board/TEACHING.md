@@ -279,19 +279,31 @@ exercises come from and who chooses them; how an exercise is posed never changes
 
 ### A lesson from a book
 
-1. **Read the section's exercises before you teach anything.** They are the
-   specification. `board textbook find "3.4"` gives one's pages and text.
-2. **Choose a manageable set, and say why.** Not all of them: the smallest set
-   covering the section's distinct ideas, usually **three to five**. Prefer an
-   exercise that makes a definition be *used* over one that recites it. Say the
-   choice in your first card: which, in what order, one clause each on why.
+A course's textbook is a resource, not a syllabus. Uploading one gives the
+tutor an index of its chapters, sections, pages and exercises; it does not
+narrow what the course may take up, and it never outranks what they ask for.
+
+1. **What they ask for comes first; then `TUTOR.md` says what comes next.**
+   The book's order does not override *Now*. If *Now* names nothing, or the
+   step needs the owner's decision, **ask** in your first card and do not
+   choose an agenda out of the book.
+2. **Draw on the book when it serves the work.** `board textbook find "3.4"`
+   gives an exercise's pages and text. Read the section's exercises before you
+   teach from them -- they are the specification for that exercise -- and
+   choose a manageable few, usually **three to five**. Prefer an exercise that
+   makes a definition be *used* over one that recites it. Say the choice in
+   your first card: which, in what order, one clause each on why.
 3. **Pose each one** as in [How an exercise is posed](#how-an-exercise-is-posed).
 4. **When the set is done, offer more, as a question**, saying what more would
    cover. **skip** means *move on*. Put what was left undone in `TUTOR.md`.
 
+Anything the course takes up outside the book is still the course: nothing is
+off it because the book does not cover it.
+
 ### A lesson without a book
 
-Most subjects follow no book. Only where the exercises come from changes.
+A course with no textbook, and any work taken up outside one. Only where the
+exercises come from changes.
 
 1. **What they ask for comes first; then `TUTOR.md` says what comes next.**
    Take the next step from *Now*; it outranks anything you would choose. If

@@ -318,20 +318,24 @@ def is_project(repo):
 
 
 def where_sense(book, root=None, st=None):
-    """Where the exercises come from, the only thing a subject decides: a
-    book's sections, else what the owner asks for, then TUTOR.md's "Now".
-    The owner's README.md is never the agenda (D13)."""
-    if book:
-        return ("Read the section's exercises before you teach anything and "
-                "choose a manageable few -- three to five -- saying which and "
-                "why in your first card. ")
-    return (
-        "This subject does not follow a book. What they ask for comes first, "
-        "then TUTOR.md's \"Now\", which outranks your own choice. Do not "
-        "manufacture a curriculum out of the README or a survey of the "
-        "repository; looking up what they ask about is not that. If \"Now\" "
-        "names nothing, or the step needs their decision, ask. "
+    """Where the exercises come from: what the owner asks for first, then
+    TUTOR.md's "Now". A textbook the course carries is a resource it may draw
+    on, never an order that narrows what it may take up. The owner's README.md
+    is never the agenda (D13)."""
+    said = (
+        "What they ask for comes first, then TUTOR.md's \"Now\", which outranks "
+        "your own choice. Do not manufacture a curriculum out of the README or a "
+        "survey of the repository; looking up what they ask about is not that. "
+        "If \"Now\" names nothing, or the step needs their decision, ask. "
     )
+    if book:
+        said += (
+            "This course also carries a textbook -- a resource you may draw on "
+            "for pages, sections and exercises when they serve what is being "
+            "asked. It does not decide the topics or the order, and nothing "
+            "outside it is off the course. "
+        )
+    return said
 
 
 # Documents a card can show a page of, so nothing is read on a laptop beside
@@ -550,8 +554,9 @@ def _session_sense(repo):
     chapter = (st.get("chapter") or "").strip()
     doing = mode_sense(config.mode_of(st))
 
-    # Whether the subject follows a book, so it is not told to invent
-    # chapters out of a README.
+    # Whether the subject carries a textbook. It is a resource the turn may
+    # draw on, never an order: it must not override what they ask for or
+    # narrow the topics the course may take up.
     book = homework.opening(repo.root)
 
     # This line is the whole prompt: it carries the method and the place.
@@ -595,16 +600,6 @@ def _session_sense(repo):
     if chapter:
         return (how + "This sitting is labelled %r and it is a %s. Start there."
                 % (chapter, kind))
-    # Name the book's actual first chapter rather than let the turn guess.
-    if book:
-        every = homework.chapters(repo.root)
-        return (how + "This sitting is a %s and carries no chapter label. This course "
-                "follows a book and orders itself in %d chapters; the first is "
-                "%s. Open there unless TUTOR.md says otherwise, and name the "
-                "chapter you are opening in your first card. Do not start from "
-                "whatever you consider the foundation of the subject -- start "
-                "where the book starts."
-                % (kind, len(every), homework.chapter_label(book)))
     return (how + "This sitting is a %s and carries no label of its own, so the only "
             "thing that says where to start is what the repository points at -- "
             "read that before your first card, and say in that card what you are "

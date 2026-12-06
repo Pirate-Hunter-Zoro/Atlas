@@ -67,10 +67,12 @@ PROJECT_REFUSAL = ("writeups are for courses only; a project holds no writeup. "
 
 
 # ---------------------------------------------------------------------------
-# A course's chapters: how a course that follows a book orders itself
+# A course's chapters: how a course's textbook may order it, as a resource
+# the course can draw on, never a syllabus it must follow
 # ---------------------------------------------------------------------------
-# A book-following course says so on disk: `chapters.tsv` (num, from, to,
-# slug, title) or `chapters/chNN-slug/` directories. Neither means no book.
+# A book-carrying course says so on disk: `chapters.tsv` (num, from, to,
+# slug, title) or `chapters/chNN-slug/` directories. Neither means a topic
+# gate: the book is an index the course may use, not what it may teach.
 CHAPTERS_TSV = "chapters.tsv"
 
 

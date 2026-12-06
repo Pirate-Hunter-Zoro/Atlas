@@ -240,7 +240,10 @@ window.addEventListener("unhandledrejection", function (ev) {
 var sessionsData = null;      /* the last /sessions.json */
 
 function sessionTitle(rec) {
-  return rec.title || (rec.subject_name ? rec.subject_name : "Untitled session");
+  /* The server titles a session by its problem set; with none, the course or
+     project it is bound to names it. "Untitled" is only for a session bound to
+     nothing, whose subject the server has already mapped forward. */
+  return rec.title || rec.subject_name || rec.subject || "Untitled session";
 }
 
 function openRow(rec) {

@@ -138,6 +138,36 @@ class _Idle(object):
     class worker(object):
         dirty = threading.Event()
 
+
+def _session_title(rec, subject, base):
+    """The title the home screen shows for `rec`, or "": its own `title`,
+    else the problem set it is on (`homework.assigned`, a `docs/` write-up
+    excluded, so a project's own write-up titles nothing). `subject` is
+    already canonicalised, so a pre-rename write-up pin resolves. Read-only:
+    nothing is saved, since a stored title is the session's own."""
+    said = str(rec.get("title") or "").strip()
+    if said:
+        return said
+    if not subject:
+        return ""
+    found = subjects.find(subject, base)
+    if not found:
+        return ""
+    pin = subjects.canonical_path(rec.get("writeup"), base)
+    state = {}
+    if pin.startswith(subject + "/"):
+        # Resolved under the subject's own root, never elsewhere: a write-up
+        # pinned outside it names no set of this course.
+        rel = pin[len(subject) + 1:]
+        state = {"hw": os.path.join(found["root"], *rel.split("/"))}
+    try:
+        from ..course import homework                         # local: light
+        one = homework.assigned(found["root"], state)
+    except Exception:                                         # noqa: BLE001
+        return ""
+    return str((one or {}).get("title") or "").strip()
+
+
 mimetypes.add_type("font/woff2", ".woff2")
 mimetypes.add_type("font/woff", ".woff")
 mimetypes.add_type("application/manifest+json", ".webmanifest")
@@ -549,7 +579,11 @@ class Handler(BaseHTTPRequestHandler):
     def session_listing(registry):
         """GET /sessions.json: every session, newest first, each with the
         document it resumes (`sessions.resumed`, a backfill saved here), the
-        URL it opens at (`sessions.url`) and its subject's name; an open one
+        URL it opens at (`sessions.url`), its subject's current id and name,
+        and a title: the session's own, else the problem set it is on
+        (`_session_title`). A pre-rename subject id and write-up path are
+        mapped forward here, so an old session.json renders as its current
+        course without a migration; nothing is written to it. An open one
         also with its newest card and the count of cards since `seen`
         (`sessions.summary`); an ended one whose wrap-up is queued or running
         with `wrapping`, since it cannot be sent until that is done. All of
@@ -567,8 +601,14 @@ class Handler(BaseHTTPRequestHandler):
                      % (rec.get("id"), type(exc).__name__, exc))
                 rec = dict(rec, doc=None)
                 link = sessions.url(rec, registry.atlas, resume=False)
-            one = dict(rec, url=link,
-                       subject_name=names.get(rec.get("subject")) or None)
+            subject = subjects.canonical(rec.get("subject"), registry.atlas) \
+                if rec.get("subject") else None
+            one = dict(rec, url=link, subject=subject,
+                       subject_name=names.get(subject) or None)
+            if not one.get("title"):
+                title = _session_title(rec, subject, registry.atlas)
+                if title:
+                    one["title"] = title
             if not rec.get("ended"):
                 one.update(sessions.summary(rec, registry.atlas))
             elif runner.RUNNER is not None and runner.RUNNER.busy(rec.get("id")):
