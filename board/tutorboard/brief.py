@@ -200,7 +200,9 @@ def siblings_sense(repo, subject):
 
 
 def book_sense(root):
-    """The book a course follows, as one line of its chapters, or "".
+    """The textbook a course carries, as one line of its chapters, or "". A
+    resource listing, not a syllabus: it points the turn at the book without
+    narrowing what the course may take up.
 
     `board writeup new chNN` takes these numbers.
     """

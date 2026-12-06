@@ -141,13 +141,14 @@ h2 {
    tap and goes on the second. */
 .row-wrap { display: flex; align-items: stretch; gap: .4rem; }
 .row-wrap > .row { flex: 1; min-width: 0; }
-.row-delete {
+.row-delete, .row-make {
   flex: none; align-self: center;
   font: inherit; font-family: var(--ui); font-size: .74rem;
   min-height: 2.75rem; min-width: 2.75rem; padding: .3rem .6rem;
   border: 1px solid var(--rule); border-radius: .45rem;
   background: transparent; color: var(--ink-3); cursor: pointer;
 }
+.row-delete:hover, .row-make:hover { border-color: var(--ink-3); color: var(--ink); }
 .row-delete.armed, .row-make.armed { border-color: var(--accent); color: var(--accent); }
 .badge {
   flex: none;
