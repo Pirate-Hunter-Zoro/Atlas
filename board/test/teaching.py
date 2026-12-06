@@ -180,7 +180,10 @@ for phrase, why in [
     ("a short numbered sequence of steps", "a solution is steps, not a prose wall"),
     ("no comment on the transcription", "the page is not itself transcribed"),
     ("belongs to a course, never a project", "a project is refused a write-up"),
-    ("opens with `\\boardplan`", "a solution opens with its board plan"),
+    ("no strategy section", "a hand-in has no strategy section"),
+    ("deepseek", "generated LaTeX is attributed to DeepSeek"),
+    ("mathematica", "a plotted graph carries its Mathematica source"),
+    ("never revisit an erratum", "past errata are not revisited"),
     ("14pt opendyslexic", "the reading copy is accessible"),
     ("11pt plain", "the turn-in copy is formal"),
 ]:

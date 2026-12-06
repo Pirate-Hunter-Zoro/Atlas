@@ -35,7 +35,8 @@
 % never called.
 \providecommand{\problemnav}{}
 
-% The board's plan becomes a plain paragraph that opens "Strategy.".
-\providecommand{\boardplan}[1]{\par\noindent\textbf{Strategy.} #1\par}
+% A hand-in has no Strategy section: a source that still carries a board plan
+% has it dropped here, so the turn-in copy never shows one.
+\providecommand{\boardplan}[1]{}
 
 \AtBeginDocument{\@ifundefined{hypersetup}{}{\hypersetup{hidelinks}}}

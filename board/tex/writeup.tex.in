@@ -10,6 +10,13 @@
 %  contents panel to jump from problem to problem. `board writeup build` also
 %  writes a formal 11pt turn-in copy beside it (`* -formal.tex/.pdf`) from the
 %  same body; only this source is ever edited.
+%
+%  STANDING RULES, ALL COURSES: a hand-in has no strategy section and no
+%  \boardplan -- the solution starts with its numbered steps. A minimal path-set
+%  or cut-set answer draws the circuit for each component (both A and B) as a
+%  LaTeX diagram and cites DeepSeek as the tool that wrote that LaTeX; a plotted
+%  graph, phi(p) or r(p(t)), carries the Mathematica code that yields it. State
+%  results plainly; never revisit a corrected erratum.
 % ===========================================================================
 \documentclass[14pt]{extarticle}
 \usepackage{accessible}

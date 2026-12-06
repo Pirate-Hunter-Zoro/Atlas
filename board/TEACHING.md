@@ -496,13 +496,16 @@ write into a solution region an answer the student has not produced.**
 
 ### The shape of a solution
 
-**Two copies are always built, and both are viewable and downloadable** from the
-board banner and the library: an accessible reading copy, 14pt OpenDyslexic,
-problems boxed, with a contents list and an "On the board" plan, and a formal
+**Two copies are always built** and both are downloadable: an accessible reading
+copy, 14pt OpenDyslexic, problems boxed with a contents list, and a formal
 turn-in copy, 11pt plain. **One problem per block, with a short title for the
-contents.** Every solution opens with `\boardplan` (goal and route, the moves
-written on the board), then a short numbered sequence of steps, one idea per
-step, math displayed: never a wall of prose, no comment on the transcription.
+contents. A hand-in has no strategy section:** no `\boardplan`, no goal-and-route
+opener. Start with a short numbered sequence of steps, one idea each, math
+displayed, no comment on the transcription. **Figures and their source.** For
+minimal path or cut sets, draw each component's circuit (both A and B) in LaTeX
+and cite DeepSeek as the tool that wrote it; for a plotted graph (phi(p),
+r(p(t))), type up the Mathematica code that yields it beside the figure.
+**The present, not the past.** State the correct result plainly; never revisit an erratum or a formula the sheet once carried wrongly -- only the reliability.
 
 ### Nothing goes in that they did not write
 
