@@ -9,7 +9,7 @@
 
 ## Now
 
-Card 0129 (23c-phi12-quotient-rule) is newest. Student closed $\Phi_9=x^6+x^3+1$ on t0025-r22, also re-deriving $\Phi_3=x^2+x+1$ from its roots. Card 0129 poses $\Phi_{12}$ via the quotient rule (ii): $12=3\cdot4$, $3\nmid4$, so $\Phi_{12}=\Phi_4(x^3)/\Phi_4(x)=(x^6+1)/(x^2+1)$ with $\Phi_4=x^2+1$ pinned (roots $i,-i$). (c) is mid-exercise, not agreed, so no write-up yet. Remaining after $\Phi_{12}$: $\Phi_{15}$ via (ii) $15=3\cdot5$; $\Phi_{18}$ via (iii) $18=2\cdot9$; then (d), then (e). Verified values: $\Phi_9=x^6+x^3+1$, $\Phi_{12}=x^4-x^2+1$, $\Phi_{15}=x^8-x^7+x^5-x^4+x^3-x+1$, $\Phi_{18}=x^6-x^3+1$.
+Card 0132 (23c-phi18-odd-rule) is newest. Phi_15 is closed: the student's Phi_5(x^3)=x^12+x^9+x^6+x^3+1 and Phi_5=x^4+x^3+x^2+x+1 are right, and the long division (mine, they refused it) gave Phi_15=x^8-x^7+x^5-x^4+x^3-x+1, remainder zero. The card poses the last item of (c): Phi_18 via rule (iii), since 18=2·9 and 9 is odd, Phi_18(x)=Phi_9(-x) with Phi_9=x^6+x^3+1; they are to substitute -x and write it out. Verified: Phi_18=x^6-x^3+1 (do not reveal before they write it). After Phi_18, (c) is done; then (d) and (e), both proofs, are theirs. No write-up yet: (c) is mid-exercise and its answers are computations.
 
 ## Open decisions
 

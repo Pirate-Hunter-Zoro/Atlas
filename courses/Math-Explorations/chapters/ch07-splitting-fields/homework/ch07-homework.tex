@@ -1011,6 +1011,30 @@ Multiplication by $2$ permutes the residues coprime to $n$, because $\gcd(2,n)=1
 \prod_{\gcd(k,n)=1}(x^2-\zeta_n^{2k})=\prod_{\gcd(k,n)=1}(x^2-\zeta_n^{k})=\Phi_n(x^2).
 \]
 Thus $\Phi_n(x^2)=\Phi_n(x)\Phi_n(-x)$, and $\Phi_{2n}(x)=\Phi_n(-x)$.
+
+\textbf{(c)}
+\begin{enumerate}
+  \item $\Phi_8$: rule (i) with $p=2$, $n=4$, so $\Phi_8(x)=\Phi_4(x^2)$, and $\Phi_4=x^2+1$ gives
+  \[
+  \Phi_8(x)=x^4+1.
+  \]
+  \item $\Phi_9$: rule (i) with $p=3$, $n=3$, so $\Phi_9(x)=\Phi_3(x^3)$, and $\Phi_3=x^2+x+1$ gives
+  \[
+  \Phi_9(x)=x^6+x^3+1.
+  \]
+  \item $\Phi_{12}$: rule (ii) with $p=3$, $n=4$, so $\Phi_{12}(x)=\Phi_4(x^3)/\Phi_4(x)$; with $\Phi_4(x^3)=x^6+1$ and $\Phi_4(x)=x^2+1$,
+  \[
+  \Phi_{12}(x)=\frac{x^6+1}{x^2+1}=x^4-x^2+1.
+  \]
+  \item $\Phi_{15}$: rule (ii) with $p=3$, $n=5$, so $\Phi_{15}(x)=\Phi_5(x^3)/\Phi_5(x)$; with $\Phi_5=x^4+x^3+x^2+x+1$ and $\Phi_5(x^3)=x^{12}+x^9+x^6+x^3+1$, the division is exact and gives
+  \[
+  \Phi_{15}(x)=x^8-x^7+x^5-x^4+x^3-x+1.
+  \]
+  \item $\Phi_{18}$: rule (iii) with $n=9$ odd, so $\Phi_{18}(x)=\Phi_9(-x)$; with $\Phi_9=x^6+x^3+1$,
+  \[
+  \Phi_{18}(x)=x^6-x^3+1.
+  \]
+\end{enumerate}
 \end{solution}
 
 \end{document}
