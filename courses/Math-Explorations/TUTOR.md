@@ -9,7 +9,7 @@
 
 ## Now
 
-Card 0126 (23biii-closed-pose-c-first) is newest. The student's t0025-r19 proves (b)(iii) by their own route, not the pairing I posed: (b)(ii) with $p=2$ gives $\Phi_{2n}=\Phi_n(x^2)/\Phi_n(x)$; then $\Phi_n(-x)=\prod(x+\zeta_n^k)$ since $\varphi(n)$ is even for $n>2$; so $\Phi_n(x)\Phi_n(-x)=\prod(x^2-\zeta_n^{2k})=\Phi_n(x^2)$ because multiplication by $2$ permutes the units mod $n$ when $n$ is odd. I typed it as `\textbf{(b)(iii)}` in the solution env and ran `board writeup build`; both PDFs rebuilt 16:59 and the formal tex carries it. Card 0126 closes (b) and poses (c)'s first rung: $\Phi_8$, which rule of (b) applies, value $x^4+1$. Verified values: $\Phi_8=x^4+1$, $\Phi_9=x^6+x^3+1$, $\Phi_{12}=x^4-x^2+1$, $\Phi_{15}=x^8-x^7+x^5-x^4+x^3-x+1$, $\Phi_{18}=x^6-x^3+1$. Next if they return $\Phi_8$: $\Phi_9$ via (b)(i) ($9=3\cdot3$), then $\Phi_{12}$ via (b)(ii) ($12=2\cdot6$), $\Phi_{15}$ via (b)(ii) ($15=3\cdot5$), $\Phi_{18}$ via (b)(iii) ($18=2\cdot9$). Then (d), then (e).
+Card 0129 (23c-phi12-quotient-rule) is newest. Student closed $\Phi_9=x^6+x^3+1$ on t0025-r22, also re-deriving $\Phi_3=x^2+x+1$ from its roots. Card 0129 poses $\Phi_{12}$ via the quotient rule (ii): $12=3\cdot4$, $3\nmid4$, so $\Phi_{12}=\Phi_4(x^3)/\Phi_4(x)=(x^6+1)/(x^2+1)$ with $\Phi_4=x^2+1$ pinned (roots $i,-i$). (c) is mid-exercise, not agreed, so no write-up yet. Remaining after $\Phi_{12}$: $\Phi_{15}$ via (ii) $15=3\cdot5$; $\Phi_{18}$ via (iii) $18=2\cdot9$; then (d), then (e). Verified values: $\Phi_9=x^6+x^3+1$, $\Phi_{12}=x^4-x^2+1$, $\Phi_{15}=x^8-x^7+x^5-x^4+x^3-x+1$, $\Phi_{18}=x^6-x^3+1$.
 
 ## Open decisions
 
