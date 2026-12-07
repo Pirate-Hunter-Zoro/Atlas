@@ -966,6 +966,21 @@ Route: (1) compare roots by order, then divide out a monic product to stay in $\
   \item $P(x)$ is monic, so the quotient $(x^{n}-1)/P(x)$ lies in $\ZZ[x]$, and it is $\Phi_{n}(x)$. The base case is $n=1$, where $\Phi_{1}(x)=x-1\in\ZZ[x]$. Therefore $\Phi_{n}\in\ZZ[x]$ for every $n$.
 \end{enumerate}
 
+\textbf{(b)(i)}
+\begin{enumerate}
+  \item Suppose $p\mid n$ and let $\omega$ be a primitive $pn$-th root. Then $(\omega^{p})^{n}=\omega^{pn}=1$, so the order of $\omega^{p}$ divides $n$.
+  \item If $(\omega^{p})^{m}=1$, then $\omega^{pm}=1$, and because $\omega$ has order $pn$ we get $pn\mid pm$; as $p$ is prime, $n\mid m$. No positive $m<n$ gives $(\omega^{p})^{m}=1$, so $\omega^{p}$ has order exactly $n$.
+  \item Hence $\omega^{p}$ is a primitive $n$-th root, so $\omega$ is a root of $\Phi_{n}(x^{p})$. Every primitive $pn$-th root is therefore a root of $\Phi_{n}(x^{p})$.
+  \item Conversely, let $\omega$ be a root of $\Phi_{n}(x^{p})$, so $\omega^{p}$ has order $n$. Put $d=\operatorname{ord}(\omega)$.
+  \item Clearly $\omega^{pn}=(\omega^{p})^{n}=1$, so $d\mid pn$. If $\omega^{k}=1$, then $(\omega^{k})^{p}=(\omega^{p})^{k}=1$, and $\omega^{p}$ of order $n$ forces $n\mid k$. Applied to $k=d$ this gives $n\mid d$.
+  \item With $n\mid d\mid pn$ and $p$ prime, $d/n$ divides $p$, so $d$ is $n$ or $pn$.
+  \item The case $d=n$ cannot occur. Write $n=pm$; then $\omega^{n}=(\omega^{p})^{m}$, and $m=n/p<n$, while $\omega^{p}$ has order exactly $n$, so $(\omega^{p})^{m}\neq1$. Hence $\omega^{n}\neq1$ and $d=pn$, so $\omega$ is a primitive $pn$-th root.
+  \item The two directions give the same root set: the roots of $\Phi_{pn}$ are the primitive $pn$-th roots, and the roots of $\Phi_{n}(x^{p})$ are exactly the $\omega$ whose $p$-th power is a primitive $n$-th root. Both polynomials are monic, and all these roots are simple in characteristic $0$ because each divides $x^{pn}-1$, which has no repeated roots. Hence
+  \[
+  \Phi_{pn}(x)=\Phi_{n}(x^{p}).
+  \]
+\end{enumerate}
+
 \textbf{(b)(ii)}
 \begin{enumerate}
   \item Suppose $p\nmid n$. Let $\beta$ be a primitive $pn$-th root. Then $\beta^{p}$ has order $pn/\gcd(pn,p)=n$, so $\beta^{p}$ is a primitive $n$-th root, $\Phi_{n}(\beta^{p})=0$, and $\beta$ is a root of $\Phi_{n}(x^{p})$. Hence $\Phi_{pn}\mid\Phi_{n}(x^{p})$.
@@ -977,6 +992,25 @@ Route: (1) compare roots by order, then divide out a monic product to stay in $\
   \]
   that is, $\Phi_{pn}(x)=\Phi_{n}(x^{p})/\Phi_{n}(x)$.
 \end{enumerate}
+
+\textbf{(b)(iii)}
+Assume $n\ge3$ is odd, so $2\nmid n$. Then (b)(ii) with $p=2$ gives
+\[
+\Phi_{2n}(x)=\frac{\Phi_n(x^2)}{\Phi_n(x)}.
+\]
+So $\Phi_{2n}(x)=\Phi_n(-x)$ holds exactly when $\Phi_n(x^2)=\Phi_n(x)\Phi_n(-x)$. Since $\varphi(n)$ is even for $n>2$,
+\[
+\Phi_n(-x)=\prod_{\gcd(k,n)=1}(-x-\zeta_n^k)=(-1)^{\varphi(n)}\prod_{\gcd(k,n)=1}(x+\zeta_n^k)=\prod_{\gcd(k,n)=1}(x+\zeta_n^k).
+\]
+Therefore
+\[
+\Phi_n(x)\Phi_n(-x)=\prod_{\gcd(k,n)=1}(x-\zeta_n^k)(x+\zeta_n^k)=\prod_{\gcd(k,n)=1}(x^2-\zeta_n^{2k}).
+\]
+Multiplication by $2$ permutes the residues coprime to $n$, because $\gcd(2,n)=1$; hence $\{\zeta_n^{2k}:\gcd(k,n)=1\}=\{\zeta_n^k:\gcd(k,n)=1\}$, and
+\[
+\prod_{\gcd(k,n)=1}(x^2-\zeta_n^{2k})=\prod_{\gcd(k,n)=1}(x^2-\zeta_n^{k})=\Phi_n(x^2).
+\]
+Thus $\Phi_n(x^2)=\Phi_n(x)\Phi_n(-x)$, and $\Phi_{2n}(x)=\Phi_n(-x)$.
 \end{solution}
 
 \end{document}

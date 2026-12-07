@@ -9,17 +9,16 @@
 
 ## Now
 
-Card 0124 (23biii-negate-root-posed) is newest. It credited the student's (b)(ii) argument — both $\Phi_n$ and $\Phi_{pn}$ divide $\Phi_n(x^p)$, same simple roots, both monic — and typed it as `\textbf{(b)(ii)}` appended inside problem 23's existing `\begin{solution}` in the accessible file; `board writeup build` rebuilt both PDFs at 11:59. The card then posed 23(b)(iii): for $n\ge3$ odd, $\Phi_{2n}(x)=\Phi_n(-x)$ by the bijection $\beta\mapsto-\beta$ between primitive $n$-th and $2n$-th roots. First rung asked: show $-\beta$ is a primitive $n$-th root (pinned $\beta^n=-1$ and $(-\beta)^n=1$).
-
-Then finish 23(b)(iii): the pairing is injective and $\varphi(2n)=\varphi(n)$ for odd $n$ makes it a bijection, so root sets match; both monic, simple, equal. Append `\textbf{(b)(iii)}` in the solution env (never `board writeup add` — see Open decisions). Then (c)'s five values (check $\Phi_{12}=x^4-x^2+1$), then (d), then (e).
+Card 0126 (23biii-closed-pose-c-first) is newest. The student's t0025-r19 proves (b)(iii) by their own route, not the pairing I posed: (b)(ii) with $p=2$ gives $\Phi_{2n}=\Phi_n(x^2)/\Phi_n(x)$; then $\Phi_n(-x)=\prod(x+\zeta_n^k)$ since $\varphi(n)$ is even for $n>2$; so $\Phi_n(x)\Phi_n(-x)=\prod(x^2-\zeta_n^{2k})=\Phi_n(x^2)$ because multiplication by $2$ permutes the units mod $n$ when $n$ is odd. I typed it as `\textbf{(b)(iii)}` in the solution env and ran `board writeup build`; both PDFs rebuilt 16:59 and the formal tex carries it. Card 0126 closes (b) and poses (c)'s first rung: $\Phi_8$, which rule of (b) applies, value $x^4+1$. Verified values: $\Phi_8=x^4+1$, $\Phi_9=x^6+x^3+1$, $\Phi_{12}=x^4-x^2+1$, $\Phi_{15}=x^8-x^7+x^5-x^4+x^3-x+1$, $\Phi_{18}=x^6-x^3+1$. Next if they return $\Phi_8$: $\Phi_9$ via (b)(i) ($9=3\cdot3$), then $\Phi_{12}$ via (b)(ii) ($12=2\cdot6$), $\Phi_{15}$ via (b)(ii) ($15=3\cdot5$), $\Phi_{18}$ via (b)(iii) ($18=2\cdot9$). Then (d), then (e).
 
 ## Open decisions
 
 The board's own fallback still makes `docs/<session>/writeup.tex` for an unbound sitting, so bind each sitting to its homework set before the first add. The sitting is bound to ch07's set. A board-code change making the fallback prefer a homework set waits for a worktree and a pause.
-The ch07 accessible file uses `\begin{solution}` environments, not `% ===== SOLUTION` markers, so `board writeup` reports "no solution region" and `board writeup add 23` would insert a duplicate marker block beside the existing solution. Write-ups here are made by editing the `\begin{solution}` block directly and running `board writeup build` (which regenerates the formal copy). A marker-aware `writeup add` waits for a worktree. Also: 23(b)(i) is closed (cards 0105–0109) but was never typed; region 23 now holds only (a) and (b)(ii), so fold (b)(i) in before calling the turn-in complete.
+The ch07 accessible file uses `\begin{solution}` environments, not `% ===== SOLUTION` markers, so `board writeup` reports "no solution region" and `board writeup add 23` would insert a duplicate marker block beside the existing solution. Write-ups here are made by editing the `\begin{solution}` block directly and running `board writeup build` (which regenerates the formal copy). A marker-aware `writeup add` waits for a worktree.
 
 ## Done recently
 
+- 23(b)(ii) typed on t0029 (card 0124) and 23(b)(i) inserted on t0025-r4–r7 (card 0125); problem 23's solution now carries (a), (b)(i), (b)(ii).
 - 23(a) closed on t0025-r2 and fully typed under label 23 (cards 0102, 0104; page `ch07-23.png`): the product identity, then the induction — $P$ monic, so $(x^n-1)/P=\Phi_n\in\ZZ[x]$, base $\Phi_1=x-1$.
 - 22(g) closed on t0019-r29 (card 0089): the first isomorphism theorem gives $|\psi(G)|=|G|/|H|=[L:F]$ by 22(e); problem 21 gives $|\operatorname{Gal}(L/F)|\le[L:F]$; with $\psi(G)\subseteq\operatorname{Gal}(L/F)$ the two inequalities force $\psi(G)=\operatorname{Gal}(L/F)$, so the restriction is surjective. Then $L/F$ Galois from $|\operatorname{Gal}(L/F)|=[L:F]$ via 22(c), and $\operatorname{Gal}(L/F)\cong G/H$. The full of (g), including the r27 well-definedness chain and the r28 kernel, was written under label 22 (card 0089); Problems 13--22 are now all typed.
 - 22(f) typed under label 22 and closed on t0019-r24 (card 0084): $H=\sigma H\sigma^{-1}$ from the same fixed field, so $H\unlhd G$.
@@ -32,3 +31,4 @@ The ch07 accessible file uses `\begin{solution}` environments, not `% ===== SOLU
 - 21(a) closed on t0010, label 21: minimal-support argument plus rank-nullity.
 - 20(c), 20(d), 20(e) closed and written under label 20: 20(d) by induction with the fibre sum, 20(c)'s bound, 20(e) from (d) with the inclusion $\phi:F\to K$. The distinctness line still lacks a separability reason.
 - 19(b), 19(c), 19(d), 18(c) and 17(a) closed and written under labels 19, 19, 19, 18 and 17.
+- 23(b)(iii) closed on t0025-r19 (card 0126) by the student's own (b)(ii)-twice route and typed into problem 23's solution env; both ch07 PDFs rebuilt 16:59. The solution now carries (a), (b)(i), (b)(ii), (b)(iii).
