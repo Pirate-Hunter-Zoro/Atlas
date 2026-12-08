@@ -1034,6 +1034,17 @@ Thus $\Phi_n(x^2)=\Phi_n(x)\Phi_n(-x)$, and $\Phi_{2n}(x)=\Phi_n(-x)$.
   \Phi_{18}(x)=x^6-x^3+1.
   \]
 \end{enumerate}
+
+\textbf{(d)}
+\begin{enumerate}
+  \item First, $\zeta^p$ is again a primitive $n$-th root. Since $(\zeta^p)^n=(\zeta^n)^p=1$, the order of $\zeta^p$ divides $n$. If $(\zeta^p)^k=1$, then $\zeta^{pk}=1$, so $n\mid pk$ because $\zeta$ has order exactly $n$; as $p$ is prime with $p\nmid n$, $\gcd(p,n)=1$, hence $n\mid k$. So $\zeta^p$ has order exactly $n$.
+  \item Suppose toward a contradiction that $\zeta^p$ is a root of $g$, so $g(\zeta^p)=0$. Then $\zeta$ is a root of the polynomial $g(x^p)$; and $f$ is the minimal polynomial of $\zeta$, so every polynomial vanishing at $\zeta$ is a multiple of $f$. Hence $f\mid g(x^p)$.
+  \item Reduce the coefficients modulo $p$. Reduction is a ring homomorphism $\ZZ[x]\to\FF_p[x]$ fixing $x$, so this divisibility becomes $\bar f\mid\overline{g(x^p)}$ in $\FF_p[x]$. Over $\FF_p$ the map $h\mapsto h^p$ is a ring homomorphism, because $(a+b)^p=a^p+b^p$ in characteristic $p$; applied to $\bar g$ it gives $\overline{g(x^p)}=\bar g^{\,p}$. Thus $\bar f\mid\bar g^{\,p}$.
+  \item Also $\Phi_n=fg$ divides $x^n-1$ in $\ZZ[x]$, so reducing gives $\bar f\bar g=\bar\Phi_n$ dividing $x^n-1$ in $\FF_p[x]$. The derivative of $x^n-1$ is $nx^{n-1}$, nonzero because $p\nmid n$, and it shares no root with $x^n-1$ (at $x=0$ the value is $-1$). So $x^n-1$ has no repeated factor, and neither does its divisor $\bar f\bar g$. A squarefree product has coprime factors, so $\gcd(\bar f,\bar g)=1$.
+  \item A polynomial coprime to $\bar g$ is coprime to the power $\bar g^{\,p}$. Hence $\bar f$ is coprime to $\bar g^{\,p}$, yet $\bar f\mid\bar g^{\,p}$, so $\bar f\mid1$. As $\bar f$ is monic, $\bar f=1$, a constant of degree $0$.
+  \item But $f$ is monic of positive degree, because $\zeta_n\notin\QQ$; reduction keeps the leading coefficient $1$, so $\bar f$ has that same positive degree. A polynomial of degree $0$ cannot equal one of positive degree, a contradiction.
+  \item Therefore $\zeta^p$ is not a root of $g$. Since $\zeta^p$ is a primitive $n$-th root, it is a root of $\Phi_n=fg$, so it is a root of $f$.
+\end{enumerate}
 \end{solution}
 
 \end{document}

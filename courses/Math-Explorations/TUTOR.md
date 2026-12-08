@@ -9,28 +9,17 @@
 
 ## Now
 
-Card 0139 (23d-close-degree-contradiction) is newest. On t0025-r32 they set up $\zeta^p$ root of $\Phi_n=fg$, got $\bar f\mid\bar g^p$ and $\bar f,\bar g$ coprime, then wrote $\bar f=\bar g^p$ and asked why that is a contradiction and whether the minimal polynomial matters. 0139 credits the coprime chain, corrects the equality to $\bar f\mid 1$ (coprime to a power and divides it, so divides $1$), and answers: the contradiction is degree --- $f$ is nonconstant ($\zeta_n\notin\QQ$) and monic, so $\bar f$ has positive degree, yet a divisor of $1$ is a constant. Rung posed: write the two-sentence close.
+Card 0140 (23d-closed-pose-e-first) is newest. Part (d) is closed and typed into problem 23's solution environment; both ch07 PDFs rebuilt 18:48. In (d) they showed $\zeta^p$ primitive, then $f\mid g(x^p)$ under the contradiction $\zeta^p$ root of $g$, reduced to $\bar f\mid\bar g^{\,p}$, used $\gcd(\bar f,\bar g)=1$ to get $\bar f\mid1$, so $\bar f$ constant, contradicting $f$ monic of positive degree ($\zeta_n\notin\QQ$). One slip said: they wrote "degree $n$"; it is positive, not $n$, and positive is all (d) needs.
 
-After that close (do NOT state early): (d) is complete, then $\zeta^p$ is a root of $f$. (e) untouched: iterate (d) over the primes of any $m$ coprime to $n$ to show every primitive root is a root of $f$; then $\deg f=\varphi(n)$ and $f=\Phi_n$ irreducible, giving $[\QQ(\zeta_n):\QQ]=\varphi(n)$ and the isomorphism onto $(\ZZ/n\ZZ)^\times$ from Problem 7(c).
+Now on (e), posed with first ask: prove $f\mid\Phi_n$ (from $\Phi_n(\zeta)=0$ and $f=m_\zeta$). Route after, do NOT state early: (ii) every root of $f$ is primitive with minimal polynomial $f$, so (d) applies to each root in place of $\zeta$; (iii) iterate over the prime factors of any $k$ coprime to $n$, so every primitive root is a root of $f$, hence $\Phi_n\mid f$; (iv) both monic gives $f=\Phi_n$, irreducible, $[\QQ(\zeta_n):\QQ]=\varphi(n)$; (v) both sides of 7(c) have $\varphi(n)$ elements, so the injection is a bijection.
 
 ## Open decisions
 
-The board's own fallback still makes `docs/<session>/writeup.tex` for an unbound sitting, so bind each sitting to its homework set before the first add. The sitting is bound to ch07's set. A board-code change making the fallback prefer a homework set waits for a worktree and a pause.
-The ch07 accessible file uses `\begin{solution}` environments, not `% ===== SOLUTION` markers, so `board writeup` reports "no solution region" and `board writeup add 23` would insert a duplicate marker block beside the existing solution. Write-ups here are made by editing the `\begin{solution}` block directly and running `board writeup build` (which regenerates the formal copy). A marker-aware `writeup add` waits for a worktree.
+The ch07 accessible file uses `\begin{solution}` environments, not `% ===== SOLUTION` markers, so `board writeup` reports "no solution region" and `board writeup add` would insert a duplicate marker block beside the existing solution. Write-ups here are made by editing the `\begin{solution}` block directly, then running `board writeup build` (regenerates the formal copy). Done this way for (d). A marker-aware `writeup add` waits for a worktree.
 
 ## Done recently
 
-- 23(b)(ii) typed on t0029 (card 0124) and 23(b)(i) inserted on t0025-r4–r7 (card 0125); problem 23's solution now carries (a), (b)(i), (b)(ii).
-- 23(a) closed on t0025-r2 and fully typed under label 23 (cards 0102, 0104; page `ch07-23.png`): the product identity, then the induction — $P$ monic, so $(x^n-1)/P=\Phi_n\in\ZZ[x]$, base $\Phi_1=x-1$.
-- 22(g) closed on t0019-r29 (card 0089): the first isomorphism theorem gives $|\psi(G)|=|G|/|H|=[L:F]$ by 22(e); problem 21 gives $|\operatorname{Gal}(L/F)|\le[L:F]$; with $\psi(G)\subseteq\operatorname{Gal}(L/F)$ the two inequalities force $\psi(G)=\operatorname{Gal}(L/F)$, so the restriction is surjective. Then $L/F$ Galois from $|\operatorname{Gal}(L/F)|=[L:F]$ via 22(c), and $\operatorname{Gal}(L/F)\cong G/H$. The full of (g), including the r27 well-definedness chain and the r28 kernel, was written under label 22 (card 0089); Problems 13--22 are now all typed.
-- 22(f) typed under label 22 and closed on t0019-r24 (card 0084): $H=\sigma H\sigma^{-1}$ from the same fixed field, so $H\unlhd G$.
-- 22(e) typed under label 22 (card 0085): the maps $\phi_1(H)=K^H$, $\phi_2(L)=\operatorname{Gal}(K/L)$; inverse by (d) and (b); inclusions reverse from the definitions; index $[K^H:F]=|G|/|H|=[G:H]$ by the tower law, with $[K:F]=|G|$ from 20(e) and $[K:K^H]=|H|$ from (b).
-- 22(d) closed on t0019-r17 and typed under label 22; page `handwritten/ch07-22.png`: K/L Galois from f in L[x] (9.1, characteristic 0), H=Gal(K/L)≤G, [K:K^H]=|H| from 22(b), [K:L]=|H| from 20(d) with base L, then L⊆K^H⊆K and the tower law give K^H=L.
-- 22(c) closed on t0019-r13 (page `answers/t0019-r13.png`) and written under label 22: $K^G=F$ by the tower law, the orbit product in $F[x]$ from the $\sigma G=G$ reordering, that product the minimal polynomial $m_\alpha$, then $f=\prod_i m_{\nu_i}\in F[x]$ splitting in $K$ with $K$ generated by its roots.
-- 22(a) closed on t0019-r8 and 22(b) on t0019-r9, both under label 22: (a) the minimal-support argument; (b) the chain $|H|\le|\operatorname{Gal}(K/K^H)|\le[K:K^H]\le|H|$, so all equal.
-- 21(c) closed on t0010-r29, written under label 21: the correspondence $T\mapsto(T(e_1),\dots,T(e_d))$, the identification $F^{d^2}\cong K^d\cong\operatorname{Hom}_F(K,K)$, restriction to $K^\times$, Dedekind (b), $|\operatorname{Gal}(K/F)|\le d$.
-- 21(b) closed on t0010-r24, label 21: choose $g$ with $\chi_1(g)\neq\chi_n(g)$, subtract $\chi_1(g)$ times the relation at $x$, leaving a shorter nontrivial relation.
-- 21(a) closed on t0010, label 21: minimal-support argument plus rank-nullity.
-- 20(c), 20(d), 20(e) closed and written under label 20: 20(d) by induction with the fibre sum, 20(c)'s bound, 20(e) from (d) with the inclusion $\phi:F\to K$. The distinctness line still lacks a separability reason.
-- 19(b), 19(c), 19(d), 18(c) and 17(a) closed and written under labels 19, 19, 19, 18 and 17.
-- 23(b)(iii) closed on t0025-r19 (card 0126) by the student's own (b)(ii)-twice route and typed into problem 23's solution env; both ch07 PDFs rebuilt 16:59. The solution now carries (a), (b)(i), (b)(ii), (b)(iii).
+- 23(d) closed on t0025-r33 (card 0140), typed into problem 23's solution env; both ch07 PDFs rebuilt 18:48. Said: their "degree $n$" is really positive degree.
+- 23(c) typed (cards 0127-0132): $\Phi_8=x^4+1$, $\Phi_9=x^6+x^3+1$, $\Phi_{12}=x^4-x^2+1$, $\Phi_{15}=x^8-x^7+x^5-x^4+x^3-x+1$, $\Phi_{18}=x^6-x^3+1$.
+- 23(a),(b)(i),(b)(ii),(b)(iii) typed earlier (0102,0104,0124,0125,0126).
+- 13-22 all closed and typed under labels 20,21,22 (22(g) on t0019-r29, card 0089).
