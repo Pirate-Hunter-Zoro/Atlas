@@ -1046,6 +1046,12 @@ Thus $\Phi_n(x^2)=\Phi_n(x)\Phi_n(-x)$, and $\Phi_{2n}(x)=\Phi_n(-x)$.
   \item But $f$ is monic of positive degree, because $\zeta_n\notin\QQ$; reduction keeps the leading coefficient $1$, so $\bar f$ has that same positive degree. A polynomial of degree $0$ cannot equal one of positive degree, a contradiction.
   \item Therefore $\zeta^p$ is not a root of $g$. Since $\zeta^p$ is a primitive $n$-th root, it is a root of $\Phi_n=fg$, so it is a root of $f$.
 \end{enumerate}
+
+\textbf{(e)}
+\begin{enumerate}
+  \item First, $f\mid\Phi_n$. The element $\zeta$ is a primitive $n$-th root, so $\Phi_n(\zeta)=0$. Since $f$ is the minimal polynomial of $\zeta$ over $\QQ$, it divides every polynomial over $\QQ$ that vanishes at $\zeta$. Hence $f\mid\Phi_n$.
+  \item Next, every root of $f$ is a primitive $n$-th root whose minimal polynomial is $f$. Let $\alpha$ be a root of $f$. Because $f$ is the minimal polynomial of $\zeta$, it is monic and irreducible. The minimal polynomial of $\alpha$ divides $f$, since $f(\alpha)=0$; the only monic irreducible divisor of the monic irreducible $f$ is $f$ itself, so $f$ is the minimal polynomial of $\alpha$. Also $f\mid\Phi_n$ by the first step, so $\alpha$ is a root of $\Phi_n$, hence a primitive $n$-th root.
+\end{enumerate}
 \end{solution}
 
 \end{document}
