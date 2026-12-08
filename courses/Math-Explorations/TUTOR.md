@@ -9,7 +9,9 @@
 
 ## Now
 
-Card 0132 (23c-phi18-odd-rule) is newest. Phi_15 is closed: the student's Phi_5(x^3)=x^12+x^9+x^6+x^3+1 and Phi_5=x^4+x^3+x^2+x+1 are right, and the long division (mine, they refused it) gave Phi_15=x^8-x^7+x^5-x^4+x^3-x+1, remainder zero. The card poses the last item of (c): Phi_18 via rule (iii), since 18=2·9 and 9 is odd, Phi_18(x)=Phi_9(-x) with Phi_9=x^6+x^3+1; they are to substitute -x and write it out. Verified: Phi_18=x^6-x^3+1 (do not reveal before they write it). After Phi_18, (c) is done; then (d) and (e), both proofs, are theirs. No write-up yet: (c) is mid-exercise and its answers are computations.
+Card 0139 (23d-close-degree-contradiction) is newest. On t0025-r32 they set up $\zeta^p$ root of $\Phi_n=fg$, got $\bar f\mid\bar g^p$ and $\bar f,\bar g$ coprime, then wrote $\bar f=\bar g^p$ and asked why that is a contradiction and whether the minimal polynomial matters. 0139 credits the coprime chain, corrects the equality to $\bar f\mid 1$ (coprime to a power and divides it, so divides $1$), and answers: the contradiction is degree --- $f$ is nonconstant ($\zeta_n\notin\QQ$) and monic, so $\bar f$ has positive degree, yet a divisor of $1$ is a constant. Rung posed: write the two-sentence close.
+
+After that close (do NOT state early): (d) is complete, then $\zeta^p$ is a root of $f$. (e) untouched: iterate (d) over the primes of any $m$ coprime to $n$ to show every primitive root is a root of $f$; then $\deg f=\varphi(n)$ and $f=\Phi_n$ irreducible, giving $[\QQ(\zeta_n):\QQ]=\varphi(n)$ and the isomorphism onto $(\ZZ/n\ZZ)^\times$ from Problem 7(c).
 
 ## Open decisions
 
