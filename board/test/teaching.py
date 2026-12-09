@@ -235,12 +235,15 @@ try:
     _prepo = Repo(_proj, os.path.join(_proj, "live"))
     _prepo.set_state(subject="projects/Parts", session="lecture")
     _said = sense.session_sense(_prepo)
-    check("a project sitting is told a write-up is a course's",
-          sense.PROJECT_SENSE in _said and sense.WRITEUP_SENSE not in _said)
+    check("a project sitting is told a write-up is a course's, and taught by "
+          "a separate worked example",
+          sense.PROJECT_SENSE in _said and sense.WRITEUP_SENSE not in _said
+          and sense.PROJECT_EXAMPLE_SENSE in _said)
     _prepo.set_state(subject="courses/Parts")
     _said = sense.session_sense(_prepo)
-    check("and a course sitting still gets the write-up rule",
-          sense.PROJECT_SENSE not in _said and sense.WRITEUP_SENSE in _said)
+    check("and a course sitting still gets the write-up rule, no project example",
+          sense.PROJECT_SENSE not in _said and sense.WRITEUP_SENSE in _said
+          and sense.PROJECT_EXAMPLE_SENSE not in _said)
 finally:
     shutil.rmtree(_proj, ignore_errors=True)
 

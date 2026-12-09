@@ -150,6 +150,20 @@ PROJECT_SENSE = (
     "Markdown, in its own `.md` files; tell them that. "
 )
 
+# A coding project is taught by showing a separate worked example first: a toy
+# instance or a different function, filled in, never the step they are to build.
+PROJECT_EXAMPLE_SENSE = (
+    "A CODING PROJECT IS TAUGHT WITH A CONCRETE, SEPARATE EXAMPLE FIRST. Before "
+    "each step you ask them to build, show ONE small, complete, self-contained "
+    "worked example that is not their task: a different function or a toy "
+    "instance, filled in, with real values, so they can see what is going on. "
+    "Say in one line what it demonstrates, then point to their step. It is "
+    "SEPARATE: never the function or structure they are learning to write, and "
+    "never the answer to their exercise; a separate worked example is not the "
+    "implementation snippet a project rule withholds. When they ask how a call "
+    "or mechanism works, show it working on the toy before asking them to use it. "
+)
+
 
 # Who writes the code: `session.json` `mode`, changed only by `board mode`,
 # `POST /mode` or the tutor obeying "do it".
@@ -568,9 +582,16 @@ def _session_sense(repo):
     how = (METHOD_SENSE if kind == "homework"
            else METHOD_SENSE + where_sense(book, repo.root, st))
     # An agreed answer is written up, in every teach-mode course sitting;
-    # a project is told that a write-up is a course's and gets none.
+    # a project is told that a write-up is a course's and gets none, and is
+    # taught by a separate worked example before each step it is asked to build.
     if config.mode_of(st) != "do":
-        how += WRITEUP_SENSE if is_project(repo) is False else PROJECT_SENSE
+        project = is_project(repo)
+        if project is False:
+            how += WRITEUP_SENSE
+        elif project is True:
+            how += PROJECT_SENSE + PROJECT_EXAMPLE_SENSE
+        else:
+            how += PROJECT_SENSE
     how += doing
     how += TRACE_SENSE
     how += reading_sense(repo)
