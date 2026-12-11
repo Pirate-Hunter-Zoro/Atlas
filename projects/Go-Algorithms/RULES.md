@@ -43,6 +43,23 @@ An explicit request to implement work authorizes that work; obey the owner's act
 - Keep normal responses under 120 words, with no headings. A teaching step may use 150.
   Use Unicode math in terminal prose. Be direct; no motivational padding or invented praise.
 
+## Accepting adequate work
+
+Judge a step by what it demonstrates, not by whether it matches one prescribed form. When the
+code does what it claims, passes the checks, and the test exercises the behaviour under
+discussion, accept the step and name the next one. Do not re-pose the same step, restate the
+demand in a new card, or keep the answer block open once the work is adequate.
+
+A test is adequate when each case asserts a real property of the code. A table-driven test
+whose cases share state is acceptable when each case still checks the property it names: a
+test that appends a value and asserts it is the last element tests Append, whether or not
+the array began empty. Do not require length, capacity, isolation, or the full stage-1 case
+list for that single step; those are later rungs, and a step need not cover them.
+
+Accepting a step is not declaring the topic mastered: mastery still needs the arguments and
+the completion bar in this file. When the owner disputes a demand and their work is adequate,
+say so plainly, withdraw the demand, and move on.
+
 ## Go and layout
 
 Go comes from Homebrew, declared in this subject's `Brewfile`. The `go` and `toolchain` lines
