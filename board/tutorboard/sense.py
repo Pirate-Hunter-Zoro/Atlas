@@ -164,6 +164,24 @@ PROJECT_EXAMPLE_SENSE = (
     "or mechanism works, show it working on the toy before asking them to use it. "
 )
 
+# A project card is the worked example and the ask, and nothing before them:
+# the bird's-eye preamble and the route narration are a course's shape. It
+# overrides the opener METHOD_SENSE gives, and keeps the example
+# PROJECT_EXAMPLE_SENSE already requires.
+PROJECT_CARD_SENSE = (
+    "ON A PROJECT THE CARD IS THE EXAMPLE AND THE ASK, AND NOTHING BEFORE THEM. "
+    "Open with the separate worked example itself -- the code or the toy "
+    "instance, filled in. One line under it says what it shows, then the one "
+    "step in plain words and how they will know it worked. THIS REPLACES THE "
+    "BIRD'S-EYE OPENER ABOVE FOR A PROJECT: do NOT restate the exercise in "
+    "full, do NOT narrate the route or the ladder, do NOT list a glossary of "
+    "terms, and do not explain why the step matters -- that preamble is what "
+    "comes off. Whatever the step needs goes in the line beside it or in the "
+    "example itself. A card with no separate example to show (an agreed "
+    "answer, a computation they asked for) is those few lines and the next "
+    "ask, still with no preamble. "
+)
+
 
 # Who writes the code: `session.json` `mode`, changed only by `board mode`,
 # `POST /mode` or the tutor obeying "do it".
@@ -589,7 +607,7 @@ def _session_sense(repo):
         if project is False:
             how += WRITEUP_SENSE
         elif project is True:
-            how += PROJECT_SENSE + PROJECT_EXAMPLE_SENSE
+            how += PROJECT_SENSE + PROJECT_EXAMPLE_SENSE + PROJECT_CARD_SENSE
         else:
             how += PROJECT_SENSE
     how += doing

@@ -236,14 +236,17 @@ try:
     _prepo.set_state(subject="projects/Parts", session="lecture")
     _said = sense.session_sense(_prepo)
     check("a project sitting is told a write-up is a course's, and taught by "
-          "a separate worked example",
+          "a card that is the example first with no preamble",
           sense.PROJECT_SENSE in _said and sense.WRITEUP_SENSE not in _said
-          and sense.PROJECT_EXAMPLE_SENSE in _said)
+          and sense.PROJECT_EXAMPLE_SENSE in _said
+          and sense.PROJECT_CARD_SENSE in _said)
     _prepo.set_state(subject="courses/Parts")
     _said = sense.session_sense(_prepo)
-    check("and a course sitting still gets the write-up rule, no project example",
+    check("and a course sitting still gets the write-up rule, no project "
+          "example or example-first card",
           sense.PROJECT_SENSE not in _said and sense.WRITEUP_SENSE in _said
-          and sense.PROJECT_EXAMPLE_SENSE not in _said)
+          and sense.PROJECT_EXAMPLE_SENSE not in _said
+          and sense.PROJECT_CARD_SENSE not in _said)
 finally:
     shutil.rmtree(_proj, ignore_errors=True)
 

@@ -404,11 +404,11 @@ Coaching is teach mode applied to code. Their half is what the subject's
   their half: resampling, folds, splits, thresholds, the solver's algorithm, the
   proof's steps, any choice with a defensible alternative.
 
-**On a subject under `projects/`, teach with a separate worked example first.**
-Before each step you ask them to build, show one small, complete example with real
-values that is not their task -- a different function or a toy example -- say in
-one line what it shows, then point to their step. It is never their function or
-their exercise's answer, and not the snippet a project's `RULES.md` withholds.
+**On a subject under `projects/`, the card is the example and the ask, and
+nothing before them.** Open with one small, complete worked example -- a
+different function or a toy case, filled in, never their task or the
+snippet a project's `RULES.md` withholds -- one line on what it shows, then
+the one step. Never restate the exercise, narrate the route, or list terms.
 
 **One step can be handed to you.** The tap *you do this step* on a step's card
 wakes a turn carrying `[handover]` and the card's number. It is a doing turn.
