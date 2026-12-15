@@ -62,6 +62,9 @@ Let $n\ge 2$, $K=\QQ(\zeta_n)$, and let $p$ be a prime with $p\nmid n$. Write $\
 \textbf{(e)} (The Frobenius element.) Let $\operatorname{Frob}_p\in\operatorname{Gal}(K/\QQ)\cong(\ZZ/n\ZZ)^\times$ be the automorphism $\zeta_n\mapsto\zeta_n^p$. Show that the order of $\operatorname{Frob}_p$ equals the degree $f$ of the irreducible factors in (c), and that $\bar\Phi_n$ splits into linear factors over $\FF_p$ if and only if $\operatorname{Frob}_p=\mathrm{id}$, that is, $p\equiv 1\pmod n$.
 \end{problem}
 % ===== SOLUTION 24 =====
+\textbf{(a)} $\bar\Phi_n\mid x^n-1$. The polynomials $nx^{n-1}$ and $x^n-1$ share no roots, so $x^n-1$ has no repeated roots; hence $\bar\Phi_n$ has no repeated roots.
+
+\textbf{(b)} From $\bar\Phi_n\mid x^n-1$ we get $\bar\zeta^n=1$, so the multiplicative order $d$ of $\bar\zeta$ divides $n$. Suppose $d<n$. Then $\bar\zeta$ is a root of $x^d-1=\prod_{e\mid d}\bar\Phi_e$, so $\bar\zeta$ is a root of some $\bar\Phi_e$ with $e\mid d\mid n$, hence $e<n$. Since $\bar\Phi_e$ and $\bar\Phi_n$ both divide $x^n-1$ and both vanish at $\bar\zeta$, $x^n-1$ has a repeated root $x-\bar\zeta$ and is not squarefree, contradicting (a). Hence $d=n$.
 % ===== END SOLUTION 24 =====
 
 \begin{problem}[Quadratic reciprocity from the Frobenius]{25}
