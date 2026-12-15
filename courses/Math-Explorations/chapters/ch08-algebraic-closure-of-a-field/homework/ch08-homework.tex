@@ -18,7 +18,19 @@ Suppose that $U$ is a non-empty set, and that $\mathcal{P}(U)$ is the set of sub
 \end{enumerate}
 \end{problem}
 % ===== SOLUTION 08.1 =====
-% TODO(mferguson): your work goes here.
+\textbf{(i)} Let
+\[
+D=\{x\in V : x\notin f(x)\}.
+\]
+Then $D$ is a subset of $V$, so $D\in\mathcal{P}(U)$.
+
+Suppose $D=f(a)$.
+
+If $a\in D$, then $a\in D$ and $D=f(a)$ give $a\notin f(a)=D$, a contradiction.
+
+If $a\notin D$, then $a\notin V$ or $a\in f(a)$. Since $a\notin D=f(a)$, we have $a\notin f(a)$, so $a\notin V$. But $f\colon V\to\mathcal{P}(U)$ requires $a\in V$, a contradiction.
+
+Thus no $a\in V$ has $f(a)=D$, and $f$ is not onto.
 % ===== END SOLUTION 08.1 =====
 
 \end{document}

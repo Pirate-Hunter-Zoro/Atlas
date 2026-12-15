@@ -9,7 +9,7 @@
 
 ## Now
 
-Card 0152 opened ch08 (The algebraic closure of a field) and posed problem 08.1 (Garling, Exercise 8.1) in full. The write-up is bound to the accessible `chapters/ch08-algebraic-closure-of-a-field/homework/ch08-homework.tex` (pass the full path to `board writeup use`; the bare name `ch08` resolves to the formal copy). The student is on 08.1(i): for $V\subset U$ and $f\colon V\to\mathcal{P}(U)$, show $f$ is not onto via $D=\{x\in V : x\notin f(x)\}$. Next: their proof of (i), then 08.1(ii) by Zorn's lemma. The ch07 set 13-23 is complete; the (d) question remains parked.
+Card 0154 conceded the student's 08.1(i) proof is right (both cases rule out D=f(a) using the definition of D), wrote (i) into the bound ch08-homework.tex with `board writeup add 08.1` (filed the newest page, rebuilt both copies), and posed 08.1(ii) in full by Zorn's lemma. Next: review their proof of (ii). When the whole of 08.1 is agreed, re-run `board writeup add 08.1` with both (i) and (ii), since add replaces the solution region. The ch07 set 13-23 is complete; the (d) question remains parked.
 
 ## Open decisions
 
@@ -32,3 +32,4 @@ The ch07 accessible file uses `\begin{solution}` environments, not `% ===== SOLU
 - 23(c) typed (cards 0127-0132): Phi_8, Phi_9, Phi_12, Phi_15, Phi_18.
 - 23(a),(b) typed earlier (0102,0104,0124-0126).
 - 13-22 all closed and typed (22(g) on t0019-r29, card 0089).
+- 0154: conceded 08.1(i) was right; wrote (i) into ch08-homework.tex via `board writeup add 08.1`; posed 08.1(ii) (Zorn's lemma).
