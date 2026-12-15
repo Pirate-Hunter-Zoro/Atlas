@@ -49,4 +49,124 @@ Now suppose $A\neq W$; since $A\subseteq W$, pick $w\in W\setminus A$. Because $
 Therefore $g=h\colon W\to\mathcal{P}(U)$ is one-one and extends $f$.
 % ===== END SOLUTION 08.1 =====
 
+\begin{problem}[How primes split in $\QQ(\zeta_n)$]{24}
+Let $n\ge 2$, $K=\QQ(\zeta_n)$, and let $p$ be a prime with $p\nmid n$. Write $\bar\Phi_n\in\FF_p[x]$ for the reduction of $\Phi_n$ modulo $p$.
+
+\textbf{(a)} Show that $\bar\Phi_n$ has no repeated roots in any extension of $\FF_p$.
+
+\textbf{(b)} Let $\bar\zeta$ be a root of $\bar\Phi_n$ in some finite field. Show that $\bar\zeta$ has multiplicative order exactly $n$.
+
+\textbf{(c)} Show that $\FF_p(\bar\zeta)=\FF_{p^f}$, where $f$ is the multiplicative order of $p$ modulo $n$, and conclude that $\bar\Phi_n$ factors over $\FF_p$ as a product of $\varphi(n)/f$ distinct irreducible polynomials, each of degree $f$.
+
+\textbf{(d)} Check (c) numerically: factor $\Phi_8=x^4+1$ modulo $3$, $5$, $7$ and $17$; factor $\Phi_{12}=x^4-x^2+1$ modulo $5$, $7$ and $13$; and factor $\Phi_5$ modulo $2$ and $11$.
+
+\textbf{(e)} (The Frobenius element.) Let $\operatorname{Frob}_p\in\operatorname{Gal}(K/\QQ)\cong(\ZZ/n\ZZ)^\times$ be the automorphism $\zeta_n\mapsto\zeta_n^p$. Show that the order of $\operatorname{Frob}_p$ equals the degree $f$ of the irreducible factors in (c), and that $\bar\Phi_n$ splits into linear factors over $\FF_p$ if and only if $\operatorname{Frob}_p=\mathrm{id}$, that is, $p\equiv 1\pmod n$.
+\end{problem}
+% ===== SOLUTION 24 =====
+% ===== END SOLUTION 24 =====
+
+\begin{problem}[Quadratic reciprocity from the Frobenius]{25}
+Let $p$ and $q$ be distinct odd primes, $p^*=(-1)^{(p-1)/2}p$, and $K=\QQ(\zeta_p)$. By Problem 18, $\QQ(\sqrt{p^*})$ is the unique quadratic subfield of $K$, fixed by the subgroup $S$ of squares in $(\ZZ/p\ZZ)^\times$.
+
+\textbf{(a)} Show that $\operatorname{Frob}_q$ fixes $\sqrt{p^*}$ if and only if $\left(\frac{p}{q}\right)=1$.
+
+\textbf{(b)} Now work modulo $q$. Let $g=\sum_k\left(\frac{k}{p}\right)\zeta_p^k$ be the Gauss sum, viewed in the ring $R=\ZZ[\zeta_p]$, and let $\mathfrak{q}$ be a maximal ideal of $R$ containing $q$. Show that in $R/\mathfrak{q}$,
+\[
+g^q\equiv\left(\frac{q}{p}\right)g.
+\]
+
+\textbf{(c)} Also show that
+\[
+g^q=g\cdot(g^2)^{(q-1)/2}=g(p^*)^{(q-1)/2}\equiv\left(\frac{p^*}{q}\right)g\qquad\text{in }R/\mathfrak{q}.
+\]
+
+\textbf{(d)} Conclude that $\left(\frac{p}{q}\right)=\left(\frac{p^*}{q}\right)$, and unwind this to the law of quadratic reciprocity:
+\[
+\left(\frac{p}{q}\right)\left(\frac{q}{p}\right)=(-1)^{\frac{p-1}{2}\frac{q-1}{2}}.
+\]
+\end{problem}
+% ===== SOLUTION 25 =====
+% ===== END SOLUTION 25 =====
+
+\begin{problem}[Kummer extensions]{26}
+Let $F$ be a field containing a primitive $n$-th root of unity $\zeta$ (so $x^n-1$ has $n$ distinct roots in $F$), and let $a\in F^\times$. Let $K$ be the splitting field of $x^n-a$ over $F$ and let $\alpha\in K$ be one root.
+
+\textbf{(a)} Show that $K=F(\alpha)$ and that $K/F$ is Galois.
+
+\textbf{(b)} Show that for each $\sigma\in\operatorname{Gal}(K/F)$ there is a unique $\chi(\sigma)\in\mu_n=\langle\zeta\rangle$ with $\sigma(\alpha)=\chi(\sigma)\alpha$, and that $\chi\colon\operatorname{Gal}(K/F)\to\mu_n$ is an injective group homomorphism. Conclude that $\operatorname{Gal}(K/F)$ is cyclic of order dividing $n$.
+
+\textbf{(c)} Suppose $n=p$ is prime. Show that $x^p-a$ is either irreducible over $F$ or has a root in $F$, and that in the first case $\operatorname{Gal}(K/F)\cong\ZZ/p\ZZ$.
+
+\textbf{(d)} Let $F=\QQ(\omega)$ with $\omega=\zeta_3$. Show that $\operatorname{Gal}(F(\sqrt[3]{2})/F)\cong\ZZ/3\ZZ$, and write down the automorphism $\sigma$ with $\chi(\sigma)=\omega$ explicitly on the $F$-basis $1,\sqrt[3]{2},\sqrt[3]{2}^2$. Reconcile this with Problem 10: the $S_3$ there contains this $\ZZ/3\ZZ$ as what?
+\end{problem}
+% ===== SOLUTION 26 =====
+% ===== END SOLUTION 26 =====
+
+\begin{problem}[Cyclic extensions are radical]{27}
+Let $F$ contain a primitive $n$-th root of unity $\zeta$, and let $K/F$ be a Galois extension with $\operatorname{Gal}(K/F)=\langle\sigma\rangle$ cyclic of order $n$. For $\beta\in K$ define the Lagrange resolvent
+\[
+(\zeta,\beta)=\beta+\zeta^{-1}\sigma(\beta)+\zeta^{-2}\sigma^2(\beta)+\cdots+\zeta^{-(n-1)}\sigma^{n-1}(\beta).
+\]
+
+\textbf{(a)} Show that $\sigma((\zeta,\beta))=\zeta(\zeta,\beta)$, and deduce that $(\zeta,\beta)^n\in F$.
+
+\textbf{(b)} Show that there exists $\beta\in K$ with $\alpha:=(\zeta,\beta)\neq 0$, and that for such $\beta$, $K=F(\alpha)$ with $\alpha^n\in F$. So $K=F(\sqrt[n]{a})$ for $a=\alpha^n$.
+
+\textbf{(c)} Take $F=\QQ(\omega)$, $\omega=\zeta_3$, and $K=F(\theta)$ where $\theta=2\cos(2\pi/9)$. Verify that $\theta$ is a root of $x^3-3x+1$, that $K/F$ is cyclic of degree $3$, and compute $(\omega,\theta)^3\in F$ explicitly, thus writing $\cos(2\pi/9)$ in terms of cube roots.
+\end{problem}
+% ===== SOLUTION 27 =====
+% ===== END SOLUTION 27 =====
+
+\begin{problem}[Solvable groups]{28}
+For elements $g,h$ of a group $G$, the commutator is $[g,h]=ghg^{-1}h^{-1}$, and the commutator subgroup $G'=[G,G]$ is the subgroup generated by all commutators. The derived series is $G^{(0)}=G$, $G^{(i+1)}=(G^{(i)})'$. A group $G$ is solvable if there is a chain $\{1\}=G_0\unlhd G_1\unlhd\cdots\unlhd G_r=G$ with each $G_{i+1}/G_i$ abelian.
+
+\textbf{(a)} Show that $G'\unlhd G$, that $G/G'$ is abelian, and that for $N\unlhd G$ the quotient $G/N$ is abelian if and only if $G'\subseteq N$.
+
+\textbf{(b)} Show that $G$ is solvable if and only if $G^{(r)}=\{1\}$ for some $r$.
+
+\textbf{(c)} Show that subgroups and quotients of solvable groups are solvable, and that if $N\unlhd G$ with $N$ and $G/N$ both solvable, then $G$ is solvable.
+
+\textbf{(d)} Show that the following groups are solvable: abelian groups; $S_3$; $D_4$; $S_4$; every group of order $p^k$ for $p$ prime; and every group of order $pq$ for primes $p<q$.
+
+\textbf{(e)} Show that a finite group $G$ is solvable if and only if it has a chain $\{1\}=G_0\unlhd G_1\unlhd\cdots\unlhd G_r=G$ in which every quotient $G_{i+1}/G_i$ is cyclic of prime order.
+\end{problem}
+% ===== SOLUTION 28 =====
+% ===== END SOLUTION 28 =====
+
+\begin{problem}[$A_n$ is not solvable]{29}
+\textbf{(a)} Show that for $n\ge 3$, the $3$-cycles generate $A_n$.
+
+\textbf{(b)} Show that for $n\ge 5$, every $3$-cycle is a commutator of two $3$-cycles.
+
+\textbf{(c)} Deduce that $A_n'=A_n$ for $n\ge 5$, and hence that $A_n$ and $S_n$ are not solvable.
+\end{problem}
+% ===== SOLUTION 29 =====
+% ===== END SOLUTION 29 =====
+
+\begin{problem}[Solvable by radicals implies solvable group]{30}
+Say $\alpha\in\CC$ is expressible by radicals over $F$ if there is a tower $F=F_0\subset F_1\subset\cdots\subset F_m\ni\alpha$ with each $F_{i+1}=F_i(\beta_i)$ and $\beta_i^{n_i}\in F_i$ for some $n_i\ge 1$. Say $f\in F[x]$ is solvable by radicals if every root of $f$ is expressible by radicals over $F$.
+
+\textbf{(a)} Let $K/F$ be finite Galois and let $L=K(\zeta_N)$ for some $N$. Show that $L/F$ is Galois and that $\operatorname{Gal}(L/F)$ is solvable if and only if $\operatorname{Gal}(K/F)$ is.
+
+\textbf{(b)} Suppose $f\in F[x]$ is solvable by radicals, with splitting field $K$. Show that $\operatorname{Gal}(K/F)$ is solvable.
+
+\textbf{(c)} Conclude: if $f\in\QQ[x]$ is irreducible of degree $5$ with Galois group $S_5$, then $f$ is not solvable by radicals.
+\end{problem}
+% ===== SOLUTION 30 =====
+% ===== END SOLUTION 30 =====
+
+\begin{problem}[A quintic with Galois group $S_5$]{31}
+Let $f(x)=x^5-6x+3\in\QQ[x]$, with splitting field $K$ and $G=\operatorname{Gal}(K/\QQ)$, regarded as a subgroup of $S_5$ via its action on the roots.
+
+\textbf{(a)} Show that $f$ is irreducible over $\QQ$, and deduce that $5$ divides $|G|$ and that $G$ contains a $5$-cycle.
+
+\textbf{(b)} Show that $f$ has exactly three real roots.
+
+\textbf{(c)} Deduce that complex conjugation acts on the roots as a transposition, and conclude that $G=S_5$.
+
+\textbf{(d)} Conclude that there is no formula for the roots of $x^5-6x+3$ using only field operations and $n$-th roots applied to rational numbers. In particular, there is no ``quintic formula'' analogous to the quadratic, cubic and quartic formulas.
+\end{problem}
+% ===== SOLUTION 31 =====
+% ===== END SOLUTION 31 =====
+
 \end{document}
