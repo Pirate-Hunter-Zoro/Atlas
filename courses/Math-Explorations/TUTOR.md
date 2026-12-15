@@ -9,11 +9,7 @@
 
 ## Now
 
-Card 0150 closes (e). On t0032-r4 they corrected both sides to $\varphi(n)$ and wrote the injection-into-bijection sentence, so problem 23 is complete in all five parts. (e) is now fully typed into ch07-homework.tex — the `\textbf{(e)}` enumerate, edited directly (marker-less), steps (i)-(v) — and the formal PDF rebuilt with `board writeup build`.
-
-Next: they flagged a question about (d) to ask once (e) was written up. Card 0150 invites it; answer that before anything else.
-
-Problem 23 was the last on the sheet (13-23 all present in the file). After their (d) question, the set is done.
+Card 0152 opened ch08 (The algebraic closure of a field) and posed problem 08.1 (Garling, Exercise 8.1) in full. The write-up is bound to the accessible `chapters/ch08-algebraic-closure-of-a-field/homework/ch08-homework.tex` (pass the full path to `board writeup use`; the bare name `ch08` resolves to the formal copy). The student is on 08.1(i): for $V\subset U$ and $f\colon V\to\mathcal{P}(U)$, show $f$ is not onto via $D=\{x\in V : x\notin f(x)\}$. Next: their proof of (i), then 08.1(ii) by Zorn's lemma. The ch07 set 13-23 is complete; the (d) question remains parked.
 
 ## Open decisions
 
@@ -25,13 +21,14 @@ The ch07 accessible file uses `\begin{solution}` environments, not `% ===== SOLU
 
 ## Done recently
 
-- 0150: (e) closed on t0032-r4 (φ(n) both sides, bijection→isomorphism); typed (iii)-(v) into the `\textbf{(e)}` enumerate and rebuilt. Problem 23 complete.
-- 0149: credit t0032-r3 degree ($[\QQ(\zeta_n):\QQ]=\varphi(n)$); corrected their "both sides have $n$ elements" to $\varphi(n)$; posed the bijection sentence to close (e).
-- 0148: (iv) agreed on t0032-r2 ($f=\Phi_n$; irreducible since minimal polynomial). Stated (e) not closed; posed the degree rung.
+- 0151: confirmed ch07 set 13-23 complete; parked the (d) question at their request; asked whether to open ch08.
+- 0150: (e) closed on t0032-r4 (phi(n) both sides, bijection->isomorphism); typed (iii)-(v) into the `\textbf{(e)}` enumerate and rebuilt. Problem 23 complete.
+- 0149: credit t0032-r3 degree; corrected "both sides have n elements" to phi(n); posed the bijection sentence.
+- 0148: (iv) agreed on t0032-r2 (f=Phi_n; irreducible since minimal polynomial); posed the degree rung.
 - 0147: (e)(iii) induction step agreed on t0032-r1; posed (iv).
-- 0146 posed the (iii) step: induction on $k$, base $k=1$, step via prime $p\mid k$ and (d) at $\zeta^{k/p}$.
-- 23(e)(i),(ii) transcribed into ch07-homework.tex as a new `\textbf{(e)}` enumerate (edited directly, marker-less); formal PDF rebuilt.
-- 23(d) closed on t0025-r33 (card 0140), typed into problem 23; both ch07 PDFs rebuilt.
-- 23(c) typed (cards 0127-0132): $\Phi_8=x^4+1$, $\Phi_9=x^6+x^3+1$, $\Phi_{12}=x^4-x^2+1$, $\Phi_{15}=x^8-x^7+x^5-x^4+x^3-x+1$, $\Phi_{18}=x^6-x^3+1$.
+- 0146 posed the (iii) step: induction on k, base k=1, step via prime p|k and (d) at zeta^{k/p}.
+- 23(e)(i),(ii) transcribed into ch07-homework.tex (edited directly, marker-less); formal PDF rebuilt.
+- 23(d) closed on t0025-r33 (card 0140), typed; both ch07 PDFs rebuilt.
+- 23(c) typed (cards 0127-0132): Phi_8, Phi_9, Phi_12, Phi_15, Phi_18.
 - 23(a),(b) typed earlier (0102,0104,0124-0126).
 - 13-22 all closed and typed (22(g) on t0019-r29, card 0089).
