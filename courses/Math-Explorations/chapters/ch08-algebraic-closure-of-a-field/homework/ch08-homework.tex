@@ -66,6 +66,20 @@ Let $n\ge 2$, $K=\QQ(\zeta_n)$, and let $p$ be a prime with $p\nmid n$. Write $\
 \textbf{(a)} $\bar\Phi_n\mid x^n-1$. The polynomials $nx^{n-1}$ and $x^n-1$ share no roots, so $x^n-1$ has no repeated roots; hence $\bar\Phi_n$ has no repeated roots.
 
 \textbf{(b)} From $\bar\Phi_n\mid x^n-1$ we get $\bar\zeta^n=1$, so the multiplicative order $d$ of $\bar\zeta$ divides $n$. Suppose $d<n$. Then $\bar\zeta$ is a root of $x^d-1=\prod_{e\mid d}\bar\Phi_e$, so $\bar\zeta$ is a root of some $\bar\Phi_e$ with $e\mid d\mid n$, hence $e<n$. Since $\bar\Phi_e$ and $\bar\Phi_n$ both divide $x^n-1$ and both vanish at $\bar\zeta$, $x^n-1$ has a repeated root $x-\bar\zeta$ and is not squarefree, contradicting (a). Hence $d=n$.
+
+\textbf{(c)} First conclusion: $\FF_p(\bar\zeta)=\FF_{p^f}$. Let $d=\deg_{\FF_p}\bar\zeta=[\FF_p(\bar\zeta):\FF_p]$; then $\FF_p(\bar\zeta)$ has $p^d$ elements, and its nonzero elements form a group of order $p^d-1$. From (b), $\bar\zeta$ has multiplicative order exactly $n$, so Lagrange's theorem gives $n\mid p^d-1$. Since $f$ is the least positive integer with $n\mid p^f-1$, we get $f\le d$.
+
+Next, $p^f\equiv 1\pmod n$ means $p^f=1+kn$ for some integer $k$, so
+\[
+\bar\zeta^{p^f}=\bar\zeta^{1+kn}=\bar\zeta(\bar\zeta^n)^k=\bar\zeta.
+\]
+Thus $\bar\zeta$ is a root of $x^{p^f}-x$. The roots of $x^{p^f}-x$ are exactly the elements of $\FF_{p^f}$: all $p^f$ elements of $\FF_{p^f}$ are roots (for $a\neq 0$, Lagrange in the multiplicative group of order $p^f-1$ gives $a^{p^f-1}=1$, so $a^{p^f}=a$, and $0$ is a root), and a polynomial of degree $p^f$ has at most $p^f$ roots. Hence $\bar\zeta\in\FF_{p^f}$.
+
+Now $\FF_p\subseteq\FF_p(\bar\zeta)\subseteq\FF_{p^f}$. The tower law gives
+\[
+f=[\FF_{p^f}:\FF_p]=[\FF_{p^f}:\FF_p(\bar\zeta)]\,[\FF_p(\bar\zeta):\FF_p]=[\FF_{p^f}:\FF_p(\bar\zeta)]\,d,
+\]
+so $d\mid f$. Together with $f\le d$ this forces $d=f$. Then $[\FF_{p^f}:\FF_p(\bar\zeta)]=f/d=1$, so $\FF_p(\bar\zeta)=\FF_{p^f}$.
 % ===== END SOLUTION 24 =====
 
 \begin{problem}[Quadratic reciprocity from the Frobenius]{25}

@@ -9,7 +9,7 @@
 
 ## Now
 
-Chapter 08's sheet is Galois Theory at Work (Problems 24-31), all posed in `ch08-homework.tex` with titles; 08.1 stays written up. Problem 24 is pinned. Parts (a) and (b) are proved and written up (t0032-r13 filed as 24(b)). Card 0169 posed 24(c) and asked the first rung: if $\bar\zeta\in\FF_{p^m}$ then $n\mid p^m-1$. Next: credit that, reach the least such $m$ (the order of $p$ modulo $n$), then the count $\varphi(n)/f$ of factors of degree $f$. Problems 25-31 wait in order.
+Chapter 08's sheet is Galois Theory at Work (Problems 24-31), all posed in `ch08-homework.tex` with titles; 08.1 stays written up. Problem 24 is pinned. Parts (a), (b) and the first conclusion of (c) ($\FF_p(\bar\zeta)=\FF_{p^f}$) are proved and written up in `ch08-homework.tex` (PDFs rebuilt). Card 0178 repeats the open rung: for a monic irreducible factor $g$ of $\bar\Phi_n$ and a root $\alpha$ of $g$, use $\overline{x^n-1}=\prod_{d\mid n}\bar\Phi_d$ and separability ($p\nmid n$) to rule out order $d<n$, hence order is $n$. Next: order $n$ for $\alpha$ and every root, then $\deg g=[\FF_p(\alpha):\FF_p]=f$, then degrees add to $\varphi(n)$ giving $\varphi(n)/f$ factors, then write up 24(c). Problems 25-31 wait in order.
 
 ## Open decisions
 
@@ -25,11 +25,12 @@ The ch07 accessible file uses `\begin{solution}` environments, not `% ===== SOLU
 
 ## Done recently
 
-- 0169: credited 24(b) closing lines; wrote 24(b) into `ch08-homework.tex` (rebuilt PDF); posed 24(c), asking why $\bar\zeta\in\FF_{p^m}$ forces $n\mid p^m-1$.
-- 0168: answered 24(b) questions: defined $\bar\zeta$ and the bar; explained why $\bar\Phi_e$ and $\bar\Phi_n$ vanishing at $\bar\zeta$ forces a repeated root of $x^n-1$, contradicting squarefreeness; asked for the closing sentence of (b).
-- 0167: credited 24(a) from t0032-r11 (derivative $nx^{n-1}$ shares no root with $x^n-1$, so squarefree, hence its divisor $\bar\Phi_n$ is squarefree); wrote 24(a) into `ch08-homework.tex`; posed 24(b), asking to rule out $d<n$.
-- 0166: posed Problems 24-31 from Galois Theory at Work into `ch08-homework.tex`; asked Problem 24(a).
-- 0163: closed 08.1 and the set; wrote both parts into `ch08-homework.tex`, filed r10, built PDFs.
-- 0162: posed extension rung with $w\in W\setminus A$ and $h'(w)=B$.
-- 0161: credited injectivity of $h$; posed getting $B$ outside $h(A)$ via part (i).
+- 0178 (file 0178): wrote the proved first conclusion of 24(c) into `ch08-homework.tex` and repeated the order-of-$\alpha$ question.
+- 0177: credited $\alpha^n=1$; asked to rule out order $d<n$ using the cyclotomic factorization and separability ($p\nmid n$).
+- 0176: credited the squeeze $d=f$, hence $\FF_p(\bar\zeta)=\FF_{p^f}$; asked to show $\alpha$ has exact order $n$ and $\deg g=f$.
+- 0174-0175: gave $f\le d$ from $n\mid p^d-1$, $d\mid f$ from the tower law, then $d=f$.
+- 0173: pinned that roots of $x^{p^f}-x$ are exactly $\FF_{p^f}$; asked $n\mid p^d-1$.
+- 0169-0172: posed 24(c); established $\bar\zeta\in\FF_{p^f}$ and $n\mid p^m-1$.
+- 0166-0168: posed and wrote up 24(a), posed and closed 24(b).
+- 0163-0165: closed 08.1, posed the assigned sheet 24-31.
 - 0150 and earlier: ch07 13-23 complete and typed; 08.1 completed.
