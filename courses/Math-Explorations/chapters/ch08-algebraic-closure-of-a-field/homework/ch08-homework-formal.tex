@@ -30,6 +30,22 @@ If $a\in D$, then $a\in D$ and $D=f(a)$ give $a\notin f(a)=D$, a contradiction.
 If $a\notin D$, then $a\notin V$ or $a\in f(a)$. Since $a\notin D=f(a)$, we have $a\notin f(a)$, so $a\notin V$. But $f\colon V\to\mathcal{P}(U)$ requires $a\in V$, a contradiction.
 
 Thus no $a\in V$ has $f(a)=D$, and $f$ is not onto.
+
+\textbf{(ii)} Let
+\[
+\mathcal{P}=\{(A,h): V\subseteq A\subseteq W,\ h\colon A\to\mathcal{P}(U)\text{ is one-one and }h|_V=f\},
+\]
+ordered by extension: $(A,h)\le (B,k)$ when $A\subseteq B$ and $k$ agrees with $h$ on $A$.
+
+Let $\mathcal{C}=\{(A_i,h_i)\}_{i\in I}$ be a nonempty chain in $\mathcal{P}$. Put $A=\bigcup_{i\in I}A_i$, and define $h\colon A\to\mathcal{P}(U)$ by $h(x)=h_i(x)$ for any $i$ with $x\in A_i$.
+
+This is well defined: if $x\in A_i\cap A_j$, the chain condition makes $(A_i,h_i)$ and $(A_j,h_j)$ comparable. Say $(A_i,h_i)\le(A_j,h_j)$; then $A_i\subseteq A_j$ and $h_j$ agrees with $h_i$ on $A_i$, so $h_i(x)=h_j(x)$.
+
+The map $h$ is one-one: if $x,y\in A$ and $h(x)=h(y)$, pick $i,j$ with $x\in A_i$ and $y\in A_j$. Comparability gives $A_i\subseteq A_j$ after swapping names, so both $x$ and $y$ lie in $A_j$ and $h_j(x)=h(x)=h(y)=h_j(y)$. Since $h_j$ is one-one, $x=y$. Also $h$ agrees with every $h_i$, so it extends $f$; thus $(A,h)\in\mathcal{P}$ and bounds $\mathcal{C}$. The empty chain is bounded by $(V,f)$. By Zorn's lemma, $\mathcal{P}$ has a maximal element $(A,h)$.
+
+Now suppose $A\neq W$; since $A\subseteq W$, pick $w\in W\setminus A$. Because $A\subsetneq W\subseteq U$, the set $A$ is a proper subset of $U$, so part (i) applied to $h\colon A\to\mathcal{P}(U)$ says $h$ is not onto. Choose $B\in\mathcal{P}(U)$ with $B\notin h(A)$. Define $h'\colon A\cup\{w\}\to\mathcal{P}(U)$ by $h'(x)=h(x)$ for $x\in A$ and $h'(w)=B$. Then $h'$ is one-one: $h'(w)=B\notin h(A)=h'(A)$ differs from every value on $A$, and for $x\neq y$ in $A$ we have $h'(x)=h(x)\neq h(y)=h'(y)$ because $h$ is one-one. Also $A\cup\{w\}\subseteq W$, so $(A\cup\{w\},h')\in\mathcal{P}$; it properly extends $(A,h)$ because $w\notin A$. This contradicts the maximality of $(A,h)$. Hence $A=W$.
+
+Therefore $g=h\colon W\to\mathcal{P}(U)$ is one-one and extends $f$.
 % ===== END SOLUTION 08.1 =====
 
 \end{document}
