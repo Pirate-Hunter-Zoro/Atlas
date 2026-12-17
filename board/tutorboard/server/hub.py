@@ -196,6 +196,7 @@ class Hub:
     def tick(self):
         """Build the payload, keep it whole for the next browser, and push
         what changed. Ink alone is not pushed: the page that drew it has it."""
+        mark_host(self.repo)
         data = self.build()
         window = dict((c["id"], _blob(c)) for c in data["cards"])
         keys = dict((k, _blob(v)) for k, v in data.items() if k != "cards")
@@ -222,6 +223,24 @@ class Hub:
             with cv:
                 q.append(payload)
                 cv.notify()
+
+
+def mark_host(repo):
+    """Refresh the stored host on a session's agent record when this server
+    owns its live pid and the hostname has changed, so a rename shows on the
+    next payload without waiting for a turn."""
+    from .. import machine
+    from ..runner import daemon
+    st = daemon.agent_record_at(repo.live)
+    if not st:
+        return
+    host = machine.node_name()
+    if st.get("host") == host:
+        return
+    if not daemon.owned(st, st.get("pid")):
+        return
+    daemon.agent_state(repo.live, host=host,
+                       cmd=os.path.basename(daemon.__file__))
 
 
 def _blob(value):

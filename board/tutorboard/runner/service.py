@@ -144,11 +144,21 @@ class Runner(object):
     def attach(self, where):
         """Put this server on the record of the session at `where` when the
         record names no live process, so the board says a tutor is listening
-        rather than that nothing is attached."""
+        rather than that nothing is attached. A live record this server
+        wrote under an old host has its host refreshed and its state left
+        alone, so a rename does not strand it."""
         st = daemon.agent_record_at(where) or {}
-        if st.get("pid") == os.getpid() or daemon.pid_alive(st.get("pid")):
+        host = recipes.this_host()
+        pid = st.get("pid")
+        if pid == os.getpid() or daemon.owned(st, pid):
+            if st.get("host") != host or st.get("cmd") != os.path.basename(daemon.__file__):
+                daemon.agent_state(where, host=host,
+                                   cmd=os.path.basename(daemon.__file__))
             return False
-        daemon.agent_state(where, pid=os.getpid(), host=recipes.this_host(),
+        if daemon.pid_alive(pid):
+            return False
+        daemon.agent_state(where, pid=os.getpid(), host=host,
+                           cmd=os.path.basename(daemon.__file__),
                            agent=recipes.NAME, state="listening")
         return True
 
@@ -372,7 +382,11 @@ class Runner(object):
                 owed = self._still_owed(repo, st, owed)
                 daemon.agent_state(where, state="listening", turn_pid=None,
                                    turn_cmd=None, owed=owed, pid=os.getpid(),
-                                   host=recipes.this_host())
+                                   host=recipes.this_host(),
+                                   cmd=os.path.basename(daemon.__file__))
+            elif daemon.owned(st, st.get("pid")) and st.get("host") != recipes.this_host():
+                daemon.agent_state(where, host=recipes.this_host(),
+                                   cmd=os.path.basename(daemon.__file__))
             if owed or inbox.waiting(repo):
                 if self.queue(sid, TURN):
                     queued.append(sid)

@@ -10,6 +10,12 @@ import os
 import subprocess
 import time
 
+# The script names a board process runs: the server and the CLI. A record
+# whose host no longer matches is believed only while its pid is a live
+# python process here running one of these, never a bare `kill(0)`.
+ACTORS = ("serve.py", "board")
+
+
 def agent_state(live, **kw):
     path = os.path.join(live, "agent.json")
     try:
@@ -19,6 +25,8 @@ def agent_state(live, **kw):
         st = {}
     st.update(kw)
     st["last_seen"] = time.time()
+    if st.get("pid") == os.getpid():
+        st["cmd"] = os.path.basename(__file__)
     tmp = path + ".tmp"
     with open(tmp, "w", encoding="utf-8") as fh:
         json.dump(st, fh, indent=2)
@@ -67,16 +75,67 @@ def pid_alive(pid, needle=None):
     return os.path.basename(str(needle)) in args
 
 
+def is_board(pid):
+    """Does this pid name a live board process here -- this process or a
+    python process running `serve.py`, `board` or this module? A pid alone
+    proves nothing: a renamed host or a recycled number can point at a
+    stranger. None when the command line cannot be read."""
+    if not pid:
+        return False
+    try:
+        pid = int(pid)
+        os.kill(pid, 0)
+    except (OSError, TypeError, ValueError):
+        return False
+    if pid == os.getpid():
+        return True
+    args = _cmdline(pid)
+    if args is None:
+        return None
+    words = args.split()
+    if not words:
+        return False
+    if "TUTORBOARD_TURN=1" in words:
+        return True
+    exe = os.path.basename(words[0])
+    if "python" not in exe and not exe.startswith("pypy"):
+        return False
+    names = set(ACTORS) | {os.path.basename(__file__)}
+    return any(os.path.basename(w) in names for w in words[1:])
+
+
+def owned(record, pid):
+    """Is this record's pid this machine's own board process? True for this
+    process or a live board process whose command line is readable; where the
+    line cannot be read, the recorded `cmd` still has to match. False for a
+    dead pid or a stranger's."""
+    try:
+        pid = int(pid)
+        os.kill(pid, 0)
+    except (OSError, TypeError, ValueError):
+        return False
+    if pid == os.getpid():
+        return bool(record.get("cmd")) and os.path.basename(str(record["cmd"])) ==             os.path.basename(__file__)
+    return is_board(pid) is True
+
+
 def attached(record, host):
-    """Does this record name a live process on `host`? The host is compared
-    before the pid is believed; a record with no pid is believed for two
+    """Does this record name a live process on `host`? A record from another
+    host is believed only while its pid is a live board process here, never a
+    bare `kill(0)` on a stranger; a record written here stays believed across
+    a hostname change while its pid is live and still a board process (or its
+    recorded command still matches). A record with no pid is believed for two
     minutes after it was last written."""
     if not record:
         return False
-    if record.get("host") and record["host"] != host:
+    pid = record.get("pid")
+    same_host = not record.get("host") or record["host"] == host
+    if pid:
+        if same_host:
+            return pid_alive(pid)
+        return owned(record, pid)
+    if not same_host:
         return False
-    if record.get("pid"):
-        return pid_alive(record["pid"])
     try:
         return time.time() - float(record.get("last_seen") or 0) <= 120
     except (TypeError, ValueError):

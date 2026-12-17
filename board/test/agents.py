@@ -221,6 +221,20 @@ check("a record for a pid that is gone is not believed", not attached())
 write_agent(host=host, pid=os.getpid(), agent="deepseek", state="listening")
 check("a record for a live process on this node is believed", attached())
 
+write_agent(host="an-old-hostname", pid=os.getpid(), agent="deepseek",
+            state="listening", cmd="daemon.py")
+check("a live record this server wrote stays believed after the host was renamed",
+      attached())
+
+write_agent(host="an-old-hostname", pid=999999, agent="deepseek",
+            state="listening")
+check("a dead pid is stale even when its host is an old name", not attached())
+
+write_agent(host="some-other-node", pid=os.getpid(), agent="deepseek",
+            state="listening")
+check("a foreign host with a pid that is not a board process stays untrue",
+      not attached())
+
 # The runner writes its own pid, and a process either exists or it does not:
 # a turn that goes quiet for ten minutes is still working.
 write_agent(host=host, pid=os.getpid(), agent="deepseek", state="working",
