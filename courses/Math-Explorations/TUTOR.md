@@ -9,11 +9,11 @@
 
 ## Now
 
-Chapter 08's sheet is Galois Theory at Work (Problems 24-31), all posed in `ch08-homework.tex` with titles; 08.1 stays written up. Problem 24 is pinned. Parts (a), (b) and the first conclusion of (c) ($\FF_p(\bar\zeta)=\FF_{p^f}$) are proved and written up in `ch08-homework.tex` (PDFs rebuilt). Card 0178 repeats the open rung: for a monic irreducible factor $g$ of $\bar\Phi_n$ and a root $\alpha$ of $g$, use $\overline{x^n-1}=\prod_{d\mid n}\bar\Phi_d$ and separability ($p\nmid n$) to rule out order $d<n$, hence order is $n$. Next: order $n$ for $\alpha$ and every root, then $\deg g=[\FF_p(\alpha):\FF_p]=f$, then degrees add to $\varphi(n)$ giving $\varphi(n)/f$ factors, then write up 24(c). Problems 25-31 wait in order.
+Chapter 08's sheet is Galois Theory at Work (Problems 24-31), all posed in `ch08-homework.tex`; 08.1 stays written up. Problem 24 holds (a), (b), the first conclusion of (c), and the mod-3 case of (d), now written up in `ch08-homework.tex` (card 0188; page filed `handwritten/ch08-24.png`). The rest of (c) was skipped per the student; the remaining eight cases of (d) are set aside and noted as not yet done in the write-up. Mod-5 Phi_8 was stated as $(x^2+2)(x^2+3)$ but the student gave no written argument, so it is not written up. Card 0188 re-posed 24(e)'s first move: Frob_p^k(zeta_n) and the congruence on k for Frob_p^k = id. Still to prove: order(Frob_p) = f, and Phi-bar_n splits into linear factors over F_p iff Frob_p = id iff p = 1 mod n. Then 25(a) (card 0180), 25(b)-(d), then Problems 26-31. Verified factorizations: Phi8 mod 3 = (x^2+x+2)(x^2+2x+2), mod 5 = (x^2+2)(x^2+3), mod 7 = (x^2+3x+1)(x^2+4x+1), mod 17 = (x+2)(x+8)(x+9)(x+15); Phi12 mod 5 = (x^2+2x+4)(x^2+3x+4), mod 7 = (x^2+2)(x^2+4), mod 13 = (x+2)(x+6)(x+7)(x+11); Phi5 mod 2 irreducible quartic, mod 11 = (x+2)(x+6)(x+7)(x+8). Sheet prints (p/q) in 25(a),(d); actual condition is (q/p)=1.
 
 ## Open decisions
 
-The ch07 accessible file uses `\begin{solution}` environments, not `% ===== SOLUTION` markers, so `board writeup` finds no solution region there and `board writeup add` duplicates. Write-ups there are edited directly in the `\begin{solution}` block and rebuilt with `board writeup build`; done that way for (d). A marker-aware `writeup add` waits for a worktree. In `ch08-homework.tex` the marker regions are present and `writeup add` works.
+The ch07 accessible file uses `\begin{solution}` environments, not `% ===== SOLUTION` markers, so `board writeup` finds no solution region there and `board writeup add` would duplicate. Write-ups there are edited directly in the `\begin{solution}` block and rebuilt with `board writeup build`; done that way for (d). A marker-aware `writeup add` waits for a worktree. In `ch08-homework.tex` the marker regions are present and `writeup add` works.
 
 ## Open decisions
 
@@ -25,12 +25,16 @@ The ch07 accessible file uses `\begin{solution}` environments, not `% ===== SOLU
 
 ## Done recently
 
-- 0178 (file 0178): wrote the proved first conclusion of 24(c) into `ch08-homework.tex` and repeated the order-of-$\alpha$ question.
-- 0177: credited $\alpha^n=1$; asked to rule out order $d<n$ using the cyclotomic factorization and separability ($p\nmid n$).
-- 0176: credited the squeeze $d=f$, hence $\FF_p(\bar\zeta)=\FF_{p^f}$; asked to show $\alpha$ has exact order $n$ and $\deg g=f$.
-- 0174-0175: gave $f\le d$ from $n\mid p^d-1$, $d\mid f$ from the tower law, then $d=f$.
-- 0173: pinned that roots of $x^{p^f}-x$ are exactly $\FF_{p^f}$; asked $n\mid p^d-1$.
-- 0169-0172: posed 24(c); established $\bar\zeta\in\FF_{p^f}$ and $n\mid p^m-1$.
-- 0166-0168: posed and wrote up 24(a), posed and closed 24(b).
+- 0187: student moved on to 24(e); posed 24(e) in full and asked for Frob_p^k(zeta_n) and when Frob_p^k is the identity.
+- 0185: credited mod-3 Phi_8 irreducibility; posed Phi_8 mod 5 coefficient system (f=2, predicted two quadratics).
+- 0184: verified student's (x^2+x+2)(x^2+2x+2) over F_3; asked for evaluations at 0,1,2.
+- 0183: credited the count 2 and the rejected cubic-times-linear product; asked to set the monic-quadratic ansatz for x^4+1 over F_3 and report the x^3 coefficient equation.
+- 0182: credited f=2 and asked for the predicted factor count and degree, then the factorization.
+- 0181: student redirected from 25 to 24(d) and reaffirmed skipping the rest of 24(c); posed 24(d).
+- 0180: reported 24's written-up parts; posed 25 and asked 25(a): Frob_q fixes sqrt(p*) iff q is a square mod p.
+- 0179: re-posed 24(c) in full and repeated the order-of-alpha question.
+- 0178: wrote the proved first conclusion of 24(c) into ch08-homework.tex and repeated the order-of-alpha question.
+- 0176-0177: squeezed f=d, got F_p(zeta)=F_{p^f}, showed alpha has exact order n.
+- 0166-0175: posed and closed 24(a),(b); established 24(c)'s F_p(zeta)=F_{p^f}.
 - 0163-0165: closed 08.1, posed the assigned sheet 24-31.
 - 0150 and earlier: ch07 13-23 complete and typed; 08.1 completed.

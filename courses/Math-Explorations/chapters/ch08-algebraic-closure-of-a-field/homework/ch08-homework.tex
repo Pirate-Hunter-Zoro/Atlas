@@ -80,6 +80,28 @@ Now $\FF_p\subseteq\FF_p(\bar\zeta)\subseteq\FF_{p^f}$. The tower law gives
 f=[\FF_{p^f}:\FF_p]=[\FF_{p^f}:\FF_p(\bar\zeta)]\,[\FF_p(\bar\zeta):\FF_p]=[\FF_{p^f}:\FF_p(\bar\zeta)]\,d,
 \]
 so $d\mid f$. Together with $f\le d$ this forces $d=f$. Then $[\FF_{p^f}:\FF_p(\bar\zeta)]=f/d=1$, so $\FF_p(\bar\zeta)=\FF_{p^f}$.
+
+\textbf{(d)} For $\Phi_8=x^4+1$ modulo $3$: $n=8$, $p=3$, and $f=2$, since $3^2=9\equiv1\pmod 8$. Then $\varphi(8)/f=4/2=2$, so (c) predicts two distinct factors of degree $2$.
+
+Write
+\[
+x^4+1=(x^2+ax+b)(x^2+cx+d).
+\]
+Expanding the right-hand side and collecting powers of $x$ gives
+\[
+x^4+(c+a)x^3+(d+ca+b)x^2+(ad+bc)x+bd.
+\]
+Comparing coefficients with $x^4+1$ gives, modulo $3$,
+\[
+bd\equiv1,\qquad c+a\equiv0,\qquad d+ca+b\equiv0,\qquad ad+bc\equiv0.
+\]
+Take $b=d=2$ (since $2\cdot2=4\equiv1$), $c=2$, and $a=1$. The checks hold: $bd=4\equiv1$, $c+a=2+1=3\equiv0$, $d+ca+b=2+2+2=6\equiv0$, and $ad+bc=2+4=6\equiv0$. Hence
+\[
+\bar\Phi_8=x^4+1=(x^2+x+2)(x^2+2x+2)\quad\text{over }\FF_3.
+\]
+Neither quadratic has a root in $\FF_3$: at $x=0,1,2$ the values are $2,1,2$ for $x^2+x+2$ and $2,2,1$ for $x^2+2x+2$. Since both are quadratics with no root, both are irreducible over $\FF_3$. This matches the prediction of two distinct irreducible quadratics.
+
+The remaining eight cases of (d) are not yet done.
 % ===== END SOLUTION 24 =====
 
 \begin{problem}[Quadratic reciprocity from the Frobenius]{25}
