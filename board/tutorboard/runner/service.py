@@ -143,22 +143,19 @@ class Runner(object):
 
     def attach(self, where):
         """Put this server on the record of the session at `where` when the
-        record names no live process, so the board says a tutor is listening
-        rather than that nothing is attached. A live record this server
-        wrote under an old host has its host refreshed and its state left
-        alone, so a rename does not strand it."""
+        record is not attached, whether its pid is dead or a live unrelated
+        process, so the board says a tutor is listening rather than that
+        nothing is attached. An attached record under an old related host has
+        its host refreshed and its state left alone, so a rename does not
+        strand it."""
         st = daemon.agent_record_at(where) or {}
         host = recipes.this_host()
-        pid = st.get("pid")
-        if pid == os.getpid() or daemon.owned(st, pid):
-            if st.get("host") != host or st.get("cmd") != os.path.basename(daemon.__file__):
-                daemon.agent_state(where, host=host,
-                                   cmd=os.path.basename(daemon.__file__))
+        cmd = os.path.basename(daemon.__file__)
+        if daemon.attached(st, host):
+            if st.get("host") != host or st.get("cmd") != cmd:
+                daemon.agent_state(where, host=host, cmd=cmd)
             return False
-        if daemon.pid_alive(pid):
-            return False
-        daemon.agent_state(where, pid=os.getpid(), host=host,
-                           cmd=os.path.basename(daemon.__file__),
+        daemon.agent_state(where, pid=os.getpid(), host=host, cmd=cmd,
                            agent=recipes.NAME, state="listening")
         return True
 
@@ -376,16 +373,17 @@ class Runner(object):
             repo = sessions.repo(sid, self.atlas)
             owed = st.get("owed") if isinstance(st.get("owed"), str) else None
             cut = st.get("state") in ("working", "wrapping up") or st.get("turn_pid")
+            host = recipes.this_host()
             if st.get("turn_pid"):
                 kill_group(st["turn_pid"], st.get("turn_cmd"))
             if cut:
                 owed = self._still_owed(repo, st, owed)
                 daemon.agent_state(where, state="listening", turn_pid=None,
                                    turn_cmd=None, owed=owed, pid=os.getpid(),
-                                   host=recipes.this_host(),
+                                   host=host,
                                    cmd=os.path.basename(daemon.__file__))
-            elif daemon.owned(st, st.get("pid")) and st.get("host") != recipes.this_host():
-                daemon.agent_state(where, host=recipes.this_host(),
+            elif daemon.attached(st, host) and st.get("host") != host:
+                daemon.agent_state(where, host=host,
                                    cmd=os.path.basename(daemon.__file__))
             if owed or inbox.waiting(repo):
                 if self.queue(sid, TURN):

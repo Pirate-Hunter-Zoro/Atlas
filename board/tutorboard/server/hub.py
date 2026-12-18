@@ -226,8 +226,8 @@ class Hub:
 
 
 def mark_host(repo):
-    """Refresh the stored host on a session's agent record when this server
-    owns its live pid and the hostname has changed, so a rename shows on the
+    """Refresh the stored host on a session's agent record when `attached`
+    believes the record and the hostname has changed, so a rename shows on the
     next payload without waiting for a turn."""
     from .. import machine
     from ..runner import daemon
@@ -237,7 +237,7 @@ def mark_host(repo):
     host = machine.node_name()
     if st.get("host") == host:
         return
-    if not daemon.owned(st, st.get("pid")):
+    if not daemon.attached(st, host):
         return
     daemon.agent_state(repo.live, host=host,
                        cmd=os.path.basename(daemon.__file__))

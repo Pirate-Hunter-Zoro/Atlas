@@ -77,10 +77,10 @@ _TS_CACHE = [0.0, None]
 TS_CACHE_TTL = 3.0
 
 
-def _ts_status():
+def _ts_status(timeout=20, cache=True):
     """`tailscale status --json`, cached a few seconds."""
     now = time.time()
-    if _TS_CACHE[1] is not None and now - _TS_CACHE[0] < TS_CACHE_TTL:
+    if cache and _TS_CACHE[1] is not None and now - _TS_CACHE[0] < TS_CACHE_TTL:
         return _TS_CACHE[1]
     prefix, _ = tailscale_cli()
     if not prefix:
@@ -88,11 +88,14 @@ def _ts_status():
     import subprocess
     try:
         p = subprocess.run(prefix + ["status", "--json"], stdout=subprocess.PIPE,
-                           stderr=subprocess.DEVNULL, timeout=20)
+                           stderr=subprocess.DEVNULL, timeout=timeout)
         st = json.loads(p.stdout.decode("utf-8", "replace")) or {}
     except (OSError, ValueError, subprocess.SubprocessError):
         return {}
-    _TS_CACHE[0], _TS_CACHE[1] = now, st
+    if not isinstance(st, dict):
+        return {}
+    if cache:
+        _TS_CACHE[0], _TS_CACHE[1] = now, st
     return st
 
 
@@ -229,3 +232,154 @@ def latest_version(timeout=15):
         return None
     v = str((got or {}).get("TarballsVersion") or "").strip()
     return v if _is_version(v) else None
+
+
+# ---------------------------------------------------------------------------
+# Reachability: is the board actually reachable from the tailnet?
+# ---------------------------------------------------------------------------
+# A read-only check: it never starts tailscaled, never runs `tailscale up` and
+# never re-publishes serve. `scripts/reachability.py` and `scripts/brew-upgrade.py`
+# are the ones that repair.
+TAILSCALE_APP = "/Applications/Tailscale.app"
+
+
+def _probe_status(timeout):
+    """`tailscale status --json` as (data, error), uncached and bounded."""
+    prefix, _ = tailscale_cli()
+    if not prefix:
+        return None, "tailscale client not found"
+    import subprocess
+    try:
+        p = subprocess.run(prefix + ["status", "--json"], stdout=subprocess.PIPE,
+                           stderr=subprocess.PIPE, timeout=timeout)
+    except subprocess.TimeoutExpired:
+        return None, "tailscale status timed out"
+    except OSError as exc:
+        return None, "tailscale status failed: %s" % exc
+    raw = p.stdout.decode("utf-8", "replace")
+    start = raw.find("{")
+    if start == -1:
+        err = p.stderr.decode("utf-8", "replace").strip()
+        if p.returncode == 0 and not err:
+            # Exit 0 and no JSON: cannot tell (a stub or proxy). Not proof of
+            # a stopped daemon, so do not claim one.
+            return None, "tailscale status returned no JSON"
+        return None, "tailscale status said: %s" % (err or "no JSON (exit %d)" % p.returncode)
+    try:
+        data = json.loads(raw[start:])
+    except ValueError:
+        return None, "tailscale status returned unreadable JSON"
+    if not isinstance(data, dict):
+        return None, "tailscale status returned no object"
+    return data, None
+
+
+def reachable(port=None, timeout=8):
+    """Is this machine's board reachable over the tailnet right now?
+
+    Returns a dict of facts, never raises:
+        ok               True only when the tailnet is up, serve exposes the
+                         board's port and the local board answers /health 200
+        tailscale        "ok", "not-installed", "daemon-down", "not-running",
+                         "not-logged-in", or "unknown"
+        backend_state    tailscaled's BackendState, or None
+        self_present     did `tailscale status --json` name this node
+        serve_ok         does `tailscale serve status` expose 127.0.0.1:<port>
+        serve_reason     why not ("not published", "serve status timed out", ...)
+        board_ok         does http://127.0.0.1:<port>/health answer 200
+        board_reason     why not ("connection refused", "timed out", "HTTP 502")
+        port             the port checked
+        reason           the first concrete failure reason, or None
+        fix              the matching hint, or None
+    """
+    try:
+        port = int(port if port is not None else paths.port())
+    except (TypeError, ValueError):
+        port = paths.port()
+    r = {"ok": False, "port": port, "tailscale": "unknown", "backend_state": None,
+         "self_present": False, "serve_ok": False, "serve_reason": None,
+         "board_ok": False, "board_reason": None, "reason": None, "fix": None}
+    prefix, kind = tailscale_cli()
+    if not prefix:
+        r["tailscale"] = "not-installed"
+        r["reason"] = "tailscale client not found"
+        r["fix"] = "install Tailscale.app or `brew install tailscale`"
+        r["board_reason"] = "not checked: tailscale is not installed"
+        return r
+    data, err = _probe_status(timeout)
+    if data is None:
+        low = (err or "").lower()
+        r["tailscale"] = ("daemon-down" if "refused" in low
+                          or "not respond" in low or "tailscaled" in low else "unknown")
+        r["reason"] = err or "tailscale status failed"
+        r["fix"] = "start Tailscale.app (or launchd's tailscaled)"
+        r["board_reason"] = "not checked: tailscale is not up"
+        return r
+    state = data.get("BackendState")
+    r["backend_state"] = state
+    r["self_present"] = bool(
+        (data.get("Self") or {}).get("TailscaleIPs")
+        or (data.get("Self") or {}).get("DNSName"))
+    if state != "Running":
+        r["tailscale"] = "not-logged-in" if state == "NeedsLogin" else "not-running"
+        r["reason"] = ("tailscale is %s" % (state or "not Running"))
+        r["fix"] = ("run `tailscale up` and sign in by hand" if state == "NeedsLogin"
+                    else "start Tailscale.app (or launchd's tailscaled)")
+        r["board_reason"] = "not checked: tailscale is not up"
+        return r
+    if not r["self_present"]:
+        r["tailscale"] = "not-logged-in"
+        r["reason"] = "tailscale is Running but this node is not on the tailnet"
+        r["fix"] = "run `tailscale up` and sign in by hand"
+        r["board_reason"] = "not checked: this node is not on the tailnet"
+        return r
+    r["tailscale"] = "ok"
+    # serve
+    import subprocess
+    try:
+        p = subprocess.run(prefix + ["serve", "status"], stdout=subprocess.PIPE,
+                           stderr=subprocess.STDOUT, timeout=min(timeout, 10))
+        served = p.stdout.decode("utf-8", "replace")
+        r["serve_ok"] = ("127.0.0.1:%d" % port) in served
+        if not r["serve_ok"]:
+            r["serve_reason"] = "tailscale serve does not expose 127.0.0.1:%d" % port
+    except subprocess.TimeoutExpired:
+        r["serve_reason"] = "tailscale serve status timed out"
+    except OSError as exc:
+        r["serve_reason"] = "tailscale serve status failed: %s" % exc
+    # board /health
+    import urllib.error
+    import urllib.request
+    try:
+        with urllib.request.urlopen("http://127.0.0.1:%d/health" % port,
+                                    timeout=min(timeout, 5)) as resp:
+            r["board_ok"] = resp.status == 200
+            if not r["board_ok"]:
+                r["board_reason"] = "board /health answered HTTP %s" % resp.status
+    except urllib.error.HTTPError as exc:
+        r["board_reason"] = "board /health answered HTTP %s" % exc.code
+    except OSError as exc:
+        r["board_reason"] = "board %s" % (getattr(exc, "reason", None) or exc)
+    if not r["serve_ok"]:
+        r["reason"] = r["serve_reason"]
+        r["fix"] = ("tailscale serve --bg --https=443 http://127.0.0.1:%d" % port)
+    elif not r["board_ok"]:
+        r["reason"] = r["board_reason"]
+        r["fix"] = "launchctl kickstart -k gui/%d/tutor-board" % os.getuid()
+    r["ok"] = bool(r["tailscale"] == "ok" and r["serve_ok"] and r["board_ok"])
+    return r
+
+
+def short_reason(info):
+    """One plain-English line for `reachable`'s failure, or None when ok."""
+    if not info or info.get("ok"):
+        return None
+    bits = []
+    if info.get("reason"):
+        bits.append(info["reason"])
+    if info.get("serve_ok") and info.get("board_ok") is False and info.get("board_reason") \
+            and info.get("reason") != info.get("board_reason"):
+        bits.append(info["board_reason"])
+    if info.get("fix"):
+        bits.append("fix: " + info["fix"])
+    return "; ".join(bits) or "unreachable"

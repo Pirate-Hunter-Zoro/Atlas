@@ -313,13 +313,26 @@ try:
         with open(agent_path, "w", encoding="utf-8") as fh:
             json.dump(kw, fh)
 
+    import atexit as _atexit
+    import subprocess as _subprocess
+    _board = _subprocess.Popen(
+        [sys.executable, "-c", "import time; time.sleep(120)", "serve.py"],
+        stdout=_subprocess.DEVNULL, stderr=_subprocess.DEVNULL)
+    _atexit.register(lambda: (_board.kill(), _board.wait()))
+    board_pid = _board.pid
+    _other = _subprocess.Popen(
+        [sys.executable, "-c", "import time; time.sleep(120)"],
+        stdout=_subprocess.DEVNULL, stderr=_subprocess.DEVNULL)
+    _atexit.register(lambda: (_other.kill(), _other.wait()))
+    other_pid = _other.pid
+
     # Ask the board what this machine is called, exactly as the code does. This
     # line used to derive it here with `socket.gethostname()`, and that is the
     # whole bug in miniature: the machine renamed itself from the network, the
     # test went on writing records under the old name, and the mismatch it was
     # meant to catch was the one thing it could not see.
     host = machine.node_name()
-    write_agent(host=host, pid=os.getpid(), agent="deepseek", state="attached",
+    write_agent(host=host, pid=board_pid, agent="deepseek", state="attached",
                 mode="interactive", cmd=sys.executable,
                 last_seen=_time.time() - 6000)
     st = state.load_agent(repo)
@@ -336,7 +349,7 @@ try:
     # boundaries, so a turn longer than the window reported a daemon busy
     # teaching as dead. A turn that reads a chapter and writes a card routinely
     # runs longer than two minutes.
-    write_agent(host=host, pid=os.getpid(), agent="deepseek", state="working",
+    write_agent(host=host, pid=board_pid, agent="deepseek", state="working",
                 turns=3, last_seen=_time.time() - 600)
     st = state.load_agent(repo)
     check("a daemon mid-turn is not called dead for being slow",
@@ -348,11 +361,25 @@ try:
     check("but a daemon whose process is gone is stale even mid-turn",
           st and st["state"] == "stale")
 
-    write_agent(host="a-node-that-is-not-this-one", pid=os.getpid(), agent="deepseek",
+    write_agent(host="a-node-that-is-not-this-one", pid=board_pid, agent="deepseek",
                 state="attached", mode="interactive", cmd=sys.executable,
                 last_seen=_time.time())
     st = state.load_agent(repo)
     check("a record from another node is stale whatever its pid says",
+          st and st["state"] == "stale")
+
+    write_agent(host="a-node-that-is-not-this-one", pid=os.getpid(),
+                agent="deepseek", state="attached", mode="interactive",
+                cmd=sys.executable, last_seen=_time.time())
+    st = state.load_agent(repo)
+    check("a record from another node naming this process is stale",
+          st and st["state"] == "stale")
+
+    write_agent(host="a-node-that-is-not-this-one", pid=other_pid,
+                agent="deepseek", state="attached", mode="interactive",
+                cmd=sys.executable, last_seen=_time.time())
+    st = state.load_agent(repo)
+    check("a record from another node naming a live stranger pid is stale",
           st and st["state"] == "stale")
     os.remove(agent_path)
 

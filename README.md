@@ -78,13 +78,18 @@ cd Atlas && bash scripts/setup-mac.sh
 ```
 
 `setup-mac.sh` is also how an existing Mac is brought up to date; a second run changes nothing.
-It pulls main, runs `board/bootstrap.sh`, runs `upkeep/setup-mac.sh` and `scripts/setup.sh`, has
-tailscale serve the board, and checks that the board answers. Its header lists each step. On a
-Mac with no Homebrew it installs Homebrew first, which asks for the password once.
+It pulls main, runs `board/bootstrap.sh`, runs `upkeep/setup-mac.sh` and `scripts/setup.sh`, makes
+sure Tailscale is running and serves the board, and checks that the board answers and is
+reachable over the tailnet. Its header lists each step. On a Mac with no Homebrew it installs
+Homebrew first, which asks for the password once.
 
 - `bootstrap.sh` clones `ai-config/`, sets `core.hooksPath` to `.githooks/` by
   absolute path, and runs `board/install.sh`. That links `board` into `~/.local/bin` and installs
-  the board's LaunchAgent, `tutor-board`, which keeps `board/serve.py` up on port 8778.
+  two LaunchAgents: `tutor-board`, which keeps `board/serve.py` up on port 8778, and the
+  reachability guard `tutor-reachability` (every 60 s), which runs `board/scripts/reachability.py`
+  to start Tailscale.app when the daemon is down, re-assert `tailscale serve` when the board's
+  port is not published, and kickstart `tutor-board` when `/health` is down. It never runs
+  `tailscale up` or logs in, and it writes only to `~/.local/state/tutor-board/reachability.log`.
 - `upkeep/setup-mac.sh` registers this clone with upkeep and runs it once (see
   *Machine upkeep*), then prints the steps only the owner can take: install Xcode, run
   `sudo bash upkeep/root/install.sh` once, and put the DeepSeek key in
@@ -136,9 +141,16 @@ Mac with no Homebrew it installs Homebrew first, which asks for the password onc
   `~/.config/tutor-board/keys.env`, else the file `~/.config/api-keys/deepseek_key`. A file other
   accounts can read is refused, so keep both at mode 600. Azure's keys sit in keys.env too. `config.json` holds
   timeouts and the host, and picks no assistant. All of it stays off the tree.
-- `board doctor --dry` reports what the machine has without spending a turn.
+- `board doctor --dry` reports what the machine has without spending a turn. It also reports
+  tailnet reachability (`tailnet:` and a `reachable:` line) and exits nonzero when the board is
+  not reachable over the tailnet; `board status` prints the `reachable:` line beside the server
+  line and exits nonzero when the board is unreachable.
 - Step 4 links `ai-config` and installs `opencode`, the one assistant CLI (see *Assistant
-  CLIs*). Step 6 runs the board's own readiness check: opencode, the key, the allowance.
+  CLIs*). Step 5 starts Tailscale.app when it is installed and the daemon or backend is down,
+  waits for BackendState Running, warns loudly if a person still has to log in (it never runs
+  `tailscale up`), asserts `tailscale serve`, and confirms the guard is loaded. Step 6 runs the
+  board's own readiness check: the board answers on 8778, is reachable over the tailnet, and
+  opencode, the key, and the allowance are present.
 
 ## Machine upkeep
 
@@ -157,7 +169,9 @@ Atlas's part is `upkeep.d/hook`, which runs `scripts/brew-upgrade.py`:
 - It holds tailscale while the host runs it as a brew service, because it carries the board's
   tailnet, and hands upkeep the Brewfile union (`~/.local/state/atlas-setup/Brewfile.all`).
 - After brew moves, it re-syncs a subject's broken `.venv` and reinstalls the board's LaunchAgent
-  whose interpreter is gone. TeX and the board's reachability are reported, never touched.
+  whose interpreter is gone. It reports the tailscale daemon, its BackendState and whether
+  `tailscale serve` exposes the board, and with repairs enabled it starts Tailscale.app and
+  re-asserts serve (never `tailscale up`). TeX is reported, never touched.
 - Its toolchain phase runs uv's Pythons, `mise install --locked` in Atlas's own root and every
   subject with a `mise.toml`, `mise prune --tools` of the tools those files name (never a bare prune,
   which reaches the owner's other projects), and `scripts/tools.sh update`. The pins it installs

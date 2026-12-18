@@ -40,7 +40,8 @@ if [ $status -ne 0 ]; then
   exit $status
 fi
 
-# The one LaunchAgent. `kickstart -k` kills the running server and starts it
+# The tutor-board LaunchAgent (tutor-reachability is the periodic guard).
+# `kickstart -k` kills the running server and starts it
 # again at once; a turn in flight is cut, and its message stays owed and is
 # answered after the restart. TUTORBOARD_LABEL names another job, as it does
 # for install.sh.

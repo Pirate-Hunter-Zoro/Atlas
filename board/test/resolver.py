@@ -45,6 +45,7 @@ def listing(top):
 def run(args, cwd, session=None):
     env = dict(os.environ)
     env.pop("TUTORBOARD_SESSION", None)
+    env.setdefault("BOARD_NO_TAILNET", "1")
     if session:
         env["TUTORBOARD_SESSION"] = session
     p = subprocess.run([sys.executable, BOARD] + args, cwd=cwd, env=env,

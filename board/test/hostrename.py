@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
-"""A hostname change strands no live session: the record written by this
-machine's server stays attached under any host, stale pids and foreign pids
-stay stale, and attach/recover refresh the stored host without queueing a
-turn."""
+"""A hostname change strands no live session: records under the same or a
+related host stay attached while their board process is live, stale pids and
+foreign hosts stay stale, and tick/attach/recover refresh the stored host
+without queueing a turn."""
 
+import atexit
 import json
 import os
 import shutil
+import subprocess
 import sys
 import tempfile
 import threading
@@ -36,6 +38,23 @@ def check(name, cond):
         print("FAIL " + name)
 
 
+_procs = []
+
+
+def _spawn(argv):
+    p = subprocess.Popen(argv, stdout=subprocess.DEVNULL,
+                         stderr=subprocess.DEVNULL)
+    _procs.append(p)
+    return p
+
+
+atexit.register(lambda: [(p.kill(), p.wait()) for p in _procs])
+
+board_pid = _spawn([sys.executable, "-c", "import time; time.sleep(120)",
+                    "serve.py"]).pid
+stranger_pid = _spawn([sys.executable, "-c",
+                       "import time; time.sleep(120)"]).pid
+
 box = tempfile.mkdtemp(prefix="tutor-hostrename-")
 try:
     os.makedirs(os.path.join(box, "courses", "Demo"))
@@ -45,33 +64,45 @@ try:
     rec = sessions.new("rename", base=box)
     live = sessions.path(rec["id"], box)
     host = machine.node_name()
+    related = host + "-9"
 
-    daemon.agent_state(live, pid=os.getpid(), host=host, agent="deepseek",
-                       state="listening")
-    check("a record for this server is attached under its own host",
+    def write(rec_dict):
+        with open(os.path.join(live, "agent.json"), "w", encoding="utf-8") as fh:
+            json.dump(rec_dict, fh)
+
+    daemon.agent_state(live, pid=board_pid, host=host, agent="deepseek",
+                       state="listening", cmd="daemon.py")
+    check("a record for the live board is attached under its own host",
           daemon.attached(daemon.agent_record_at(live), host))
 
-    old = daemon.agent_record_at(live)
-    old["host"] = "an-old-hostname"
-    with open(os.path.join(live, "agent.json"), "w", encoding="utf-8") as fh:
-        json.dump(old, fh)
+    # Legacy real-shape record: no cmd, related old host, live board pid.
+    write({"pid": board_pid, "host": related, "state": "listening"})
     before = os.path.getmtime(os.path.join(live, "agent.json"))
     seen = state.load_agent(course_repo.Repo(box, session=live))
     after = os.path.getmtime(os.path.join(live, "agent.json"))
-    check("the same live pid stays listening after a hostname change",
+    check("a legacy no-cmd record on a related old host is attached",
+          daemon.attached(daemon.agent_record_at(live), host))
+    check("load_agent reads a related-old-host record as listening",
           seen and seen["state"] == "listening")
     check("load_agent leaves agent.json untouched on read", before == after)
 
-    dead = dict(old, pid=999999)
-    with open(os.path.join(live, "agent.json"), "w", encoding="utf-8") as fh:
-        json.dump(dead, fh)
-    check("a dead pid under an old host is stale",
+    old = {"pid": board_pid, "host": related, "state": "listening",
+           "cmd": "daemon.py", "agent": "deepseek"}
+    write(old)
+    seen = state.load_agent(course_repo.Repo(box, session=live))
+    check("the live board stays listening after a related host rename",
+          seen and seen["state"] == "listening")
+
+    write(dict(old, pid=999999))
+    check("a dead pid under a related old host is stale",
           not daemon.attached(daemon.agent_record_at(live), host))
 
-    foreign = dict(old, pid=1, host="some-other-node", cmd="not-a-board-process")
-    with open(os.path.join(live, "agent.json"), "w", encoding="utf-8") as fh:
-        json.dump(foreign, fh)
-    check("a foreign host with a pid that is not the board is not attached",
+    write(dict(old, host=host, pid=stranger_pid))
+    check("a same-host recycled unrelated live pid is stale",
+          not daemon.attached(daemon.agent_record_at(live), host))
+
+    write(dict(old, host="some-other-node"))
+    check("a foreign dissimilar host with a live board pid is stale",
           not daemon.attached(daemon.agent_record_at(live), host))
 
     class Worker(object):
@@ -82,29 +113,45 @@ try:
 
     repo = course_repo.Repo(box, session=live)
     board = hub.Hub(repo, Worker())
-    with open(os.path.join(live, "agent.json"), "w", encoding="utf-8") as fh:
-        json.dump(dict(old, host="an-old-hostname"), fh)
+
+    write(dict(old, host="some-other-node"))
     board.tick()
     fresh = daemon.agent_record_at(live)
-    check("a hub tick refreshes a live record's stale host",
-          fresh.get("host") == host)
+    check("a hub tick does not rewrite a foreign dissimilar host",
+          fresh.get("host") == "some-other-node")
 
-    with open(os.path.join(live, "agent.json"), "w", encoding="utf-8") as fh:
-        json.dump(dict(old, host="an-old-hostname"), fh)
-    runner = service.Runner(box, concurrency=1)
-    runner.attach(live)
+    write(dict(old, host=related))
+    board.tick()
     fresh = daemon.agent_record_at(live)
-    check("attach refreshes a live record's stale host",
-          fresh.get("host") == host and fresh.get("pid") == os.getpid())
+    check("a hub tick refreshes a related old host to this machine",
+          fresh.get("host") == host)
+    check("a hub tick leaves the session with no turn queued",
+          not (fresh.get("owed") or fresh.get("turn_pid")))
+
+    write(dict(old, host=related))
+    runner = service.Runner(box, concurrency=1)
+    attached = runner.attach(live)
+    fresh = daemon.agent_record_at(live)
+    check("attach refreshes a related old host to this machine",
+          fresh.get("host") == host and fresh.get("pid") == board_pid
+          and attached is False)
     check("attach queues no turn", not runner.busy(rec["id"]))
 
-    with open(os.path.join(live, "agent.json"), "w", encoding="utf-8") as fh:
-        json.dump(dict(old, host="an-old-hostname", state="listening"), fh)
+    write(dict(old, host=related))
     before = time.time()
     queued = runner.recover()
     fresh = daemon.agent_record_at(live)
-    check("recover refreshes a live record's stale host without queueing",
+    check("recover refreshes a related old host without queueing",
           fresh.get("host") == host and not queued and not runner.busy(rec["id"]))
+
+    # Attach claims a stale related-host record whose pid is a live unrelated
+    # process: the board server itself takes the record over.
+    write({"pid": stranger_pid, "host": related, "state": "listening"})
+    claimed = runner.attach(live)
+    fresh = daemon.agent_record_at(live)
+    check("attach claims a related-host record with a live unrelated pid",
+          claimed is True and fresh.get("pid") == os.getpid()
+          and fresh.get("host") == host and fresh.get("state") == "listening")
 finally:
     shutil.rmtree(box, ignore_errors=True)
 

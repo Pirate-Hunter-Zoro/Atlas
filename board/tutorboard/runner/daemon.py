@@ -7,13 +7,48 @@ starts anything: every turn runs inside the board server.
 
 import json
 import os
+import re
 import subprocess
 import time
 
-# The script names a board process runs: the server and the CLI. A record
-# whose host no longer matches is believed only while its pid is a live
-# python process here running one of these, never a bare `kill(0)`.
+from .. import machine
+
+# The script names a board process runs: the server and the CLI.
 ACTORS = ("serve.py", "board")
+
+
+def _is_python(word):
+    """Is this argv[0] a python interpreter (macOS names the framework
+    binary `Python`)?"""
+    exe = os.path.basename(str(word)).lower()
+    return "python" in exe or exe.startswith("pypy")
+
+
+def _is_board_argv(args):
+    """Does a readable command line name a board process (a python running
+    `serve.py`, `board`, `daemon.py`, or an owed turn)?"""
+    words = (args or "").split()
+    if not words:
+        return False
+    if "TUTORBOARD_TURN=1" in words:
+        return True
+    if not _is_python(words[0]):
+        return False
+    names = {"serve.py", "board", os.path.basename(__file__)}
+    return any(os.path.basename(w) in names for w in words[1:])
+
+
+def _hosts_related(a, b):
+    """Are two host labels names for the same machine? `machine._normal_node`
+    already keeps the first label lowercased and drops the domain, so a
+    trailing numeric suffix on that label (`mikeys-macbook-air-9`) is the only
+    remaining difference. A dissimilar label is another machine."""
+    na, nb = machine._normal_node(a), machine._normal_node(b)
+    if na == nb:
+        return True
+    la = re.sub(r"-\d+$", "", na)
+    lb = re.sub(r"-\d+$", "", nb)
+    return bool(la) and la == lb
 
 
 def agent_state(live, **kw):
@@ -57,7 +92,8 @@ def owed_message(live):
 
 
 def pid_alive(pid, needle=None):
-    """Is this pid alive here, and does it still look like what was recorded?
+    """Is this pid alive here, and does its command line still carry the
+    recorded command?
 
     Pids are recycled, so where the command line can be read the recorded
     command (`needle`) has to still be in it."""
@@ -76,9 +112,9 @@ def pid_alive(pid, needle=None):
 
 
 def is_board(pid):
-    """Does this pid name a live board process here -- this process or a
-    python process running `serve.py`, `board` or this module? A pid alone
-    proves nothing: a renamed host or a recycled number can point at a
+    """Is this pid a live board process here -- this process, or a python
+    process running `serve.py`, `board`, `daemon.py` or an owed turn? A pid
+    alone proves nothing: a renamed host or a recycled number can point at a
     stranger. None when the command line cannot be read."""
     if not pid:
         return False
@@ -92,50 +128,49 @@ def is_board(pid):
     args = _cmdline(pid)
     if args is None:
         return None
-    words = args.split()
-    if not words:
-        return False
-    if "TUTORBOARD_TURN=1" in words:
-        return True
-    exe = os.path.basename(words[0])
-    if "python" not in exe and not exe.startswith("pypy"):
-        return False
-    names = set(ACTORS) | {os.path.basename(__file__)}
-    return any(os.path.basename(w) in names for w in words[1:])
+    return _is_board_argv(args)
 
 
-def owned(record, pid):
-    """Is this record's pid this machine's own board process? True for this
-    process or a live board process whose command line is readable; where the
-    line cannot be read, the recorded `cmd` still has to match. False for a
-    dead pid or a stranger's."""
-    try:
-        pid = int(pid)
-        os.kill(pid, 0)
-    except (OSError, TypeError, ValueError):
+def owned(record, pid=None, host=None):
+    """Is this record this machine's own live board record? A host given
+    that is unrelated to the record's host refuses it; otherwise this follows
+    `attached`."""
+    if not record:
         return False
-    if pid == os.getpid():
-        return bool(record.get("cmd")) and os.path.basename(str(record["cmd"])) ==             os.path.basename(__file__)
-    return is_board(pid) is True
+    rec_host = record.get("host")
+    if host is not None and rec_host and not _hosts_related(rec_host, host):
+        return False
+    return attached(record, host if host is not None else rec_host)
 
 
 def attached(record, host):
-    """Does this record name a live process on `host`? A record from another
-    host is believed only while its pid is a live board process here, never a
-    bare `kill(0)` on a stranger; a record written here stays believed across
-    a hostname change while its pid is live and still a board process (or its
-    recorded command still matches). A record with no pid is believed for two
-    minutes after it was last written."""
+    """Does this record name a live process on `host`? A record whose host
+    is unrelated to `host` is stale before any pid check. A record whose pid
+    is this process's is believed only when this process is itself a board
+    process (so a test or CLI process is not the board server). Another pid
+    must be alive and, where its command line can be read, a board process;
+    where it cannot be read, the live pid stands. A record with no pid is
+    believed for two minutes after its `last_seen`."""
     if not record:
         return False
-    pid = record.get("pid")
-    same_host = not record.get("host") or record["host"] == host
-    if pid:
-        if same_host:
-            return pid_alive(pid)
-        return owned(record, pid)
-    if not same_host:
+    rec_host = record.get("host")
+    if rec_host and not _hosts_related(rec_host, host):
         return False
+    pid = record.get("pid")
+    if pid:
+        try:
+            pid = int(pid)
+        except (TypeError, ValueError):
+            return False
+        if pid == os.getpid():
+            args = _cmdline(os.getpid())
+            return args is None or _is_board_argv(args)
+        if not pid_alive(pid):
+            return False
+        args = _cmdline(pid)
+        if args is None:
+            return True
+        return _is_board_argv(args)
     try:
         return time.time() - float(record.get("last_seen") or 0) <= 120
     except (TypeError, ValueError):
