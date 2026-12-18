@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # ---------------------------------------------------------------------------
-# install.sh -- put `board` on the path, install the one LaunchAgent, and
-# report what is still missing.
+# install.sh -- put `board` on the path, install the two LaunchAgents
+# (`tutor-board` and `tutor-reachability`), and report what is still missing.
 #
 #   ./install.sh
 #   ./install.sh --plist [ARG...]   print the LaunchAgent, installing nothing
@@ -72,9 +72,36 @@ sys.stdout.write(plistlib.dumps(job).decode("utf-8"))
 PYEOF
 }
 
+# render_reachability_plist: the guard's LaunchAgent on stdout, every path
+# absolute, the same substitutions as tutor-board.plist.
+render_reachability_plist() {
+  local py
+  py="$(agent_python)"
+  case "$py" in
+    /*) : ;;
+    *) echo "install.sh: no python3 on $AGENT_PATH (set PYTHON)" >&2; return 1 ;;
+  esac
+  "$py" - "$HERE/scripts/launchd/tutor-reachability.plist" "$py" "$HERE" \
+      "$(dirname "$HERE")" "$HOME" "$STATE/reachability.log" "$AGENT_PATH" <<'PYEOF'
+import plistlib, sys
+src, py, board, atlas, home, log, path = sys.argv[1:8]
+with open(src, "r", encoding="utf-8") as fh:
+    text = fh.read()
+for k, w in (("@PYTHON@", py), ("@BOARD@", board), ("@ATLAS@", atlas),
+             ("@HOME@", home), ("@LOG@", log), ("@PATH@", path)):
+    text = text.replace(k, w.replace("&", "&amp;").replace("<", "&lt;"))
+job = plistlib.loads(text.encode("utf-8"))
+sys.stdout.write(plistlib.dumps(job).decode("utf-8"))
+PYEOF
+}
+
 if [ "${1:-}" = "--plist" ]; then
   shift
   render_plist "$@"
+  exit $?
+fi
+if [ "${1:-}" = "--plist-reachability" ]; then
+  render_reachability_plist
   exit $?
 fi
 
@@ -102,7 +129,8 @@ fi
 # archive paths drop it -- and then `board` is unrunnable for no visible reason.
 # Put it back rather than making anyone diagnose it.
 chmod +x "$HERE/bin/board" "$HERE/serve.py" "$HERE/install.sh" \
-        "$HERE/scripts/save-and-push.sh" "$HERE"/../.githooks/* 2>/dev/null || true
+        "$HERE/scripts/save-and-push.sh" "$HERE/scripts/reachability.py" \
+        "$HERE"/../.githooks/* 2>/dev/null || true
 mkdir -p "$BIN"
 ln -sf "$HERE/bin/board" "$BIN/board"
 good "board -> $BIN"
@@ -111,10 +139,11 @@ case ":$PATH:" in
   *) warn "$BIN is not on your PATH — add it to your shell profile" ;;
 esac
 
-# --- the Mac's one agent ----------------------------------------------------
-# A Mac runs the board; nothing else does. launchd runs one agent there,
-# `tutor-board`: board/serve.py, kept alive, which pulls origin itself and
-# exits for a restart when committed board code changes.
+# --- the Mac's two agents ---------------------------------------------------
+# A Mac runs the board; nothing else does. launchd runs two agents there:
+# `tutor-board`, board/serve.py kept alive, which pulls origin itself and exits
+# for a restart when committed board code changes, and `tutor-reachability`,
+# the periodic guard below.
 #
 # The agent is RENDERED and COPIED: launchd reads it at bootstrap and expands
 # nothing, so every path in it is absolute, the interpreter included.
@@ -159,6 +188,36 @@ if command -v launchctl >/dev/null 2>&1; then
     fi
   fi
   rm -f "$new"
+
+  # The reachability guard (`scripts/reachability.py`), every 60 seconds: if
+  # Tailscale's daemon or the tailnet is down it opens Tailscale.app, if
+  # `tailscale serve` is missing it re-asserts it, and if the local board is
+  # down it kickstarts tutor-board. It never runs `tailscale up`.
+  RLABEL="tutor-reachability"
+  rdst="$AGENTS/$RLABEL.plist"
+  rnew="$(mktemp "${TMPDIR:-/tmp}/tutor-reachability.XXXXXX")"
+  if ! render_reachability_plist > "$rnew" || ! plutil -lint "$rnew" >/dev/null 2>&1; then
+    warn "$RLABEL could not be rendered; nothing installed"
+  else
+    if ! cmp -s "$rnew" "$rdst"; then
+      cp "$rnew" "$rdst"
+      launchctl bootout "$DOMAIN/$RLABEL" >/dev/null 2>&1
+      for _ in 1 2 3 4 5 6 7 8 9 10; do
+        launchctl print "$DOMAIN/$RLABEL" >/dev/null 2>&1 || break
+        sleep 1
+      done
+    fi
+    launchctl print "$DOMAIN/$RLABEL" >/dev/null 2>&1 \
+      || launchctl bootstrap "$DOMAIN" "$rdst" >/dev/null 2>&1
+    if launchctl print "$DOMAIN/$RLABEL" >/dev/null 2>&1; then
+      good "$RLABEL (launchd, $rdst; log $STATE/reachability.log)"
+    else
+      warn "$RLABEL is not loaded"
+      say  "        launchctl bootstrap $DOMAIN $rdst"
+    fi
+  fi
+  rm -f "$rnew"
+
   if [ "$(defaults read /Library/Preferences/com.apple.loginwindow autoLoginUser 2>/dev/null)" != "$(id -un)" ]; then
     warn "automatic login is off; after a reboot the board waits for somebody to log in"
     say  "        System Settings > Users & Groups > Automatically log in as $(id -un)"

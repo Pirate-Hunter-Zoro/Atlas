@@ -185,14 +185,50 @@ def server_answers(port=None, timeout=3.0):
         return False
 
 
+def tailnet_reach(port=None):
+    """Reachability of the board over the tailnet: tailscale up, serve exposing
+    the board's port, and local /health 200. None when the board is told not to
+    touch the tailnet (`BOARD_NO_TAILNET` in tests), so a test never asks the
+    live daemon."""
+    if os.environ.get("BOARD_NO_TAILNET"):
+        return None
+    return tailscale.reachable(port=port)
+
+
+def reach_line(info, healthy=True):
+    """One `reachable:` line for `board status` and `board doctor`. When the
+    tailnet check is skipped (`BOARD_NO_TAILNET`) and the local board is down,
+    still says so without touching the tailnet."""
+    if info is None:
+        if healthy:
+            return "reachable: not checked (BOARD_NO_TAILNET is set)"
+        return "reachable: local board down on 127.0.0.1:%d; tailnet not checked" % paths.port()
+    if info.get("ok"):
+        return "reachable: yes  (tailscale running, serve exposes 127.0.0.1:%d, board healthy)" \
+            % int(info.get("port") or paths.port())
+    return "reachable: NO — %s" % tailscale.short_reason(info)
+
+
 def cmd_status(live, args):
     """Is the one board server up, and where this session stands. With no
-    session named, the server line alone."""
+    session named, the server line alone. Exit 1 when the board is not
+    reachable over the tailnet (with BOARD_NO_TAILNET set, when the local
+    server is down)."""
     port = paths.port()
-    print("server:  %s on 127.0.0.1:%d" % ("up" if server_answers(port) else "down",
-                                          port))
+    up = server_answers(port)
+    print("server:  %s on 127.0.0.1:%d" % ("up" if up else "down", port))
+    if os.environ.get("BOARD_NO_TAILNET"):
+        # A test is asking: never touch the tailnet, and keep the status
+        # contract (the server line alone when there is no session).
+        if live is not None:
+            print(reach_line(None, healthy=up))
+        code = 0 if up else 1
+    else:
+        info = tailscale.reachable(port=port)
+        print(reach_line(info, healthy=up))
+        code = 0 if info.get("ok") else 1
     if live is None:
-        return 0
+        return code
     st = live.state()
     print("repo:    %s" % live.root)
     cfg = read_config(live.root)
@@ -200,7 +236,7 @@ def cmd_status(live, args):
     print("mode:    %s" % config.mode_of(st))
     print("cards:   %d" % len(live.card_names()))
     print("unread:  %d" % len(inbox.waiting(live)))
-    return 0
+    return code
 
 
 def cmd_history(live, args):
@@ -2039,9 +2075,19 @@ def machine_check():
               % xn["name"])
         print("egress:   %s" % ("reachable" if egress.egress_ok()
                                 else "NOT REACHABLE — board egress --repair"))
-    v4, tsname = ts_info()
-    print("tailnet:  %s  (this machine calls itself '%s')"
-          % (tsname or "not linked", tailscale.tailnet_hostname()))
+    if os.environ.get("BOARD_NO_TAILNET"):
+        info = None
+        print("tailnet:  not checked (BOARD_NO_TAILNET is set; this machine calls "
+              "itself '%s')" % tailscale.tailnet_hostname())
+        print(reach_line(None, healthy=server_answers()))
+    else:
+        info = tailscale.reachable(port=paths.port())
+        print("tailnet:  %s  (this machine calls itself '%s'; backend %s)"
+              % (info.get("tailscale") if info.get("tailscale") != "ok" else "ok",
+                 tailscale.tailnet_hostname(), info.get("backend_state") or "none"))
+        print(reach_line(info))
+        if not info.get("ok"):
+            ok = False
     # Not fatal: upkeep is the machine's job (upkeep/, and Atlas's
     # upkeep.d/hook), not the board's.
     from tutorboard import brewcare

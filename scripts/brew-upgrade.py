@@ -50,8 +50,9 @@ The phases, each with its reason:
     takes --yes, so it trusts the checked configs of every directory, and is
     skipped (`tool:mise-prune`) while mise tracks an Atlas config no check
     passed (`prune_env`).
-  * status: the probes again, report only (venvs, TeX, the board's agent and
-    reachability), then each failed tool and each tools.json line but a pin
+  * status: the probes again, report only (venvs, TeX, the board's agent,
+    the board's health, and the tailscale daemon/BackendState/serve), then each
+    failed tool and each tools.json line but a pin
     behind, as upkeep's problem lines. upkeep re-asks hourly while any stand.
 
 UPKEEP_DRY_RUN=1 makes every mutating call a description. Stdlib only and
@@ -65,6 +66,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import urllib.request
 from datetime import datetime
 
@@ -353,10 +355,51 @@ def probe_tex():
                     "tlmgr install %s" % " ".join(s[:-4] for s in absent))]
 
 
-def probe_board_serve():
-    """The board answers and tailscale serves it. Report only."""
+def _tailscale_status():
+    """(BackendState, linked, error) from one bounded `tailscale status --json`.
+    BackendState is "Running", "NeedsLogin", "Stopped", ... or None; linked
+    is True when Self carries TailscaleIPs or DNSName."""
+    code, out, err = run(["tailscale", "status", "--json"], min(T_PROBE, 15))
+    if code == 127:
+        return None, False, "tailscale is not installed"
+    start = out.find("{")
+    if start != -1:
+        try:
+            data = json.loads(out[start:])
+            if isinstance(data, dict):
+                me = data.get("Self") or {}
+                linked = bool(me.get("TailscaleIPs") or me.get("DNSName"))
+                return data.get("BackendState") or "", linked, None
+        except ValueError:
+            pass
+    if code == 0 and not (err or "").strip():
+        # A proxy or stub answered exit 0 with no JSON: cannot tell, report only.
+        return "unknown", False, "unknown"
+    low = (err or "").lower()
+    if "refused" in low or "not running" in low or "failed to connect" in low \
+            or code == 124:
+        return None, False, "the tailscale daemon is not running"
+    return None, False, "tailscale status failed: %s" % (
+        (err or "").strip()[:120] or "exit %d" % code)
+
+
+def _start_tailscale_app(acting):
+    """Safe repair only: start Tailscale.app if installed, never `tailscale up`."""
+    app = "/Applications/Tailscale.app"
+    if not os.path.isdir(app):
+        return False
+    return bool(act(["/usr/bin/open" if os.path.exists("/usr/bin/open") else "open",
+                     "-a", "Tailscale", "-g"], T_PROBE, acting))
+
+
+def probe_board_serve(acting=False):
+    """The board answers, tailscale is Running and linked, and tailscale serve
+    exposes the board. Reports problems; with `acting`, the safe repairs are
+    starting Tailscale.app and re-asserting `tailscale serve --bg` (never
+    `tailscale up`)."""
     port = board_port()
     out = []
+    serve_fix = "tailscale serve --bg --https=443 http://127.0.0.1:%d" % port
     try:
         with urllib.request.urlopen("http://127.0.0.1:%d/" % port, timeout=10) as r:
             up = r.status == 200
@@ -365,10 +408,52 @@ def probe_board_serve():
     if not up:
         out.append(problem("the board does not answer on 127.0.0.1:%d" % port,
                            "see ~/.local/state/tutor-board/server.log"))
+    state, linked, why = _tailscale_status()
+    if state == "unknown" and not acting:
+        why = None               # report only: no answer is not proof of down
+    if why == "unknown":
+        why = None
+    if not why and state == "unknown":
+        _, said, _ = run(["tailscale", "serve", "status"], T_PROBE)
+        if "127.0.0.1:%d" % port not in said and not acting:
+            out.append(problem("tailscale does not serve the board", serve_fix))
+        return out
+    if why and "not installed" not in why and acting and _start_tailscale_app(acting):
+        for _ in range(5):
+            time.sleep(1)
+            state, linked, why = _tailscale_status()
+            if not why and state == "Running":
+                break
+    if why:
+        out.append(problem(why, "open Tailscale.app; then " + serve_fix))
+        return out
+    if state not in ("Running", "unknown"):
+        if state in ("NeedsLogin", "NeedsMachineAuth"):
+            out.append(problem("tailscale is not logged in (BackendState %s)" % state,
+                               "run: tailscale up (sign in by hand); the board is unreachable"))
+            return out
+        if acting and _start_tailscale_app(acting):
+            for _ in range(5):
+                time.sleep(1)
+                state, linked, why = _tailscale_status()
+                if state == "Running":
+                    break
+        if state != "Running":
+            out.append(problem("tailscale is not Running (BackendState %s)"
+                               % (state or "none"),
+                               "open Tailscale.app; then " + serve_fix))
+            return out
+    if state == "Running" and not linked:
+        out.append(problem("tailscale is not linked to the tailnet",
+                           "run: tailscale up (sign in by hand); the board is unreachable"))
+        return out
     _, said, _ = run(["tailscale", "serve", "status"], T_PROBE)
     if "127.0.0.1:%d" % port not in said:
-        out.append(problem("tailscale does not serve the board",
-                           "tailscale serve --bg --https=443 http://127.0.0.1:%d" % port))
+        if acting and act(["tailscale", "serve", "--bg", "--https=443",
+                           "http://127.0.0.1:%d" % port], T_PROBE * 2, acting):
+            log("repaired: tailscale serve re-asserted for 127.0.0.1:%d" % port)
+            return out
+        out.append(problem("tailscale does not serve the board", serve_fix))
     return out
 
 
@@ -377,7 +462,7 @@ def probes(acting):
     found += probe_board_agent(acting)
     found += probe_venvs(acting)
     found += probe_tex()
-    found += probe_board_serve()
+    found += probe_board_serve(acting)
     for p in found:
         log("problem: %s; %s" % (p["what"], p["fix"]))
     return found

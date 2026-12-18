@@ -17,9 +17,9 @@ What the checks are about:
   * FRESHNESS. A server with TUTORBOARD_FRESH=1 exits 0 once committed board
     code changed and no turn runs: a commit mid-turn waits for the turn. An
     uncommitted edit triggers no exit.
-  * ONE LAUNCHAGENT. The plist lints, renders with an absolute interpreter,
-    KeepAlive and ThrottleInterval 10; ship.sh kickstarts it; the old
-    restart commands refuse and name it.
+  * TWO LAUNCHAGENTS (tutor-board, tutor-reachability). The plist lints,
+    renders with an absolute interpreter, KeepAlive and ThrottleInterval 10;
+    ship.sh kickstarts it; the old restart commands refuse and name it.
   * CODING SESSIONS. A real server on port 8779 with TUTORBOARD_SYNC=1:
     a step pushed to code/S wakes S within one tick and records session.json
     `code`; a Mac commit to a held path on main is refused; `board push` in
@@ -384,11 +384,12 @@ finally:
     shutil.rmtree(base, ignore_errors=True)
 
 # ===========================================================================
-# one LaunchAgent, and the commands it replaces
+# two LaunchAgents (tutor-board, tutor-reachability), and the commands they replace
 # ===========================================================================
 TEMPLATE = os.path.join(ROOT, "scripts", "launchd", "tutor-board.plist")
-check("scripts/launchd holds the one agent, tutor-board, and no other",
-      sorted(os.listdir(os.path.dirname(TEMPLATE))) == ["tutor-board.plist"]
+check("scripts/launchd holds tutor-board and the tutor-reachability guard, and no other",
+      sorted(os.listdir(os.path.dirname(TEMPLATE)))
+      == ["tutor-board.plist", "tutor-reachability.plist"]
       and not os.path.exists(os.path.join(ROOT, "scripts", "tutor-pull")))
 lint = subprocess.run(["plutil", "-lint", TEMPLATE], stdout=subprocess.PIPE,
                       stderr=subprocess.STDOUT, universal_newlines=True)
@@ -425,10 +426,11 @@ check("stdout and stderr go to ~/.local/state/tutor-board/server.log",
       job.get("StandardOutPath") == log and job.get("StandardErrorPath") == log)
 inst = open(os.path.join(ROOT, "install.sh"), encoding="utf-8").read()
 check("install.sh boots out tutor-board.tutor-watch and tutor-board.tutor-pull, "
-      "and installs only tutor-board",
+      "and installs tutor-board and tutor-reachability",
       "tutor-board.tutor-pull tutor-board.tutor-watch" in inst
       and 'launchctl bootout "$DOMAIN/$old"' in inst
-      and 'LABEL="tutor-board"' in inst and "scripts/launchd/*.plist" not in inst)
+      and 'LABEL="tutor-board"' in inst and 'RLABEL="tutor-reachability"' in inst
+      and "scripts/launchd/*.plist" not in inst)
 ship = open(os.path.join(ROOT, "scripts", "ship.sh"), encoding="utf-8").read()
 check("ship.sh restarts with launchctl kickstart -k gui/$(id -u)/tutor-board "
       "(TUTORBOARD_LABEL names a rehearsal's own)",
@@ -887,4 +889,4 @@ if fails:
     print("%d check(s) failed" % len(fails))
     sys.exit(1)
 print("the server hears origin, a line wakes its session or is a notice, "
-      "and committed code restarts the one LaunchAgent")
+      "and committed code restarts the board LaunchAgent")

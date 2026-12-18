@@ -12,13 +12,21 @@ machine where a model is called.
 
 ### On the Mac
 
-- **One board LaunchAgent**, label `tutor-board`, rendered from `scripts/launchd/tutor-board.plist`
+- **The board LaunchAgent**, label `tutor-board`, rendered from `scripts/launchd/tutor-board.plist`
   by `install.sh`. KeepAlive, an absolute interpreter path, ThrottleInterval 10. It runs one
   `serve.py` on port 8778, loopback only. `tailscale serve` publishes it over HTTPS once.
   upkeep (`upkeep/`, with Atlas's `upkeep.d/hook`) is the machine's job, not the board's; its
   `upkeep:` and `atlas:` lines, and the `tools:` lines from `tools.json` (`brewcare.py`), appear
   in `/sync.json` and `board doctor`.
   The LaunchAgent's PATH is `install.sh`'s `AGENT_PATH`, which ends in mise's shims.
+- **The reachability guard**, label `tutor-reachability`, rendered from
+  `scripts/launchd/tutor-reachability.plist` by `install.sh`. It runs `scripts/reachability.py`
+  every 60 s: if the Tailscale daemon or backend is down it starts Tailscale.app, if
+  `tailscale serve` does not expose the board's port it re-asserts
+  `tailscale serve --bg --https=443 http://127.0.0.1:<port>`, and if the local `/health` is
+  down it kickstarts `gui/<uid>/tutor-board`. It never runs `tailscale up` or signs in, and
+  logs to `~/.local/state/tutor-board/reachability.log`. `scripts/reachability.py --once` does
+  one check by hand; `BOARD_NO_TAILNET=1` makes it a logged no-op.
 - **`serve.py`** serves every session at `/s/<id>/`, plus the unprefixed home, library and
   subject routes. `tutorboard/server/app.py` is the start. A session's Repo and Hub are made on
   first use and dropped after 10 idle minutes (`server/registry.py`). Its listen backlog is
@@ -26,7 +34,23 @@ machine where a model is called.
   service-worker install and the kernel resets every one past the backlog into a 502.
 - **The hub** (`server/hub.py`) builds one payload per viewed session and pushes it over
   server-sent events: in full on connect, then as deltas. It reacts to file changes in the
-  session directory and to routes marking it dirty.
+  session directory and to routes marking it dirty. Each tick refreshes a live session's
+  `agent.json` host to this machine's `machine.node_name()` when the hostname differs and the
+  record is attached.
+- **Session liveness.** `_hosts_related` in `runner/daemon.py` compares hosts by their first
+  label, lowercased and with a trailing `-N` stripped (`machine._normal_node` drops the
+  domain), so `name`, `name.local`, `name.tailnet.ts.net` and `name-9` relate while a
+  dissimilar label does not. A record whose host is dissimilar to this machine is stale before
+  any pid check. A record whose pid is this process's is attached only when this process's
+  argv is a board script (a python running `serve.py`, `board` or `daemon.py`, or
+  `TUTORBOARD_TURN=1`) or the command line is unreadable. Another pid is attached when it is
+  alive and its readable command line is a board argv; where `ps` cannot read it, the live pid
+  is accepted. A record with no pid is attached on a related host while `last_seen` is at most
+  120 s old. The record's `cmd` is informational; `owned` refuses a dissimilar given host and
+  otherwise follows `attached`. `hub.mark_host`, `Runner.attach` and `Runner.recover` refresh
+  an attached record's host (and `cmd`) without queueing a turn; `Runner.attach` claims any
+  unattached record (dead pid, recycled unrelated pid, or dissimilar host) for this server as
+  `listening`. `state.load_agent` never writes.
 - **The runner** (`runner/service.py`) takes every turn inside the server: one FIFO per
   session, at most 2 turns at once. A turn is one fresh DeepSeek process (`opencode run`) with
   cwd at the Atlas root and `TUTORBOARD_SESSION=<session dir>` and `TUTORBOARD_TURN=1`. A message is recorded as owed before the turn runs
@@ -66,7 +90,7 @@ A server started by hand or by a test sets neither variable, so it never pulls t
 | `tutorboard/` (top level) | sessions, subjects, artifacts, memo, mode, brief, sense, build, sync, code, gitops, audit |
 | `web/` | home, board, slate and library pages; reader; ink; `sw.js`; vendored KaTeX and math.js |
 | `tex/` | `board-macros.tex` (generated from `web/macros.js` by `tools/sync-macros.py`) and the write-up template |
-| `scripts/` | install, ship, save-and-push |
+| `scripts/` | install, ship, save-and-push, reachability |
 | `test/` | one suite per file, run by `test/run.py` |
 
 ## Sessions
@@ -255,7 +279,7 @@ existing tree gets a `doc.json` written in place, so its ids hold.
 - **Reader.** One reader (`web/reader.js`) shows every PDF as page pictures drawn on the Mac.
   "Say what's wrong" files the marked pages as a round of the document's ledger and wakes a
   `[revise]` turn, which edits the source or writes `TUTOR.md`. The turn runs in the
-  session it was asked from, else the subject's newest open session (`registry.runner_route`),
+  session that asked, else the subject's newest open session (`registry.runner_route`),
   is handed its recap, and that
   session goes on the document's `doc.json`, so its End settles the rounds on disk and commits
   the document. A round (ink SVGs, crops, page renders, before/after copies, `items.json`,
@@ -381,7 +405,13 @@ DeepSeek through OpenCode is the AI. Nothing chooses another assistant.
 - `board see` sends an image to deepseek-flash at the chat-completions endpoint with a witness
   strip whose six digits must come back, so an answer that did not look is refused.
 - `board doctor` spends one real turn and sends the vision route one witness strip; `--dry`
-  spends neither. `board cost` adds up every session's `cost.jsonl`.
+  spends neither. Its `tailnet:` line names the Tailscale state, this machine's tailnet
+  hostname and BackendState, and a `reachable:` line says yes only when Tailscale is Running
+  and linked, serve exposes the board's port, and `/health` answers 200; otherwise it prints
+  the reason and fix hint and `board doctor` exits 1. `BOARD_NO_TAILNET=1` skips the check.
+  `board status` prints the same `reachable:` line beside its `server:` line and exits 1 when
+  the board is not reachable over the tailnet (1 when the local server is down under
+  `BOARD_NO_TAILNET=1`). `board cost` adds up every session's `cost.jsonl`.
 
 ## Speech
 

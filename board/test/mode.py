@@ -91,6 +91,7 @@ from tutorboard.runner import service as runner_service  # noqa: E402
 def board(args, session=None):
     env = dict(os.environ)
     env.pop("TUTORBOARD_SESSION", None)
+    env.setdefault("BOARD_NO_TAILNET", "1")
     if session:
         env["TUTORBOARD_SESSION"] = session
     p = subprocess.run([sys.executable, BOARD] + list(args), cwd=base, env=env,

@@ -210,6 +210,21 @@ def attached():
     return daemon.attached(daemon.agent_record_at(live), host)
 
 
+import atexit  # noqa: E402
+import subprocess  # noqa: E402
+
+
+def _spawn(argv):
+    proc = subprocess.Popen(argv, stdout=subprocess.DEVNULL,
+                            stderr=subprocess.DEVNULL)
+    atexit.register(lambda: (proc.kill(), proc.wait()))
+    return proc
+
+
+_board_pid = _spawn([sys.executable, "-c", "import time; time.sleep(120)",
+                     "serve.py"]).pid
+_stranger_pid = _spawn([sys.executable, "-c", "import time; time.sleep(120)"]).pid
+
 check("no record means nothing is listening", not attached())
 
 write_agent(host="some-other-node", pid=1, agent="deepseek", state="listening")
@@ -218,12 +233,55 @@ check("a record from another node is not believed", not attached())
 write_agent(host=host, pid=999999, agent="deepseek", state="listening")
 check("a record for a pid that is gone is not believed", not attached())
 
+write_agent(host=host, pid=_board_pid, agent="deepseek", state="listening")
+check("a record for a live board process on this node is believed", attached())
+
+write_agent(host=host + "-9", pid=_board_pid, agent="deepseek",
+            state="listening", cmd="daemon.py")
+check("a live record this server wrote stays believed after the host was renamed",
+      attached())
+
+write_agent(host=host + "-9", pid=_board_pid, agent="deepseek",
+            state="listening")
+check("a real-shape legacy record (no cmd) on a related old host is believed",
+      attached())
+
+write_agent(host=host + "-9", pid=999999, agent="deepseek",
+            state="listening")
+check("a dead pid is stale even when its host is an old name", not attached())
+
+write_agent(host="some-other-node", pid=_board_pid, agent="deepseek",
+            state="listening")
+check("a foreign dissimilar host with a live board pid is not believed",
+      not attached())
+
+write_agent(host="some-other-node", pid=os.getpid(), agent="deepseek",
+            state="listening")
+check("a foreign dissimilar host with this very pid is not believed",
+      not attached())
+
+write_agent(host=host, pid=_stranger_pid, agent="deepseek", state="listening")
+check("a same-host recycled live pid running something unrelated is not believed",
+      not attached())
+
+check("hosts_related matches the same host",
+      daemon._hosts_related(host, host))
+check("hosts_related matches a trailing -9 suffix",
+      daemon._hosts_related(host, host + "-9"))
+check("hosts_related matches a mixed-case -9.local suffix",
+      daemon._hosts_related(host, (host[:1].upper() + host[1:]) + "-9.local"))
+check("hosts_related matches a tailnet FQDN",
+      daemon._hosts_related(host + ".tail0c6c62.ts.net", host))
+check("hosts_related rejects a dissimilar host",
+      not daemon._hosts_related(host, "some-other-node"))
+
 write_agent(host=host, pid=os.getpid(), agent="deepseek", state="listening")
-check("a record for a live process on this node is believed", attached())
+check("this non-board test process's own pid does not read as the board",
+      not attached())
 
 # The runner writes its own pid, and a process either exists or it does not:
 # a turn that goes quiet for ten minutes is still working.
-write_agent(host=host, pid=os.getpid(), agent="deepseek", state="working",
+write_agent(host=host, pid=_board_pid, agent="deepseek", state="working",
             last_seen=time.time() - 600)
 check("a turn in flight is not declared dead for going quiet", attached())
 

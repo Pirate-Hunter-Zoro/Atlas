@@ -127,13 +127,42 @@ case "$1" in
 esac
 """, EXE)
 # tailscale: serve --bg is remembered, and serve status then answers it.
+# HOST_TS_MODE picks the status --json answer: ok, refused, stopped, login,
+# empty (exit 0, no JSON) or invalid (not JSON).
+TS_MODE = os.path.join(work, "ts-mode")
+ENV["HOST_TS_MODE"] = TS_MODE
+# Tailscale.app is modelled as present in the shim tree: a directory, so the
+# real /Applications check is never consulted.
+os.makedirs(os.path.join(work, "Tailscale.app"))
+ENV["REACH_TEST_APP"] = os.path.join(work, "Tailscale.app")
+ENV.pop("REACH_TEST_OPEN", None)  # the open shim on PATH is what setup-mac calls
+ENV["CALLS"] = CALLS
 write(os.path.join(shims, "tailscale"), "#!/bin/bash\n" + LOG + """\
+mode=ok
+[ -f "$HOST_TS_MODE" ] && mode=$(head -n 1 "$HOST_TS_MODE")
+[ -z "$mode" ] && mode=ok
 case "$*" in
+  "status --json")
+    case "$mode" in
+      ok) echo '{"BackendState":"Running","Self":{"TailscaleIPs":["100.64.0.1"],"DNSName":"board.tail.net"}}' ;;
+      refused) echo "failed to connect to local tailscaled" >&2; exit 1 ;;
+      stopped) echo '{"BackendState":"Stopped"}' ;;
+      login) echo '{"BackendState":"NeedsLogin"}' ;;
+      empty) exit 0 ;;
+      invalid) echo "not json" ;;
+    esac ;;
   "serve status") [ -f "$HOST_LOADED.served" ] && echo "|-- / proxy http://127.0.0.1:8778" ;;
   "serve --bg"*) touch "$HOST_LOADED.served" ;;
 esac
 exit 0
 """, EXE)
+# open: logs only; never launches the real Tailscale.app. When HOST_TS_MODE
+# says 'transition', opening writes 'ok' to it, modelling the app bringing the
+# backend up; any other mode is left alone.
+write(os.path.join(shims, "open"), "#!/bin/bash\n" + LOG
+      + '[ -f "$HOST_TS_MODE" ] && [ "$(head -n 1 "$HOST_TS_MODE")" = transition ] && printf "ok\\n" >"$HOST_TS_MODE"\n'
+      + "exit 0\n", EXE)
+write(os.path.join(shims, "tailscale-open"), "#!/bin/bash\n" + LOG + "exit 0\n", EXE)
 write(os.path.join(shims, "curl"), "#!/bin/bash\n" + LOG + "printf 200\n", EXE)
 # The whisper model: a fetch that logs and writes known bytes, checked
 # against their own SHA-256 (scripts/speech-model.sh), so no host is contacted.
@@ -151,7 +180,7 @@ write(os.path.join(shims, "opencode"), "#!/bin/bash\n" + LOG
 write(os.path.join(shims, "uname"), "#!/bin/bash\necho Darwin\n", EXE)
 
 try:
-    for tool in ("launchctl", "tailscale", "curl", "brew", "mise", "uname"):
+    for tool in ("launchctl", "tailscale", "curl", "brew", "mise", "uname", "open"):
         where = shutil.which(tool, path=PATH)
         if where != os.path.join(shims, tool):
             print("REFUSED: %s resolves to %s, not the shim; nothing was run"
@@ -180,7 +209,10 @@ try:
     for rel in ("scripts/setup-mac.sh", "scripts/setup.sh", "scripts/tools.sh",
                 "scripts/speech-model.sh",
                 "board/bootstrap.sh", "board/install.sh", "Brewfile",
-                "board/scripts/launchd/tutor-board.plist", "scripts/brew-upgrade.py"):
+                "board/scripts/launchd/tutor-board.plist",
+                "board/scripts/launchd/tutor-reachability.plist",
+                "board/scripts/reachability.py",
+                "board/tutorboard/net/tailscale.py", "scripts/brew-upgrade.py"):
         real[rel] = read(os.path.join(ATLAS, rel))
     real["mise.toml"] = '[tools]\nnode = "22"\n'
     real["mise.lock"] = "root 1\n"
@@ -250,7 +282,7 @@ try:
           and "mise exec -- cargo fetch --locked" in calls("mise")
           and calls("widget-install") == ["widget-install"]
           and "1 tool(s) declared, 0 problem(s)" in out, (out, read(CALLS)))
-    check("it installs the one board LaunchAgent",
+    check("it installs the board LaunchAgent",
           any(l.startswith("launchctl bootstrap") and l.endswith("/tutor-board.plist")
               for l in calls("launchctl"))
           and os.path.exists(AGENT) and "tutor-board" in read(LOADED),
@@ -265,6 +297,62 @@ try:
           (calls("tailscale"), calls("curl")))
     check("fetches the whisper model once",
           len(calls("model-fetch")) == 1 and "whisper model" in out, out)
+
+    # setup-mac tailscale branches, shims only. REACH_TEST_APP names a
+    # directory in the work tree, so the check never touches /Applications.
+    served_file = os.path.join(LOADED + ".served")
+    def setup_tailnet(mode):
+        write(TS_MODE, mode + "\n")
+        open(CALLS, "w").close()
+        if os.path.exists(served_file):
+            os.remove(served_file)
+        return run(["bash", setup])
+
+    code, out = setup_tailnet("refused")
+    check("tailscale daemon refused: setup-mac warns, no serve, no serve assertion",
+          code != 0 and "TAILSCALE IS NOT RUNNING" in out
+          and "serve not asserted" in out
+          and not any(l.startswith("tailscale serve --bg") for l in calls("tailscale"))
+          and all(l == "tailscale status --json" for l in calls("tailscale")),
+          (code, out, calls("tailscale")))
+
+    code, out = setup_tailnet("stopped")
+    check("tailscale BackendState Stopped: no serve, warning printed",
+          code != 0 and "BackendState Stopped" in out
+          and "serve not asserted" in out
+          and not any(l.startswith("tailscale serve --bg") for l in calls("tailscale")),
+          (code, out, calls("tailscale")))
+
+    code, out = setup_tailnet("login")
+    check("tailscale NeedsLogin: warns a person must sign in, no tailscale up, no serve",
+          code != 0 and "TAILSCALE IS NOT LINKED" in out and "NeedsLogin" in out
+          and "sign in" in out
+          and not any(l.strip().split()[1:2] in (["up"], ["login"])
+                      for l in calls("tailscale"))
+          and not any(l.startswith("tailscale serve --bg") for l in calls("tailscale")),
+          (code, out, calls("tailscale")))
+
+    for bad in ("empty", "invalid"):
+        code, out = setup_tailnet(bad)
+        check("tailscale status %s JSON is handled without trying serve" % bad,
+              code != 0 and "TAILSCALE IS NOT RUNNING" in out
+              and "serve not asserted" in out
+              and not any(l.startswith("tailscale serve --bg") for l in calls("tailscale")),
+              (code, out, calls("tailscale")))
+
+    # transition: the daemon is refused until the open shim runs, then answers
+    # Running on every poll; setup-mac must see Running, assert serve, and say so.
+    code, out = setup_tailnet("transition")
+    check("tailscale refused then open brings it up: setup-mac waits, reports Running and serves",
+          code == 0 and "tailscale is up (BackendState Running)" in out
+          and "started Tailscale.app" in out
+          and read(TS_MODE).strip() == "ok"
+          and any(l.startswith("tailscale serve --bg") for l in calls("tailscale"))
+          and any(l.startswith("open ") for l in calls("open"))
+          and "tailscale serve not asserted" not in out,
+          (code, out, calls("tailscale"), calls("open"), read(TS_MODE)))
+    write(TS_MODE, "ok\n")
+    write(served_file, "1\n")
 
     # The second run changes nothing.
     open(CALLS, "w").close()

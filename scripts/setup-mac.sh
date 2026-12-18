@@ -14,7 +14,8 @@
 #   1  main, fast-forward only; once, the checkouts of the retired vendor
 #      submodules go, and so do retired projects that hold only caches
 #   2  bootstrap: `board` on the PATH, ai-config,
-#      the commit hooks, the tutor-board LaunchAgent (board/bootstrap.sh),
+#      the commit hooks, the tutor-board and tutor-reachability LaunchAgents
+#      (board/bootstrap.sh -> board/install.sh),
 #      and the Cloudflare access refresher when a subject carries
 #      `.atlas/cloudflare-access.json`
 #   3  the machine's upkeep (upkeep/setup-mac.sh: brew, the shared Brewfile,
@@ -25,9 +26,12 @@
 #   4  the assistant: ai-config linked, then upkeep's opencode phase once
 #      more (opencode, the parity layer, the DeepSeek key) and the OpenCode
 #      server restarted when a file it reads is newer than it
-#   5  tailscale serves the board on the tailnet over HTTPS
+#   5  tailscale is up and linked (Tailscale.app started if installed, bounded
+#      wait, loud warning if not logged in), serves the board over HTTPS, and
+#      the reachability guard is loaded
 #   6  DeepSeek can take a turn (opencode, the key), the board answers on
-#      8778, and board/test/tracked.py passes
+#      8778, the board is reachable over the tailnet, and
+#      board/test/tracked.py passes
 #
 # It never stops at the first problem. Each line says ok or ----, and the last
 # line counts what still needs a person. Logs: ~/.local/state/atlas-setup/.
@@ -338,14 +342,96 @@ else
 fi
 
 echo "== 5. tailscale"
+# The tailnet must be up and linked before serve means anything. Start the
+# Tailscale GUI app if it is installed and the daemon is down or the backend
+# is not Running, wait a bounded time for BackendState Running, and warn
+# loudly (never `tailscale up`) if a person still has to sign in. Serve is
+# asserted only when the status JSON says Running, or when serve already names
+# the board and the status JSON was valid; never while the daemon is down.
+PORT_TB="$(cd board && python3 -c 'import sys; sys.path.insert(0, "."); from tutorboard import paths; print(paths.port())' 2>/dev/null || echo 8778)"
+case "$PORT_TB" in ''|*[!0-9]*) PORT_TB=8778 ;; esac
+ts_backend() { tailscale status --json 2>/dev/null | python3 -c 'import sys, json
+raw = sys.stdin.read()
+i = raw.find("{")
+if i == -1: sys.exit(3)
+try: print((json.loads(raw[i:]) or {}).get("BackendState") or "")
+except Exception: sys.exit(3)' 2>/dev/null; }
+# A test may say whether Tailscale.app is present; the real app is checked
+# only when it names no shim.
+TS_APP_DIR="${REACH_TEST_APP:-/Applications/Tailscale.app}"
 if ! command -v tailscale >/dev/null 2>&1; then
   warn "no tailscale; the Brewfile installs it, then log in with: tailscale up"
-elif tailscale serve status 2>/dev/null | grep -q '127.0.0.1:8778'; then
-  good "tailscale serves http://127.0.0.1:8778"
-elif tailscale serve --bg --https=443 http://127.0.0.1:8778 >"$LOGS/tailscale.log" 2>&1; then
-  good "tailscale now serves http://127.0.0.1:8778 over HTTPS"
 else
-  warn "tailscale serve failed (logged in? tailscale up); see $LOGS/tailscale.log"
+  be_rc=0
+  be="$(ts_backend)" || be_rc=$?
+  ts_json_ok=0
+  [ "$be_rc" -eq 0 ] && ts_json_ok=1
+  # Only start Tailscale.app when the CLI says the daemon is unreachable or
+  # the backend is not Running; never treat a refused daemon as Running.
+  # The start is reported exactly once where the result is decided below.
+  started_ts=0
+  if [ "$ts_json_ok" -eq 0 ] || { [ "$be" != "Running" ] && [ -n "$be" ]; }; then
+    if [ -d "$TS_APP_DIR" ]; then
+      if [ -n "${REACH_TEST_OPEN:-}" ]; then
+        if [ -x "$REACH_TEST_OPEN" ]; then
+          "$REACH_TEST_OPEN" -a Tailscale -g >/dev/null 2>&1 && started_ts=1
+        fi
+      elif open -a Tailscale -g >/dev/null 2>&1; then
+        started_ts=1
+      fi
+    fi
+    # A NeedsLogin backend does not change by waiting; start only, no wait.
+    if [ "$be" != "NeedsLogin" ]; then
+      for _ in 1 2 3 4 5 6 7 8 9 10 11 12; do
+        be_rc=0
+        be="$(ts_backend)" || be_rc=$?
+        [ "$be_rc" -eq 0 ] && ts_json_ok=1 || ts_json_ok=0
+        [ "$be_rc" -eq 0 ] && [ "$be" = "Running" ] && break
+        sleep 2
+      done
+    fi
+  fi
+  if [ "$be" = "Running" ] && [ "$ts_json_ok" -eq 1 ]; then
+    good "tailscale is up (BackendState Running)"
+    [ "$started_ts" -eq 1 ] && good "started Tailscale.app"
+  elif [ "$be" = "NeedsLogin" ] || [ "$be" = "NeedsMachineAuth" ]; then
+    warn "TAILSCALE IS NOT LINKED (BackendState $be): the iPad cannot reach the board; a person must sign in with Tailscale.app (or: tailscale up, which this script never runs)"
+  elif [ "$ts_json_ok" -eq 0 ]; then
+    warn "TAILSCALE IS NOT RUNNING: tailscale daemon did not answer; the iPad cannot reach the board; open Tailscale.app"
+  else
+    warn "TAILSCALE IS NOT RUNNING (BackendState ${be:-none}): the iPad cannot reach the board; open Tailscale.app"
+  fi
+  # Assert serve only with a valid Running daemon, or when serve already
+  # names the board and the status JSON was valid. Never when the daemon is
+  # down or refused.
+  be_ok=0
+  if [ "$ts_json_ok" -eq 1 ]; then
+    if [ "$be" = "Running" ]; then
+      be_ok=1
+    elif tailscale serve status 2>/dev/null | grep -q "127.0.0.1:$PORT_TB"; then
+      be_ok=1
+    fi
+  fi
+  if [ "$be_ok" -eq 1 ]; then
+    if tailscale serve status 2>/dev/null | grep -q "127.0.0.1:$PORT_TB"; then
+      good "tailscale serves http://127.0.0.1:$PORT_TB"
+    elif tailscale serve --bg --https=443 "http://127.0.0.1:$PORT_TB" >"$LOGS/tailscale.log" 2>&1; then
+      good "tailscale now serves http://127.0.0.1:$PORT_TB over HTTPS"
+    else
+      warn "tailscale serve failed; see $LOGS/tailscale.log"
+    fi
+  else
+    warn "tailscale serve not asserted: tailscale is not Running; the reachability guard retries every 60s"
+  fi
+fi
+# The reachability guard: installed by board/install.sh (step 2) as the
+# tutor-reachability LaunchAgent, every 60s. Confirm it is loaded here.
+if command -v launchctl >/dev/null 2>&1; then
+  if launchctl print "gui/$(id -u)/tutor-reachability" >/dev/null 2>&1; then
+    good "the reachability guard is loaded (tutor-reachability, every 60s)"
+  else
+    warn "the reachability guard is not loaded; run: bash board/install.sh (log ~/.local/state/tutor-board/reachability.log)"
+  fi
 fi
 
 echo "== 6. checks"
@@ -371,6 +457,22 @@ if [ "$code" = 200 ]; then
   good "the board answers on 127.0.0.1:8778"
 else
   warn "the board does not answer on 8778; see ~/.local/state/tutor-board/server.log"
+fi
+# The board's own reachability check, present-tense: tailscale up, serve
+# exposing the port, local /health 200. Bounded; never starts anything.
+reach_said="$(cd board && python3 -c 'import sys
+sys.path.insert(0, ".")
+from tutorboard import paths
+from tutorboard.net import tailscale
+info = tailscale.reachable(port=paths.port(), timeout=6)
+print("ok" if info.get("ok") else ("skipped" if info.get("tailscale") == "unknown"
+      else (tailscale.short_reason(info) or "unreachable")))' 2>&1)"
+if [ "$reach_said" = "ok" ]; then
+  good "reachable: tailscale up, serve exposes 127.0.0.1:$PORT_TB, board healthy"
+elif [ "$reach_said" = "skipped" ]; then
+  good "reachability not checked: tailscale status gave no JSON"
+else
+  warn "NOT reachable from the tailnet: $reach_said"
 fi
 python3 board/test/tracked.py >"$LOGS/tracked.log" 2>&1 \
   && good "tracked.py: git can see nothing it must not" || warn "tracked.py fails; see $LOGS/tracked.log"
