@@ -202,20 +202,6 @@ def _files(root, skip=()):
             yield rel, name, os.path.join(here, name)
 
 
-# A marked copy (`<stem>-marked[-N].pdf`, burn.py) belongs to its PDF and is
-# never a document of its own.
-MARKED = "-marked"
-_MARKED_STEM = re.compile(r"\A(.+)-marked(?:-\d+)?\Z")
-
-
-def marked_copy(path):
-    """Is the file at `path` a marked copy of a PDF beside it?"""
-    stem, ext = os.path.splitext(os.path.basename(path))
-    m = _MARKED_STEM.match(stem)
-    return bool(m) and ext.lower() == ".pdf" and os.path.isfile(
-        os.path.join(os.path.dirname(path), m.group(1) + ".pdf"))
-
-
 def _walk(root, skip=()):
     """Every stem in this subject that has a document's formats beside it, as
     `((rel, stem), {ext: path})`, in walk order."""
@@ -226,7 +212,7 @@ def _walk(root, skip=()):
         stem, ext = os.path.splitext(name)
         if not stem or ext.lower() not in FORMATS:
             continue
-        if stem.lower() in FURNITURE or marked_copy(path) or FORMAL_STEM.match(stem):
+        if stem.lower() in FURNITURE or FORMAL_STEM.match(stem):
             continue
         key = (rel, stem)
         if key not in found:
@@ -455,8 +441,7 @@ def pages(repo, ident_wanted, width=paper.PAGE_WIDTH):
         # The build on the glass, so a save records what marks were drawn on.
         out["build"] = {"digest": out.get("digest") or "",
                         "at": _mtime(target), "pages": out.get("n") or 0}
-        out["rebuilt"] = drawn_on(repo, doc, out["build"]["digest"],
-                                  out["ink"])["rebuilt"]
+        out["rebuilt"] = drawn_on(repo, doc, out["build"]["digest"], out["ink"])
     return out
 
 
@@ -510,33 +495,19 @@ def when_built(at):
 def drawn_on(repo, doc, current, ink_now=None):
     """Which build this document's marks were drawn on, against `current`.
 
-    `current` is `paper._digest` of the PDF on disk now. Returns
-    `{"digest", "rebuilt", "refuse"}`:
-
-        digest    the build a marked copy is burned from -- `current`, or the
-                  one older build every stamped mark was drawn on
-        rebuilt   None when nothing was drawn on another build; otherwise
-                  `{at, when, pages, copy, detail}` for the reader's flag
-        refuse    "" or the sentence saying why no copy can be made
-
-    A page with no stamp goes with whichever build is burned. An older build
-    is burned only from its own cached rendering, because marks drawn on one
-    build must not land on another's pages. Marks on two builds are refused.
-    Every older build ink points at is touched in the page cache, so its
-    rendering outlives `paper._prune` while that ink is on the document.
-    """
+    `current` is `paper._digest` of the PDF on disk now. Returns None when
+    nothing was drawn on another build; otherwise `{at, when, was, pages}`
+    for the reader's flag, naming the build the marks were drawn on and the
+    pages stamped with it."""
     from ..lesson import notes as lesson_notes        # local: avoids a cycle
     from ..server.routes import writing               # local: avoids a cycle
 
     ink_now = ink(repo, doc) if ink_now is None else ink_now
     builds = lesson_notes.load_notes_builds(repo)
-    older, on_current = {}, False
+    older = {}
     for key in ink_now:
         b = builds.get(key)
-        if not b:
-            continue
-        if b.get("digest") == current:
-            on_current = True
+        if not b or b.get("digest") == current:
             continue
         got = older.setdefault(b["digest"], {"at": b.get("at") or 0,
                                              "was": b.get("pages") or 0,
@@ -544,30 +515,13 @@ def drawn_on(repo, doc, current, ink_now=None):
         page = writing.ann_doc_page(key)
         if page and page[1] not in got["pages"]:
             got["pages"].append(page[1])
-    for d in older:
-        paper._touch(d)
     if not older:
-        return {"digest": current, "rebuilt": None, "refuse": ""}
+        return None
     digest = min(older, key=lambda d: older[d]["at"])
     first = older[digest]
-    refuse = ""
-    if len(older) > 1:
-        refuse = ("These marks were drawn on %d different builds, so no one "
-                  "rendering of the document is under all of them and a marked "
-                  "copy cannot be made." % len(older))
-    elif on_current:
-        refuse = ("Some of these marks were drawn on the %s build and some on "
-                  "this one, so no one rendering is under all of them and a "
-                  "marked copy cannot be made." % when_built(first["at"]))
-    elif not paper.cached(digest):
-        refuse = ("The %s build these marks were drawn on is no longer in the "
-                  "page cache, so a marked copy of it cannot be made."
-                  % when_built(first["at"]))
     pages_on = sorted(p for o in older.values() for p in o["pages"])
-    return {"digest": digest if not refuse else "", "refuse": refuse,
-            "rebuilt": {"at": first["at"], "when": when_built(first["at"]),
-                        "was": first["was"], "pages": pages_on,
-                        "copy": not refuse, "detail": refuse}}
+    return {"at": first["at"], "when": when_built(first["at"]),
+            "was": first["was"], "pages": pages_on}
 
 
 def ink(repo, doc):
@@ -786,7 +740,7 @@ def _drawer_walked(root):
     """The walk's PDFs the reader may open: shallow enough, big enough, ours."""
     return [path for rel, name, path in _files(root)
             if _depth(rel) <= DRAWER_DEPTH and name.lower().endswith(".pdf")
-            and _big(path) and _ours(path) and not marked_copy(path)]
+            and _big(path) and _ours(path)]
 
 
 def _pointed_at(root):

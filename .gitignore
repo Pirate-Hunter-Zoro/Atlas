@@ -57,9 +57,6 @@ build/
 /courses/**/*.pdf
 /projects/*/docs/**/*.pdf
 /projects/*/homework/**/*.pdf
-# A marked copy: ink burned into a copy of a PDF, beside it (`burn.py`).
-*-marked.pdf
-*-marked-[0-9]*.pdf
 
 # ---- other people's published papers ----
 # The citation libraries hold PDFs whose copyright belongs to their authors.

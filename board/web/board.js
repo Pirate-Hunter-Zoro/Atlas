@@ -2866,9 +2866,9 @@ function act(label, cls, fn) {
 /* ------------------------------------------------------ reading it, in place */
 /* THE ONE READER, `reader.js`, built over everything by this page. The pages
    are pictures from `/view/<kind>` (`tutorboard/course/paper.py` says why).
-   The board's own tool on its bar: save a copy. The pen, the pinch, the
-   marked copy and every ink save are the reader's: each save goes through
-   `inkkeep.js`, owed and retried. A send (`sendNotes`) is not a save. */
+   The board's own tool on its bar: save a copy. The pen, the pinch and every
+   ink save are the reader's: each save goes through `inkkeep.js`, owed and
+   retried. A send (`sendNotes`) is not a save. */
 var paperOpen = null;          /* the kind on the glass, or null */
 var paperName = "";
 /* THE SUBJECT THE DOCUMENT ON THE GLASS IS IN, when it is not this board's:
@@ -2899,8 +2899,7 @@ function inSubject(path, subject) {
 }
 
 var keeper = window.InkKeep && window.Annotate ? window.InkKeep.make({
-  get url() { return inSubject(BASE + "/annotate/save", inkSubject); },
-  paint: function () { if (reader) reader.paintKeep(); }
+  get url() { return inSubject(BASE + "/annotate/save", inkSubject); }
 }) : null;
 
 function readerTool(id, label, title, cls) {
@@ -2919,11 +2918,6 @@ var paperTools = {
 
 var reader = window.Reader ? window.Reader.mount({
   keeper: keeper,
-  /* The marked copy is burned, and fetched, in the subject the document is in. */
-  url: function (path) {
-    var doc = path === "/annotate/burn" || path.indexOf("/marked/doc/") === 0;
-    return BASE + (doc ? inSubject(path, paperSubject) : path);
-  },
   tools: [paperTools.get]
 }) : null;
 
@@ -2961,8 +2955,6 @@ function readKind(kind, label, then) {
     title: label || (have && have.name) || paperTitle(kind),
     /* THE INK IS THE DOCUMENT'S, however it was reached: `doc/<ident>/p<n>`. */
     inkKey: "doc/" + paperIdent(kind),
-    /* KEEP A MARKED COPY: the ink burned into a new PDF beside the original. */
-    burn: kind,
     src: atSession,
     count: function (got) {
       return got.n + (got.n === 1 ? " page" : " pages")
@@ -3746,9 +3738,6 @@ if (window.Annotate) {
     queueNoteSave();
     annBar.paint();
     paintNotesSend();
-    /* The offer of a marked copy appears the moment there IS writing on the
-       document, and goes away when the last stroke is erased. */
-    if (reader) reader.paintKeep();
   });
   /* A closing tab must not take the last sentence still being typed. The
      last stroke is the keeper's: it flushes on `pagehide` itself. */

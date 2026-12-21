@@ -9,8 +9,6 @@ opening a document never interrupts somebody mid-proof.
     GET  /library/turnin/<id>       the pages of one's formal turn-in copy, the
                                     sibling `<stem>-formal.pdf`, when there is one
     GET  /library/download/<id>     that formal turn-in copy as an attachment
-    GET  /library/marked/<id>/<name> a marked copy `POST /annotate/burn` kept
-                                    beside one's PDF, as an attachment
     POST /doc/delete                one artifact `{subject, id}`, after a
                                     second tap: to the trash with its ink, and
                                     its tracked files out in one commit
@@ -35,7 +33,6 @@ from . import writing
 from .. import registry
 from ..registry import base_of
 from ... import artifacts, paths, subjects
-from ...course import burn
 from ...course import library
 
 
@@ -58,17 +55,6 @@ def get(h, repo, path):
                 m["doc"] = ident
         return h.send_json({"ok": True, "subject": found["id"],
                             "materials": listed})
-
-    # A marked copy as an attachment for Files; id and name matched on disk
-    # (`burn.marked_file`).
-    if path.startswith("/library/marked/"):
-        rest = path[len("/library/marked/"):].split("/", 1)
-        found = burn.marked_file(repo, rest[0] if rest else "",
-                                 unquote(rest[1]) if len(rest) > 1 else "")
-        if not found:
-            return h.send_json({"ok": False, "error": "no such copy"},
-                               status=404)
-        return h.send_file(found, download=os.path.basename(found))
 
     if path.startswith("/library/view/"):
         # The lesson's own rasteriser, cache and page addresses.

@@ -17,13 +17,11 @@
      keeper       an `InkKeep` already made (the board's, which also keeps the
                   cards' ink); otherwise one is made from `keep`
      keep         `InkKeep.make` options: build, paint, saved, url
-     url(path)    where this page asks for a server path (`libUrl`, the
-                  board's session prefix); the burn and a kept copy use it
      committed()  a pinch has landed (`ReaderZoom`'s)
      tools        nodes put on a built bar, before the zoom chip
    and answers the reader: `{els, zoomer, keeper, open, close, redraw,
-   pageInView, keepCopy, showCopy, paintKeep, say, keeping, current}`. The
-   page owns `Annotate.onChange` (one listener) and the pen button.
+   pageInView, say, current}`. The page owns `Annotate.onChange` (one
+   listener) and the pen button.
 
    `Reader.open(o)` draws one document and answers its handle. `o`:
      pagesUrl     the pages, as `/library/view` and `/view`
@@ -31,7 +29,6 @@
      id, title    the document
      inkKey       the anchor's head, `doc/<id>` unless said
      onClose(h)   after the reader has shut
-     burn         the kind `/annotate/burn` makes a marked copy of, or none
      place, at    the page to come back to and its offset, for a re-draw
      wait         what the subtitle says while the pages are drawn
      alt          "page" or "slide"
@@ -40,7 +37,6 @@
      page(fig, img, n)            each page box as it is made
      ink(got, h)  puts the reply's ink on the glass (default `Annotate.load`)
      drawing(h, place, at), drawn(got, h), failed(got, h)
-     paint()      repaint the page's own bar after a keep
    ========================================================================== */
 (function () {
 "use strict";
@@ -48,8 +44,7 @@
 var A = function () { return window.Annotate; };
 
 var IDS = ["reader", "reader-bar", "reader-name", "reader-sub", "reader-pen",
-           "reader-kept", "reader-keep", "reader-zoom", "reader-close",
-           "reader-copy", "reader-copy-said", "reader-copy-save", "reader-pages"];
+           "reader-kept", "reader-zoom", "reader-close", "reader-pages"];
 
 function key(id) {
   if (id === "reader") return "root";
@@ -74,17 +69,10 @@ function build() {
     + ' title="write on this page">✎ mark it up</button>'
     + '<span id="reader-kept" class="reader-kept" role="status"'
     + ' aria-live="polite" hidden></span>'
-    + '<button id="reader-keep" type="button" disabled'
-    + ' title="burn your marks into a new copy of this document; the original'
-    + ' is not touched">⤓ keep a marked copy</button>'
     + '<button id="reader-zoom" type="button" title="back to the page width"'
     + ' hidden>100%</button>'
     + '<button id="reader-close" type="button" title="close">✕</button>'
     + '</div>'
-    + '<p id="reader-copy" class="reader-copy" hidden>'
-    + '<span id="reader-copy-said"></span>'
-    + '<button id="reader-copy-save" type="button" hidden>save a copy</button>'
-    + '</p>'
     + '<div id="reader-pages"></div>';
   document.body.appendChild(root);
   return root;
@@ -106,11 +94,7 @@ function mount(opts) {
   }
   R = {
     els: els, built: built, current: null,
-    url: opts.url || function (p) { return p; },
-    open: open, close: close, redraw: redraw, pageInView: pageInView,
-    keepCopy: keepCopy, offerCopy: offerCopy, showCopy: showCopy,
-    paintKeep: paintKeep, say: say,
-    keeping: function () { return keeping; },
+    open: open, close: close, redraw: redraw, pageInView: pageInView, say: say,
   };
   R.zoomer = window.ReaderZoom && els.pages ? window.ReaderZoom.make({
     scroller: els.pages, surface: els.root, bar: els.bar, chip: els.zoom,
@@ -121,8 +105,6 @@ function mount(opts) {
   R.keeper = opts.keeper || (window.InkKeep && A()
     ? window.InkKeep.make(opts.keep || {}) : null);
   if (els.close) els.close.onclick = function () { close(); };
-  if (els.keep) els.keep.onclick = function () { keepCopy(); };
-  if (els.copySave) els.copySave.onclick = saveTap;
   return R;
 }
 
@@ -130,14 +112,12 @@ function mount(opts) {
 function open(o) {
   var r = mount();
   o = o || {};
-  var was = r.current;
   var h = {
     id: String(o.id || ""), title: o.title || o.id || "",
     inkKey: o.inkKey || ("doc/" + o.id), opts: o,
     got: null, pages: 0, asks: 0, shut: false,
   };
   r.current = h;
-  if (!was || was.id !== h.id) showCopy(null);
   r.els.root.hidden = false;
   /* The page behind the reader does not scroll: a pan already under way would
      stop the page refusing a pinch's second finger. */
@@ -238,7 +218,6 @@ function draw(h, place, at) {
         A().load(got.ink || {});
         if (got.ink_sent) A().loadSent(got.ink_sent);
       }
-      paintKeep();
       if (o.drawn) o.drawn(got, h);
     })
     .catch(function () {
@@ -291,7 +270,6 @@ function close() {
   R.els.root.hidden = true;
   document.body.classList.remove("reading");
   if (R.zoomer) R.zoomer.live(false);
-  showCopy(null);
   /* The pictures go with it. A hundred decoded pages held behind a closed
      reader is memory the page wants for everything else. */
   R.els.pages.innerHTML = "";
@@ -321,174 +299,6 @@ function pageInView() {
     if (pages[i].getBoundingClientRect().top <= top) best = i + 1;
   }
   return best;
-}
-
-/* ------------------------------------------------ ⤓ keep a marked copy */
-/* THE INK, BURNED INTO A NEW PDF, never over the original: `POST
-   /annotate/burn` with the document's `burn` kind and `new`. Keeping a copy is
-   not sending: the ink stays on the page. Where the reply names a `url`, the
-   copy is fetched at once and handed over by the share sheet on the tap. */
-var keeping = false;
-var keptCopy = null;                 /* { id, name, url, got } */
-
-function marked(h) {
-  if (!A() || !h) return 0;
-  var head = h.inkKey + "/";
-  return A().marked().filter(function (id) { return id.indexOf(head) === 0; }).length;
-}
-
-/* The keep button: there only for a document that can be burned, live only
-   with ink on it and no keep already under way. */
-function paintKeep() {
-  if (!R || !R.els.keep) return;
-  var h = R.current;
-  R.els.keep.hidden = !h || !h.opts.burn;
-  R.els.keep.disabled = keeping || !marked(h);
-}
-
-function keepCopy() {
-  var h = R && R.current;
-  if (!h || !h.opts.burn || keeping) return Promise.resolve(null);
-  keeping = true;
-  var btn = R.els.keep;
-  var was = btn ? btn.textContent : "";
-  if (btn) { btn.textContent = "keeping…"; btn.disabled = true; }
-  if (h.opts.paint) h.opts.paint();
-  /* What is on the glass goes to disk first: the copy is burned from disk. */
-  var settle = R.keeper ? R.keeper.settle() : Promise.resolve(null);
-  return settle.then(function () {
-    if (R.keeper && R.keeper.failed() && R.keeper.owed()) {
-      throw new Error("The ink is not saved yet, so a copy would be missing "
-                      + "some of it. It is retrying; keep the copy once it says saved.");
-    }
-    return fetch(R.url("/annotate/burn"), {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      credentials: "same-origin",
-      body: JSON.stringify({ kind: h.opts.burn, mode: "new" })
-    });
-  }).then(function (r) {
-    return r.json().catch(function () { return {}; });
-  }).then(function (got) {
-    if (!got || !got.ok) throw new Error((got && got.detail) || "The board refused it.");
-    keptCopy = got.url ? { id: h.id, name: got.name, url: got.url, got: null } : null;
-    showCopy(got.detail || ("Kept as " + got.name + "."));
-    if (keptCopy) warmCopy(keptCopy);
-    return got;
-  }).catch(function (err) {
-    showCopy((err && err.message) || "The board is not answering.", true);
-    return null;
-  }).then(function (got) {
-    keeping = false;
-    if (btn) btn.textContent = was;
-    paintKeep();
-    if (h.opts.paint) h.opts.paint();
-    return got;
-  });
-}
-
-/* A READY-MADE COPY, NOT BURNED HERE. The formal turn-in PDF already exists
-   beside the reading one, so there is nothing to keep: hand the same copy over
-   with the same share-first save as a kept copy. */
-function offerCopy(copy) {
-  if (!R) return;
-  keptCopy = copy && copy.url
-    ? { id: copy.id || "", name: copy.name, url: copy.url, got: null } : null;
-  if (!keptCopy) { showCopy(null); return; }
-  showCopy(copy.said || ("Ready to save: " + copy.name + "."));
-  warmCopy(keptCopy);
-}
-
-/* Fetched as soon as it exists, so the tap on *save a copy* can share it in the
-   same gesture -- the only moment Safari allows the share sheet. */
-function warmCopy(copy) {
-  fetch(R.url(copy.url), { credentials: "same-origin" }).then(function (res) {
-    if (res.ok === false) throw new Error("the board would not give it up");
-    return res.blob();
-  }).then(function (blob) {
-    var file = null;
-    try { file = new File([blob], copy.name, { type: "application/pdf" }); }
-    catch (e) { file = null; }
-    copy.got = { blob: blob, name: copy.name, file: file, url: R.url(copy.url) };
-  }).catch(function () { /* the tap fetches it again and says so */ });
-}
-
-function showCopy(text, bad) {
-  if (!R || !R.els.copy) return;
-  if (!text) { R.els.copy.hidden = true; keptCopy = null; return; }
-  R.els.copy.hidden = false;
-  R.els.copy.className = "reader-copy" + (bad ? " bad" : "");
-  R.els.copySaid.textContent = text;
-  R.els.copySave.hidden = !!bad || !keptCopy;
-  R.els.copySave.textContent = "save a copy";
-  R.els.copySave.disabled = false;
-}
-
-function standalone() {
-  if (navigator.standalone === true) return true;
-  try {
-    return !!(window.matchMedia && window.matchMedia("(display-mode: standalone)").matches);
-  } catch (e) { return false; }
-}
-
-/* The share sheet first; a blob download where there is none; and in the
-   installed app, which ignores `download`, a new context -- never a navigation
-   of this one. */
-function handOver(got, btn) {
-  var done = function (label) { if (btn) btn.textContent = label || "save a copy"; };
-  if (got.file && navigator.share && navigator.canShare
-      && navigator.canShare({ files: [got.file] })) {
-    try {
-      var p = navigator.share({ files: [got.file], title: got.name });
-      if (p && p.then) {
-        p.then(function () { done("saved"); }, function (err) {
-          if (err && err.name === "AbortError") { done(); return; }
-          saveBlob(got, done);
-        });
-        return;
-      }
-    } catch (e) { /* refused outright; save instead */ }
-  }
-  saveBlob(got, done);
-}
-
-function saveBlob(got, done) {
-  var a = document.createElement("a");
-  if (standalone() || !("download" in a) || !got.blob) {
-    window.open(got.url, "_blank", "noopener");
-    done();
-    return;
-  }
-  var href = URL.createObjectURL(got.blob);
-  a.href = href;
-  a.download = got.name;
-  a.rel = "noopener";
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  setTimeout(function () { URL.revokeObjectURL(href); }, 60000);
-  done("saved");
-}
-
-function saveTap(e) {
-  var copy = keptCopy;
-  var btn = e.currentTarget;
-  if (!copy) return;
-  if (copy.got) { handOver(copy.got, btn); return; }
-  btn.disabled = true;
-  btn.textContent = "getting it…";
-  warmCopy(copy);
-  /* No gesture left by the time it arrives, so this is the download route. */
-  setTimeout(function wait(n) {
-    n = n || 0;
-    if (copy.got || n > 40) {
-      btn.disabled = false;
-      if (copy.got) handOver(copy.got, btn);
-      else btn.textContent = "could not get it";
-      return;
-    }
-    setTimeout(function () { wait(n + 1); }, 150);
-  }, 150);
 }
 
 window.Reader = {

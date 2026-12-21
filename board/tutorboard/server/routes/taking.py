@@ -15,18 +15,14 @@ WHERE EACH IS SERVED (`handler.UNPREFIXED` is the table that serves them):
     session   under `/s/<id>/` only: GET /download/homework
               /download/homework-formal  /view/homework
               /view/homework-formal  /view/doc/<id>
-              /marked/<kind>/<name>, a marked copy `/annotate/burn` kept
-              beside the PDF of `homework` or `doc/<id>`
     both      GET /paper/<digest>-<n>.png: one page cache for every session
               and subject (`paths.PAGES`), so it is answered here under
               `/s/<id>/` and by the handler's `paper` class unprefixed
 """
 
 import os
-from urllib.parse import unquote
 
 from . import NOT_MINE, doc_repo
-from ...course import burn
 from ...course import paper
 from ...course import library
 from ...lesson import notes
@@ -51,18 +47,6 @@ def get(h, repo, path):
         # Rendering behind a GET: idempotent, and cached on the PDF's mtime.
         kind = path.rsplit("/", 1)[1]
         return h.send_json(_inked(repo, paper.pages(repo, kind), kind))
-
-    if path.startswith("/marked/"):
-        # A marked copy as an attachment; kind and name matched on disk
-        # (`burn.marked_of`).
-        kind, _slash, name = path[len("/marked/"):].rpartition("/")
-        kind = unquote(kind)
-        if kind.startswith("doc/"):
-            repo = doc_repo(h, repo, kind[len("doc/"):])
-        found = burn.marked_of(repo, kind, unquote(name)) if repo else ""
-        if not found:
-            return h.send_json({"ok": False, "error": "no such copy"}, status=404)
-        return h.send_file(found, download=os.path.basename(found))
 
     if path.startswith("/view/doc/"):
         # A document the course points at, an upload or a material: same

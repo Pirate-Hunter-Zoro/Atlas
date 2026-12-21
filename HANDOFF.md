@@ -54,17 +54,6 @@ handover turn, no canvas transcription, and no `/result/` or `/doc/` card image 
 session's 190 turns. Remove code, routes, UI, tests and docs together; leave the working
 features named in each Done-when alone.
 
-5. **Remove marked-copy PDF burning.**
-   - Remove `POST /annotate/burn`, `/library/marked/*`, `/marked/*`, the reader's "keep a
-     marked copy" button and its burn plumbing in `reader.js`, `board.js`, `inkkeep.js`
-     (`POST /annotate/burn` URLs), and the marked-copy half of `burn.py`; keep `burn.canvas_pdf`
-     for a canvas's PDF.
-   - Remove the `-marked` ignore rules if nothing writes them, and update `README.md`,
-     `TEACHING.md`, `board/README.md`, `test/burn.py` (trim to canvas PDF) and the routing
-     tests.
-   - Done when the reader still opens a document and keeps its ink, a canvas PDF still saves,
-     and no marked-copy route or button exists.
-
 6. **Remove canvas transcription.**
    - Remove "End and transcribe" from `slate.html`/`slate.js`, the `transcribe` option from
      `POST /end` and `session.json`, the `notes.md` prompt and `runner` notes-up path, and

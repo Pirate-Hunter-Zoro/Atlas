@@ -323,9 +323,6 @@ DRIVE = {
     ("POST", "/material/delete", "library"): ("subject", [
         ("/material/delete", {"name": "nope.pdf"}, (404,)),
         ("/material/delete", {"name": "../TUTOR.md"}, (404,))]),
-    ("GET", "/library/marked/", "library"): ("subject", [
-        ("/library/marked/nope/x.pdf", None, (404,)),
-        ("/library/marked/{doc}/..%2Fnotes.pdf", None, (404,))]),
     # machines
     ("GET", "/sync.json", "machines"): ("atlas", [("/sync.json", None, OK)]),
     ("POST", "/seen", "machines"): ("session", [("/seen", {}, OK)]),
@@ -363,9 +360,6 @@ DRIVE = {
                             "strokes": [{"pts": [[3, 3]], "m": "{mark}"}]}, OK),
         ("/annotate/save", {"card": "doc/notes/p2", "send": True,
                             "strokes": [{"pts": [[3, 3]], "m": "{mark}"}]}, OK, REFUSED)]),
-    ("POST", "/annotate/burn", "writing"): ("subject", [
-        ("/annotate/burn", {"kind": "library/{doc}", "mode": "same"}, REFUSED),
-        ("/annotate/burn", {"kind": "homework", "mode": "none"}, None)]),
     ("POST", "/upload", "writing"): ("session", [("/upload", upload, OK)]),
     ("POST", "/fetch", "writing"): ("session", [
         ("/fetch", {"url": "file:///etc/hosts"}, REFUSED),
@@ -385,10 +379,6 @@ DRIVE = {
     ("POST", "/textbook", "textbook"): ("session", [
         ("/textbook", {"upload": "nope.pdf"}, REFUSED),
         ("/textbook", {"upload": "../session.json"}, REFUSED)]),
-    # taking
-    ("GET", "/marked/", "taking"): ("session", [
-        ("/marked/homework/nope-marked.pdf", None, (404,)),
-        ("/marked/doc/{doc}/..%2F..%2Fsession.json", None, (404,))]),
 }
 
 
@@ -724,11 +714,14 @@ check("a session that does not exist is 404",
       and ask("GET", "/s/../board.json")[0] == 404)
 for path in ("/library/results.json", "/library/table/x", "/result/x",
              "/doc/stage2-walk/1.png", "/library/stamp", "/library/note/x/y",
-             "/library/ledger/x", "/library/evidence/x/a/b", "/library/feedback"):
+             "/library/ledger/x", "/library/evidence/x/a/b", "/library/feedback",
+             "/library/marked/notes/notes-marked.pdf",
+             "/marked/homework/hw01-marked.pdf"):
     check("removed GET %s is 404 unprefixed and in a session" % path,
           ask("GET", path)[0] == 404
           and ask("GET", "/s/%s%s" % (SID["A"], path))[0] == 404)
-for path in ("/library/feedback", "/library/ledger/preview", "/library/ledger/state"):
+for path in ("/library/feedback", "/library/ledger/preview", "/library/ledger/state",
+             "/annotate/burn"):
     check("removed POST %s is 404 unprefixed and in a session" % path,
           ask("POST", path, {})[0] == 404
           and ask("POST", "/s/%s%s" % (SID["A"], path), {})[0] == 404)

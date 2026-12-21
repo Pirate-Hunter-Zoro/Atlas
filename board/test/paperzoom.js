@@ -190,8 +190,8 @@ function gesture(target, name) {
   const chip = el('reader-zoom');
   const boxes = pages.querySelectorAll('.lib-page');
   opened.length === 1 && opened[0].pagesUrl === '/view/doc/paper1-cohort'
-    && opened[0].inkKey === 'doc/paper1-cohort' && opened[0].burn === 'doc/paper1-cohort'
-    ? ok('a document opened from a card goes through Reader.open, with its ink key and its burn kind')
+    && opened[0].inkKey === 'doc/paper1-cohort'
+    ? ok('a document opened from a card goes through Reader.open, with its ink key')
     : fail('the board opened a document without Reader.open: ' + JSON.stringify(opened));
   boxes.length === 2 && !el('reader').hidden && el('reader').classList.contains('reader-over')
     && boxes[0].dataset.ann === 'doc/paper1-cohort/p1'
@@ -230,10 +230,9 @@ function gesture(target, name) {
   oldInk
     ? ok('old ink stored with the retired direction field loads in place, as ordinary ink')
     : fail('old ink did not load: ' + window.Annotate.marked().join(', '));
-  const keep = el('reader-keep');
-  keep && !keep.hidden && !keep.disabled && /marked copy/.test(keep.textContent)
-    ? ok('keep writing is the marked copy: one button, live once there is ink')
-    : fail('the marked-copy button: ' + (keep ? keep.hidden + '/' + keep.disabled : 'missing'));
+  ['reader-keep', 'reader-rebuilt-keep', 'reader-copy'].every((id) => !el(id))
+    ? ok('the reader has no marked-copy button or copy strip')
+    : fail('a marked-copy control is still in the reader');
 
   /* EVERY SAVE GOES THROUGH INKKEEP. A page's ink and a card's: a save the
      board answers 500 stays owed and is retried, and only the retry that
@@ -1014,7 +1013,7 @@ function gesture(target, name) {
 
     /* THE STRIPS UNDER THE BAR ARE THE READER'S: a second finger on one is
        cancelled at its touchstart and pinches the document. */
-    for (const id of ['reader-copy', 'reader-rebuilt']) {
+    for (const id of ['reader-rebuilt']) {
       const strip = ld.getElementById(id);
       strip.hidden = false;
       z.set(1);

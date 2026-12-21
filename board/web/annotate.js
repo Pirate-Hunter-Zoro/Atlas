@@ -44,8 +44,7 @@ var CAP = 4e6;
    picture and nothing else, and the reader lays it out at any width the fingers
    ask for. A pen width in CSS pixels would then be a different weight against
    the page at every zoom, so a stroke on a page carries `pg: 1` and its `w` is
-   in pixels of a page `PAGE_REF` wide -- the width the pages are drawn at, and
-   `burn.INK_REFERENCE_WIDTH`, so the burned copy is the weight the glass shows.
+   in pixels of a page `PAGE_REF` wide -- the width the pages are drawn at.
    A card is not a page: its `w` is CSS pixels, painted at that whatever the
    card's width, exactly as it always was. */
 var PAGE_REF = 1240;
@@ -86,8 +85,7 @@ function cache(s, k, v) {
    the geometry it last painted at beside it (`_k`, `"<w>x<h>@<pl>,<pt>"`), and
    the picture's own aspect says how much of that height was picture: the rest
    was caption, and the heights are stretched back over the picture alone. A
-   stroke with no geometry is taken as already on the picture. `burn.py`'s
-   `on_page` is this rule, number for number. */
+   stroke with no geometry is taken as already on the picture. */
 function onPage(s, aspect) {
   var m = /^(\d+(?:\.\d+)?)x(\d+(?:\.\d+)?)@/.exec(typeof s._k === "string" ? s._k : "");
   var W = m ? parseFloat(m[1]) : 0, H = m ? parseFloat(m[2]) : 0;

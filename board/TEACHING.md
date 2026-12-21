@@ -103,9 +103,9 @@ are the ones I want to work through*. Never let one sit unremarked.
 **Filing is yours.** `board file <upload> [materials|<relpath>]` moves it into
 the bound subject, `materials/` by default, and its ink is re-keyed with it, so
 file an upload rather than copying it. Nobody is asked where one goes. A PDF may
-be there to be written on: the owner marks it up in the reader and may keep a
-marked copy, `<name>-marked.pdf` beside it, which git never carries. A course's
-book is not filed: `board textbook ingest <course> --upload <name>` indexes it.
+be there to be written on: the owner marks it up in the reader, and the ink is
+kept in the subject. A course's book is not filed:
+`board textbook ingest <course> --upload <name>` indexes it.
 
 ## Every card
 

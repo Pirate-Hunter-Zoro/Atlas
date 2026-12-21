@@ -70,9 +70,6 @@
     <!-- WHERE THE INK IS: saved and on how many pages, being saved, or not
          saved and being retried. -->
     <span id="reader-kept" class="reader-kept" role="status" aria-live="polite" hidden></span>
-    <!-- THE INK AS A NEW PDF, never over the original. -->
-    <button id="reader-keep" type="button" disabled
-            title="burn your marks into a new copy of this document; the original is not touched">⤓ keep a marked copy</button>
     <!-- THE ZOOM, SAID ONLY WHEN IT IS NOT THE FIT, and a tap puts it back. -->
     <button id="reader-zoom" type="button" title="back to the page width" hidden>100%</button>
     <button id="reader-close" type="button" title="back to the library">✕</button>
@@ -81,12 +78,6 @@
        been rebuilt from sit over text that has moved, and this says so. -->
   <p id="reader-rebuilt" class="reader-said reader-rebuilt" hidden>
     <span id="reader-rebuilt-said"></span>
-    <button id="reader-rebuilt-keep" type="button" hidden>⤓ keep a marked copy of that build</button>
-  </p>
-  <!-- THE COPY THAT WAS KEPT, and the way to take it away. -->
-  <p id="reader-copy" class="reader-copy" hidden>
-    <span id="reader-copy-said"></span>
-    <button id="reader-copy-save" type="button" hidden>save a copy</button>
   </p>
   <div id="reader-pages"></div>
 </div>

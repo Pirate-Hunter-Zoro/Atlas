@@ -12,12 +12,9 @@ between those two is most of what these routes are about.
                                        `?subject=` or without) it saves
                                        document ink only, into the subject's
                                        or the Atlas root's `.ink/`: a card
-                                       and a send need a session.
-    POST /annotate/burn     subject    the ink made into a marked copy,
-                                       `<name>-marked.pdf` beside the PDF
-                                       Both, in a session, keep a document's
-                                       ink in the subject it is in
-                                       (`routes.doc_repo`, `?subject=`).
+                                       and a send need a session. In a session,
+                                       it keeps a document's ink in the subject
+                                       it is in (`routes.doc_repo`, `?subject=`).
     POST /upload            session    files into the session's uploads/,
                                        streamed, at most 1 GB; each a
                                        non-waking `[uploaded]` line, and a
@@ -48,7 +45,6 @@ from . import NOT_MINE, doc_repo
 from .. import multipart
 from ...runner import service as runner
 from ..registry import is_sessionless
-from ...course import burn
 from ...course import repo as course_repo
 from ...lesson import notes
 from ...lesson import slate
@@ -204,32 +200,6 @@ def ann_says(key, answering_now):
 
 
 def post(h, repo, path):
-    if path == "/annotate/burn":
-        # The ink made into a marked copy beside the PDF (`burn.burn`), or
-        # nothing (`none`). The strokes stay in the annotation record, so a
-        # copy can always be burned again.
-        try:
-            payload = json.loads(h.read_body().decode("utf-8"))
-        except Exception:
-            return h.send_json({"ok": False, "error": "bad json"}, status=400)
-        if not isinstance(payload, dict):
-            return h.send_json({"ok": False, "error": "bad json"}, status=400)
-        kind = str(payload.get("kind") or "")
-        mode = str(payload.get("mode") or "")
-        home = doc_repo(h, repo, kind[len("doc/"):]) \
-            if kind.startswith("doc/") else repo
-        if home is None:
-            return h.send_json({"ok": False, "why": "none", "detail":
-                                "That subject does not offer a document by "
-                                "that name."}, status=400)
-        got = burn.burn(home, kind, mode)
-        h.note("burn %s (%s): %s" % (kind, mode,
-                                     got.get("detail") or got.get("why")))
-        if got.get("ok") and got.get("mode") != "none":
-            # The viewer's PDF list changed: send the payload again.
-            h.hub.worker.dirty.set()
-        return h.send_json(got, status=200 if got.get("ok") else 400)
-
     if path == "/annotate/save":
         # Ink on the tutor's cards: saved across reloads, or sent as a turn.
         # Stored in the card's own coordinates, so it moves with the words.

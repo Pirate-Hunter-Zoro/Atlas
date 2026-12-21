@@ -52,19 +52,7 @@ body.annotating .lib-page img {
 .reader-kept { font-size: .76rem; color: var(--ink-2); }
 .reader-kept.busy { color: var(--ask); }
 .reader-kept.bad { color: var(--bad); font-weight: 600; }
-#reader-keep:disabled { opacity: .45; cursor: default; }
 .reader-rebuilt { color: var(--ink); }
-.reader-copy {
-  margin: 0; padding: .45rem 1rem;
-  font-size: .78rem; line-height: 1.45; color: var(--ink-2);
-  background: var(--paper-2); border-bottom: 1px solid var(--rule);
-}
-.reader-copy.bad { color: var(--bad); }
-.reader-rebuilt button, .reader-copy button {
-  font: inherit; font-size: .78rem; cursor: pointer; margin-left: .5rem;
-  padding: .2rem .6rem; border-radius: .4rem;
-  border: 1px solid var(--rule); background: var(--paper); color: var(--ink);
-}
 /* A block, not a centred flex column: a page zoomed wider than the glass has
    to overflow to the right, where it can be scrolled to, rather than to both
    sides, where its left edge cannot. */

@@ -37,10 +37,7 @@ PAGE_WIDTH = 1240
 # A page cap that says where it stopped, rather than quietly ending.
 MAX_PAGES = 160
 
-# Page sets kept: shared by every session, and a marked copy needs the build
-# its ink was drawn on. Least recently opened goes first; a set older ink was
-# drawn on is touched whenever its document opens (`library.drawn_on`), so it
-# outlives the sweep.
+# Page sets kept: shared by every session. Least recently opened goes first.
 CACHE_SETS = 24
 
 

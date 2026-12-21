@@ -1,7 +1,7 @@
 /* ==========================================================================
    library.js -- every document this workspace has written, on one surface.
 
-   Six rules this page keeps:
+   Five rules this page keeps:
 
      1. AN ID, NEVER A PATH. What goes over the wire is the id `library.py`
         handed out, and the server looks it up in what it discovered. Nothing
@@ -16,8 +16,6 @@
         do. Never a send: document ink is saved on disk, not sent as a turn.
      5. INK KNOWS ITS BUILD. Marks drawn on a build this document has since
         been rebuilt from sit over text that has moved, and the reader says so.
-     6. THE COPY CAN BE TAKEN AWAY. A marked copy is burned into a new file
-        beside the document, never over it.
    ========================================================================== */
 
 /* WHOSE LIBRARY THIS IS. Under `/s/<id>/library` it is that session's subject,
@@ -62,13 +60,8 @@ var els = {
   readerClose: document.getElementById("reader-close"),
   readerZoom: document.getElementById("reader-zoom"),
   readerKept: document.getElementById("reader-kept"),
-  readerKeep: document.getElementById("reader-keep"),
-  readerCopy: document.getElementById("reader-copy"),
-  readerCopySaid: document.getElementById("reader-copy-said"),
-  readerCopySave: document.getElementById("reader-copy-save"),
   readerRebuilt: document.getElementById("reader-rebuilt"),
   readerRebuiltSaid: document.getElementById("reader-rebuilt-said"),
-  readerRebuiltKeep: document.getElementById("reader-rebuilt-keep"),
 };
 
 /* The way back goes where you came from: the board's row leads back to
@@ -352,7 +345,7 @@ function row(doc) {
   }
   /* A WRITE-UP HAS TWO PDFs: the accessible reading copy above, and the formal
      turn-in copy beside it. Both are one row, both open in the reader, and the
-     turn-in one saves as the file itself rather than a marked copy. */
+     turn-in one saves as the file itself. */
   if (doc.turnin_pdf) {
     acts.appendChild(act("turn-in", "quiet", function () {
       read(doc, 0, true);
@@ -572,11 +565,10 @@ function act(label, cls, fn) {
 }
 
 /* ------------------------------------------------------- reading one */
-/* THE ONE READER, `reader.js`: the pages, the pinch, the marked copy and every
-   save of the ink are its. What is this page's own is the place kept across a
-   re-draw and the flag for ink drawn on another build. */
+/* THE ONE READER, `reader.js`: the pages, the pinch and every save of the ink
+   are its. What is this page's own is the place kept across a re-draw and the
+   flag for ink drawn on another build. */
 var reader = window.Reader ? window.Reader.mount({
-  url: libUrl,
   /* A pinch takes the document off the re-draw's restore, and the page it
      lands on is the new anchor. */
   committed: function () { placeWanted = 0; noteAnchor(); },
@@ -596,10 +588,6 @@ var reader = window.Reader ? window.Reader.mount({
   }
 }) : null;
 
-/* Whether the copy on offer is the formal turn-in file: it must not linger
-   onto the reading copy of the same document, which has no such save. */
-var offeredTurnin = false;
-
 function read(doc, page, turnin) {
   openDoc = doc;
   openBuild = null;
@@ -607,8 +595,7 @@ function read(doc, page, turnin) {
   openPages = 0;
   if (!reader) return;
   /* THE TURN-IN COPY IS THE SAME DOCUMENT'S OTHER PDF. Its pages are a
-     different route, and the formal file is what gets saved; the reading copy
-     is the default. */
+     different route; the reading copy is the default. */
   var formal = !!(turnin && doc.turnin_pdf);
   var at = page || 0;
   /* A page asked for is a place to be put, the way a re-draw puts the reader
@@ -620,28 +607,11 @@ function read(doc, page, turnin) {
     id: doc.id,
     title: formal ? (doc.turnin_title || doc.title || doc.stem)
                   : (doc.title || doc.stem),
-    burn: formal ? "" : "library/" + doc.id,
     place: at > 1 ? at : 0,
     src: libUrl,
     drawing: drawing, page: pageMade, ink: inkCame, drawn: drawn,
-    paint: paintKept,
     onClose: closed
   });
-  /* The formal file is served as an attachment, so it can be saved without
-     being burned into a new copy. */
-  if (formal && reader.offerCopy) {
-    offeredTurnin = true;
-    reader.offerCopy({
-      id: doc.id,
-      name: doc.turnin_name || (doc.id + "-turn-in.pdf"),
-      url: "/library/download/" + encodeURIComponent(doc.id),
-      said: "The turn-in copy, ready to save."
-    });
-  } else if (offeredTurnin) {
-    /* The reading copy has no separate file to save; drop the turn-in's. */
-    offeredTurnin = false;
-    if (reader.showCopy) reader.showCopy(null);
-  }
 }
 
 /* WHERE THE READER WAS, PUT BACK. A picture has no height until it has decoded,
@@ -708,8 +678,7 @@ function watchLayout(el) {
 }
 
 els.readerPages.addEventListener("scroll", noteAnchor, { passive: true });
-[document.getElementById("reader-bar"), els.readerRebuilt,
- els.readerCopy].forEach(watchLayout);
+[document.getElementById("reader-bar"), els.readerRebuilt].forEach(watchLayout);
 
 /* The reader's hooks for one drawing of the open document. */
 function drawing(h, place, at) {
@@ -797,7 +766,6 @@ function closed() {
   openBuild = null;
   openPages = 0;
   placeWanted = 0;
-  offeredTurnin = false;
   paintRebuilt(null);
   paintPen();
   paintKept();
@@ -873,7 +841,6 @@ function paintKept() {
   els.readerKept.textContent = said.text;
   els.readerKept.className = "reader-kept" + (said.cls ? " " + said.cls : "");
   els.readerKept.hidden = !said.text;
-  if (reader) reader.paintKeep();
 }
 
 if (keeper) {
@@ -883,27 +850,14 @@ if (keeper) {
     paintKept();
   });
 }
-/* ------------------------------------------------ ⤓ keep a marked copy */
-/* THE INK, BURNED INTO A NEW PDF, and never over the original: the reader's
-   `keepCopy`, with `library/<id>`, which writes it where the library does not
-   list it and git does not carry it. The rebuilt flag offers the same. */
-if (els.readerRebuiltKeep) {
-  els.readerRebuiltKeep.onclick = function () { if (reader) reader.keepCopy(); };
-}
-
 /* INK KNOWS ITS BUILD. A document rebuilt since its marks were drawn moves its
-   text under them without a word, so the reader says so above the pages -- and
-   offers the marked copy, which is burned from the build they were drawn on
-   while that rendering is still in the page cache, and otherwise says it
-   cannot be. */
+   text under them without a word, so the reader says so above the pages. */
 function paintRebuilt(flag) {
   if (!els.readerRebuilt) return;
   if (!flag) { els.readerRebuilt.hidden = true; return; }
   els.readerRebuilt.hidden = false;
   els.readerRebuiltSaid.textContent = "These marks were drawn on the "
-    + (flag.when || "an earlier") + " build; the document has been rebuilt since."
-    + (flag.copy ? "" : " " + (flag.detail || "A marked copy of that build cannot be made."));
-  els.readerRebuiltKeep.hidden = !flag.copy;
+    + (flag.when || "an earlier") + " build; the document has been rebuilt since.";
 }
 
 document.addEventListener("keydown", function (ev) {

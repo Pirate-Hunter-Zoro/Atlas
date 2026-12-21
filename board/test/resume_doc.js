@@ -113,8 +113,8 @@ check('a path with no subject is left as it is',
 check('a subject rides as ?subject=, encoded',
   url('/s/x/view/doc/a', 'courses/Random') === '/s/x/view/doc/a?subject=courses%2FRandom');
 check('after a query already there, as &subject=',
-  url('/s/x/marked/doc/a/b.pdf?x=1', 'courses/Random')
-    === '/s/x/marked/doc/a/b.pdf?x=1&subject=courses%2FRandom');
+  url('/s/x/library/view/a?x=1', 'courses/Random')
+    === '/s/x/library/view/a?x=1&subject=courses%2FRandom');
 
 // ---- what `/seen` is told ---------------------------------------------------
 function seen(subject) {
@@ -135,7 +135,6 @@ check('/seen names "" for a document in the board\'s own subject',
 const wired = [
   ['the pages', 'pagesUrl: inSubject(paperViewUrl(kind), paperSubject)'],
   ['the ink saves', 'get url() { return inSubject(BASE + "/annotate/save", inkSubject); }'],
-  ['the marked copy', 'return BASE + (doc ? inSubject(path, paperSubject) : path);'],
   ['opening a document', 'paperSubject = kind.indexOf("doc/") === 0 ? docSubject(paperIdent(kind)) : "";'],
 ];
 wired.forEach(([what, line]) => check(what + ' name the document\'s subject',

@@ -344,8 +344,7 @@ const named = (title) => rows().filter(
       : fail('the page moved by layout and nothing put it back: scrollTop '
              + before + ' -> ' + scroller.scrollTop
              + (watched.length ? '' : ' (the bar is not watched)'));
-    ['reader-rebuilt', 'reader-copy'].every(
-      (id) => resized.some((r) => r.el === doc.getElementById(id)))
+    resized.some((r) => r.el === doc.getElementById('reader-rebuilt'))
       && resized.some((r) => r.el === fig)
       ? ok('and nor does a line above the pages, or a page that decodes')
       : fail('something above the pages can change size unwatched');
@@ -692,13 +691,13 @@ async function inkFollowsZoom() {
 }
 
 /* ==========================================================================
-   INK IN THE READER SAYS IT IS KEPT, AND CAN BE KEPT AS A COPY.
+   INK IN THE READER SAYS IT IS KEPT.
 
    Asked as: *"if I'm in the middle of marking up a paper ... but then I go to
    bed, is there a way to save my markups without overwriting the original?"*
    The strokes were already on disk a second after the pen lifted. What nobody
    could see was that, or a save that failed; the typed half was not kept at
-   all; and there was no copy to take away.
+   all.
 
    A page of its own, on a DOM of its own, because two of the things asserted
    are what survives a RELOAD -- a second page handed the first one's storage
@@ -717,7 +716,6 @@ async function inkIsKept() {
   const BUILD = { digest: 'abc123def4567890', at: 1790000000, pages: 2 };
   const S = { c: '#e8746c', w: 2, p: [0.1, 0.1, 0.3, 0.4], pr: [0.5, 0.5] };
   const net = { save: 'ok', rebuilt: null };
-  let pageWin = null;
 
   function answer(url) {
     if (/library\.json/.test(url)) return Promise.resolve({ json: () => Promise.resolve(LIB) });
@@ -729,26 +727,11 @@ async function inkIsKept() {
     }
     if (/annotate\/save/.test(url)) {
       if (net.save === 'down') return Promise.reject(new TypeError('Failed to fetch'));
-      if (net.save === 'slow') {
-        return new Promise((res) => { net.release = () => res(
-          { ok: true, json: () => Promise.resolve({ ok: true }) }); });
-      }
       if (net.save === 'refused') {
         return Promise.resolve({ ok: false, status: 500,
                                  json: () => Promise.resolve({ ok: false }) });
       }
       return Promise.resolve({ ok: true, json: () => Promise.resolve({ ok: true }) });
-    }
-    if (/annotate\/burn/.test(url)) {
-      return Promise.resolve({ ok: true, json: () => Promise.resolve({
-        ok: true, mode: 'new', name: 'notes-marked.pdf',
-        url: '/library/marked/' + ID + '/notes-marked.pdf',
-        path: 'writeups/notes/notes-marked.pdf', pages: 2,
-        detail: 'Kept as notes-marked.pdf. The ink stays on the page.' }) });
-    }
-    if (/library\/marked\//.test(url)) {
-      return Promise.resolve({ ok: true, blob: () => Promise.resolve(
-        new pageWin.Blob(['%PDF-1.4'], { type: 'application/pdf' })) });
     }
     return new Promise(() => {});
   }
@@ -757,7 +740,6 @@ async function inkIsKept() {
     const d = new JSDOM(LIB_HTML, { runScripts: 'outside-only', pretendToBeVisual: true,
                                    url: 'https://board.test/library' });
     const w = d.window;
-    pageWin = w;
     Object.keys(storage || {}).forEach((k) => w.localStorage.setItem(k, storage[k]));
     w.HTMLCanvasElement.prototype.getContext = () =>
       new Proxy({}, { get: () => () => {}, set: () => true });
@@ -810,10 +792,9 @@ async function inkIsKept() {
   p.kept() === ''
     ? ok('a document with no ink on it says nothing about ink')
     : fail('a clean document says: ' + p.kept());
-  p.byId('reader-keep').disabled
-    ? ok('and there is no marked copy to keep yet')
-    : fail('a marked copy is offered of a document with no marks');
-
+  !p.byId('reader-keep') && !p.byId('reader-rebuilt-keep')
+    ? ok('and the reader has no marked-copy button')
+    : fail('a marked-copy button is in the reader');
   p.draw(P1);
   /saving/.test(p.kept())
     ? ok('a stroke not yet on disk reads “saving…” on the bar')
@@ -826,9 +807,6 @@ async function inkIsKept() {
   p.kept() === 'saved · 1 page marked'
     ? ok('and once it lands the bar says “saved · 1 page marked”')
     : fail('a landed save reads: ' + p.kept());
-  !p.byId('reader-keep').disabled
-    ? ok('and a marked copy can be kept now')
-    : fail('the keep button is dead on a marked document');
 
   // ---- 2. A SAVE THAT FAILS IS SHOWN, KEPT OWED, AND RETRIED -----------
   net.save = 'down';
@@ -929,74 +907,12 @@ async function inkIsKept() {
     ? ok('ink whose save failed as the reader closed is still retried, not let go')
     : fail('closing the reader dropped the owed ink');
 
-  // ---- 4. KEEP A MARKED COPY -------------------------------------------
-  const share = [];
-  Object.defineProperty(p.w.navigator, 'canShare', { configurable: true, value: () => true });
-  Object.defineProperty(p.w.navigator, 'share', { configurable: true,
-    value: (d) => { share.push(d); return Promise.resolve(); } });
-  p.click(p.doc.querySelector('.lib-row .lib-name'));
-  await sleep(30);
-  p.draw(P1);
-  before = p.log.length;
-  p.click(p.byId('reader-keep'));
-  await sleep(60);
-  const after = p.log.slice(before);
-  const burnAt = after.findIndex((r) => /annotate\/burn/.test(r.url));
-  const saveAt = after.findIndex((r) => /annotate\/save/.test(r.url));
-  burnAt >= 0 && saveAt >= 0 && saveAt < burnAt
-    ? ok('⤓ keep a marked copy puts the ink on disk first, then burns it')
-    : fail('keep a copy sent: ' + after.map((r) => r.url).join(' '));
-  const burnBody = burnAt >= 0 ? JSON.parse(after[burnAt].opts.body) : {};
-  burnBody.kind === 'library/' + ID && burnBody.mode === 'new'
-    ? ok('as a NEW file of the library document, never over it')
-    : fail('the burn asked for: ' + JSON.stringify(burnBody));
-  !after.some((r) => /library\/(feedback|ledger|note|stamp|evidence|direction)/.test(r.url))
-    && after.every((r) => !/annotate\/save/.test(r.url)
-                          || JSON.parse(r.opts.body).send === false)
-    ? ok('and keeping a copy is not sending: no feedback request, no turn')
-    : fail('keeping a copy sent something: ' + after.map((r) => r.url).join(' '));
-  const copyLine = p.byId('reader-copy');
-  !copyLine.hidden && /Kept as notes-marked/.test(copyLine.textContent)
-    && /stays on the page/.test(copyLine.textContent)
-    ? ok('the reader names the copy, and says the ink stays on the page')
-    : fail('after keeping a copy the reader says: ' + copyLine.textContent);
-  after.some((r) => r.url === '/library/marked/' + ID + '/notes-marked.pdf')
-    ? ok('and fetches it straight away, so the share sheet can open on the tap')
-    : fail('the copy was never fetched');
-  const saveBtn = p.byId('reader-copy-save');
-  !saveBtn.hidden ? ok('it offers save a copy') : fail('there is no save a copy');
-  p.click(saveBtn);
-  await sleep(20);
-  share.length === 1 && share[0].files
-    && share[0].files[0].name === 'notes-marked.pdf'
-    ? ok('save a copy hands the file to the share sheet, so it can go to Files')
-    : fail('the share sheet got: ' + JSON.stringify(share.map((s) => s.title)));
-
-  // A save still in the air when the copy is asked for: the burn waits for it.
-  net.save = 'slow';
-  p.draw(P2);
-  await sleep(1000);                          // the pen's own save is now in flight
-  before = p.log.length;
-  p.click(p.byId('reader-keep'));
-  await sleep(60);
-  !p.log.slice(before).some((r) => /annotate\/burn/.test(r.url))
-    ? ok('keep a marked copy waits for a save already in the air')
-    : fail('the copy was burned before the ink in the air had landed');
-  net.save = 'ok';
-  if (net.release) net.release();
-  await sleep(60);
-  p.log.slice(before).some((r) => /annotate\/burn/.test(r.url))
-    ? ok('and burns once it has landed')
-    : fail('the copy never went after the save landed');
-  net.release = null;
-
-  // ---- 5. REBUILT SINCE ------------------------------------------------
+  // ---- 4. REBUILT SINCE ------------------------------------------------
   const flag = p.byId('reader-rebuilt');
   flag.hidden
     ? ok('a document whose marks were drawn on the build it is showing says nothing')
     : fail('a flag is up on an unrebuilt document: ' + flag.textContent);
-  net.rebuilt = { at: 1790000000, when: '28 Sep 21:40', was: 2, pages: [1],
-                  copy: true, detail: '' };
+  net.rebuilt = { at: 1790000000, when: '28 Sep 21:40', was: 2, pages: [1] };
   p.reopen();
   await sleep(30);
   !flag.hidden && /these marks were drawn on the 28 Sep 21:40 build; the document has been rebuilt since/i
@@ -1004,22 +920,13 @@ async function inkIsKept() {
     ? ok('reopened after a rebuild, the reader says above the pages which build '
          + 'the marks were drawn on')
     : fail('the rebuilt flag reads: ' + (flag.hidden ? '(hidden)' : flag.textContent));
-  !p.byId('reader-rebuilt-keep').hidden
-    ? ok('and offers a marked copy of that build while it can be made')
-    : fail('no copy of the older build is offered');
+  !p.byId('reader-rebuilt-keep') && !p.byId('reader-copy')
+    ? ok('and offers no marked copy or copy strip of that build')
+    : fail('a copy control is still in the reader');
   flag.compareDocumentPosition(p.byId('reader-pages'))
     & p.w.Node.DOCUMENT_POSITION_FOLLOWING
     ? ok('above the pages, where it is read before the marks are')
     : fail('the flag is not above the pages');
-  net.rebuilt = { at: 1790000000, when: '28 Sep 21:40', was: 2, pages: [1],
-                  copy: false,
-                  detail: 'The 28 Sep 21:40 build these marks were drawn on is no '
-                    + 'longer in the page cache, so a marked copy of it cannot be made.' };
-  p.reopen();
-  await sleep(30);
-  /cannot be made/.test(flag.textContent) && p.byId('reader-rebuilt-keep').hidden
-    ? ok('and says a copy cannot be made once that build has left the page cache')
-    : fail('an uncachable build reads: ' + flag.textContent);
   net.rebuilt = null;
 }
 

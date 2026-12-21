@@ -26,7 +26,7 @@ Everything runs in a temp Atlas. Nothing here touches the real `sessions/`.
     alike, and writes nothing in the code's tree. A session whose backfill
     raises (a `[filed]` path with a NUL byte, a session directory it cannot
     write) is listed without a document, and the rest are listed.
-  * The session board reads, inks, burns and `/seen`s a document in the
+  * The session board reads, inks and `/seen`s a document in the
     subject its stored `doc` names, or the board names (`?subject=`), even
     where the session's own subject has a document of the same id. A subject
     that is none, a path that climbs, and an id the subject does not hold
@@ -505,29 +505,6 @@ try:
                           {"card": "0001", "strokes": []})
         check("card ink stays the session's", status == 200 and os.path.isfile(
             os.path.join(where9, "annotations", "0001.json")), (status, got))
-
-        status, got = ask("POST", pre + "/annotate/burn",
-                          {"kind": "doc/" + bd, "mode": "none"})
-        check("/annotate/burn finds the ink in the document's subject",
-              status == 200 and got.get("ok") and got.get("marks") == 1,
-              (status, got))
-        status, got = ask("POST", pre + "/annotate/burn?subject=courses/Nowhere",
-                          {"kind": "doc/" + bd, "mode": "none"})
-        check("/annotate/burn refuses a subject that is none",
-              status == 400 and not got.get("ok"), (status, got))
-        status, got = ask("POST", pre + "/annotate/burn?subject=courses/Random",
-                          {"kind": "doc/" + bd, "mode": "new"})
-        name = got.get("name") or ""
-        check("/annotate/burn keeps a marked copy beside Random's PDF",
-              got.get("ok") and os.path.isfile(
-                  os.path.join(rand, "materials", name)), got)
-        status, pdf = ask("GET", pre + "/marked/doc/%s/%s?subject=courses/Random"
-                          % (bd, name))
-        check("/marked serves that copy from the document's subject",
-              status == 200 and pdf[:5] == b"%PDF-", status)
-        status, _ = ask("GET", pre + "/marked/doc/%s/%s?subject=courses/Nowhere"
-                        % (bd, name))
-        check("/marked refuses a subject that is none", status == 404, status)
 
         status, got = ask("POST", pre + "/seen",
                           {"doc": {"id": bd, "page": 2, "name": "birth_death.pdf"}})

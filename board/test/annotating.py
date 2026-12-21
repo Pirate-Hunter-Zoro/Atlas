@@ -14,8 +14,7 @@ with `board writeup new --md`, and writes it as plain Markdown.
      new --md`; the transcript lands in docs/<slug>/ as Markdown and the End
      commits it.
   2. An uploaded slides.pdf renders in the reader, its ink persists, the
-     marked copy holds the ink and sits beside the PDF as slides-marked.pdf,
-     the upload wakes nothing, and after `board file` the PDF is in materials/
+     upload wakes nothing, and after `board file` the PDF is in materials/
      and its ink follows. The start screen's way, `POST /file` with a subject
      bound, does the same.
 """
@@ -154,24 +153,11 @@ def png(path, w=120, h=160, rgb=(250, 250, 245)):
 
 
 def a_pdf(path):
-    """A one-page PDF, written by the burner itself from a plain picture."""
+    """A one-page PDF, written by `burn._write_pdf` from a plain picture."""
     pic = png(os.path.join(box, "page.png"))
     os.makedirs(os.path.dirname(path), exist_ok=True)
     burn._write_pdf(path, [(pic, 120, 160, b"", 360.0, 480.0)])
     return path
-
-
-def streams(pdf):
-    """Every stream of a PDF, inflated where it inflates."""
-    with open(pdf, "rb") as fh:
-        raw = fh.read()
-    out = []
-    for m in re.finditer(rb"stream\n(.*?)\nendstream", raw, re.S):
-        try:
-            out.append(zlib.decompress(m.group(1)))
-        except zlib.error:
-            out.append(m.group(1))
-    return out
 
 
 class Server(object):
@@ -421,24 +407,6 @@ try:
     view = server.js("/s/%s/view/doc/uploads-slides" % sa)[1]
     check("and comes back with the pages, as a reload asks for them",
           (view.get("ink") or {}).get(key) == [stroke(0.5)], view.get("ink"))
-
-    status, kept = server.js("/s/%s/annotate/burn" % sa, {"kind": "doc/uploads-slides",
-                                                         "mode": "new"})
-    copy = os.path.join(atlas, "sessions", sa, "uploads", "slides-marked.pdf")
-    check("Keep a marked copy writes slides-marked.pdf beside the PDF",
-          status == 200 and kept.get("name") == "slides-marked.pdf"
-          and os.path.isfile(copy), kept)
-    with open(os.path.join(atlas, "sessions", sa, "uploads", "slides.pdf"), "rb") as fh:
-        check("never over it", fh.read() == original)
-    check("the marked copy holds the ink",
-          kept.get("marks") == 1
-          and any(b"0.8157 0.0627 0.0627 RG" in s for s in streams(copy)))
-    status, raw, headers = server.call("/s/%s%s" % (sa, kept.get("url") or "/x"))
-    check("and is handed over as an attachment",
-          status == 200 and raw[:5] == b"%PDF-"
-          and "attachment" in (headers.get("Content-Disposition") or ""))
-    check("git would not carry it", git("check-ignore", "-q", "courses/Demo/x/slides-marked.pdf")
-          .returncode == 0)
     check("no turn ran for any of it", not calls(sa))
 
     sessions.bind(sa, "courses/Demo", base=atlas)
@@ -480,15 +448,6 @@ try:
     lv = server.js("/library/view/materials-slides?subject=courses/Demo")[1]
     check("and the library's reader shows the same ink",
           (lv.get("ink") or {}).get("doc/materials-slides/p1") == [stroke(0.5)])
-    status, kept2 = server.js("/annotate/burn?subject=courses/Demo",
-                              {"kind": "library/materials-slides", "mode": "new"})
-    check("the library keeps a marked copy beside the material, outside a session",
-          status == 200 and kept2.get("path") == "materials/slides-marked.pdf"
-          and server.call(kept2.get("url", "/x") + "?subject=courses/Demo")[0] == 200,
-          kept2)
-    lib = server.js("/library.json?subject=courses/Demo")[1]
-    check("and a marked copy is not offered as a document of its own",
-          "materials-slides-marked" not in [d["id"] for d in lib.get("documents", [])])
     check("still no waking line in the session",
           not [l for l in inbox(sa) if l.get("wake") is not False] and not calls(sa),
           inbox(sa))

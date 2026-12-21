@@ -110,8 +110,8 @@ session. The server passes its own Atlas (`registry.atlas`), never the code's tr
 
 - a canvas not yet given at `/s/<id>/slate`;
 - a `doc` at `/s/<id>/board#/s/<id>/doc/<ident>[/p<n>]`, whatever subject it is in.
-  A `doc` whose `subject` is not the session's (bound elsewhere since) is read, inked,
-  burned and `/seen` in that subject (`sessions.reading`): the board names it as
+  A `doc` whose `subject` is not the session's (bound elsewhere since) is read, inked and
+  `/seen` in that subject (`sessions.reading`): the board names it as
   `?subject=` (`docSubject` in board.js), and a request naming none takes the stored
   `doc`'s when the id is that one's. The subject must be an existing `courses/<X>` or
   `projects/<X>` (`sessions.subject_dir`) whose library holds the id; anything else is
@@ -276,7 +276,7 @@ existing tree gets a `doc.json` written in place, so its ids hold.
   anything under `projects/*/docs`, and a project's library shows no current write-up.
 - **Reader.** One reader (`web/reader.js`) shows every PDF as page pictures drawn on the Mac.
   Its pen draws on the page and saves the ink under `<subject>/.ink/`, keyed by the document.
-  Ink drawn on an earlier build is flagged, and a marked copy can be burned beside the PDF.
+  Ink drawn on an earlier build is flagged.
   One placed in a shared directory commits only its own files (`artifacts.kept`), never its
   neighbours.
 - **Ink** is one kind. Card ink lives in the session; document ink lives in
@@ -297,9 +297,8 @@ existing tree gets a `doc.json` written in place, so its ids hold.
 - **Annotate a PDF.** From the iPad's Files, from an address (`POST /s/<id>/fetch {url}`: http
   or https only, a body starting `%PDF-`, at most 1 GB), or from a Mac path (`board open
   <file.pdf> [--subject <id>]`, which copies it into a new session and prints the URL). Home's
-  sheet preselects Random lessons. Ink it, and "Keep a marked copy" writes `<name>-marked.pdf`
-  beside it (`course/burn.py`), with the ink drawn before and after a bind. Filing the upload
-  re-keys its ink.
+  sheet preselects Random lessons. Ink it; the ink is kept in the subject the document is in.
+  Filing the upload re-keys its ink.
 
 ## The web client
 
