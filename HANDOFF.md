@@ -54,20 +54,6 @@ handover turn, no canvas transcription, and no `/result/` or `/doc/` card image 
 session's 190 turns. Remove code, routes, UI, tests and docs together; leave the working
 features named in each Done-when alone.
 
-2. **Remove slides and pages in cards, and the library's project oddities.**
-   - Remove `sense.reading_sense`, `state.load_reading`, `library.drawer_status`, the
-     `/doc/<id>/<page>.png` route and card image handling for `/doc/`; keep `library.readable`,
-     `drawer_pages` and `/view/doc/` working so the reader still opens uploads, materials and
-     write-ups. Remove `library.drawer` only if nothing still needs it.
-   - Remove the `(top level)` directory heading in `library.js`: root documents list first
-     with no heading. A project has no write-up: the library never lists anything under
-     `projects/*/docs`.
-   - Remove `TEACHING.md`'s "Showing a page or a figure" section and the matching brief text;
-     update documentation and tests (trim `test/showing.py`, `library.*` cases).
-   - Done when a card can embed neither `/result/` nor `/doc/` pages, the Go-Algorithms library
-     shows no write-up and no `(top level)` heading, the reader still opens a material, an
-     upload and a write-up, and the suite is green.
-
 3. **Remove document feedback rounds, the ledger and revision turns.**
    - Delete `tutorboard/course/ledger.py`, `web/ledger.js`, `web/ledger.css`, all
      `/library/ledger*`, `/library/feedback`, `/library/note/*`, `/library/evidence/*` and

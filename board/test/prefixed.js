@@ -109,7 +109,7 @@ function strays(asked, prefix) {
 
   const now = Date.now() / 1000;
   const BODY = 'Here is the figure.\n\n![x](/answers/r1)\n\n'
-    + 'The [deck](/doc/d1/1.png), the [paper](https://example.org/p), '
+    + 'The [figure](/figure/d1.svg), the [paper](https://example.org/p), '
     + 'a [page](/slate/page-0001.png) and ![icon](/static/icon-192.png).';
   if (es && es.onmessage) {
     es.onmessage({ data: JSON.stringify({
@@ -132,9 +132,9 @@ function strays(asked, prefix) {
     : fail('the answers image is ' + (img ? img.getAttribute('src') : 'missing'));
   const link = (text) => Array.prototype.find.call(card ? card.querySelectorAll('a') : [],
                                                    (a) => a.textContent === text);
-  (link('deck') || {}).getAttribute && link('deck').getAttribute('href') === '/s/A/doc/d1/1.png'
-    ? ok('and a link to /doc/ goes under the session')
-    : fail('the /doc/ link is ' + (link('deck') && link('deck').getAttribute('href')));
+  (link('figure') || {}).getAttribute && link('figure').getAttribute('href') === '/s/A/figure/d1.svg'
+    ? ok('and a link to /figure/ goes under the session')
+    : fail('the /figure/ link is ' + (link('figure') && link('figure').getAttribute('href')));
   link('page') && link('page').getAttribute('href') === '/s/A/slate/page-0001.png'
     ? ok('and so does one to /slate/')
     : fail('the /slate/ link is ' + (link('page') && link('page').getAttribute('href')));
@@ -201,7 +201,7 @@ function strays(asked, prefix) {
   const libAnswer = (url) => {
     if (/library\.json/.test(url)) return json(LIB);
     if (/library\/stamp/.test(url)) return json({ ok: true, documents: {} });
-    if (/library\/view\//.test(url)) return json({ ok: true, pages: ['/doc/hw1/1.png'], ink: {} });
+    if (/library\/view\//.test(url)) return json({ ok: true, pages: ['/paper/hw1-1.png'], ink: {} });
     if (/library\/ledger\//.test(url)) return json({ ok: false });
     return null;
   };
@@ -218,8 +218,8 @@ function strays(asked, prefix) {
     ? ok('and nothing outside the session')
     : fail('library requests outside the session: ' + strays(lib.asked, '/s/A/').join(' '));
   const pg = lib.doc.querySelector('.lib-page img');
-  pg && pg.getAttribute('src') === '/s/A/doc/hw1/1.png'
-    ? ok('and a document page it shows is /s/A/doc/hw1/1.png')
+  pg && pg.getAttribute('src') === '/s/A/paper/hw1-1.png'
+    ? ok('and a document page it shows is /s/A/paper/hw1-1.png')
     : fail('the page image is ' + (pg && pg.getAttribute('src')));
   lib.doc.getElementById('lib-back').getAttribute('href') === '/s/A/board'
     ? ok('and its way back is the session\'s board')

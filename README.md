@@ -61,7 +61,8 @@ Inside a subject:
 Textbooks, lecture slides, assignment handouts, `materials/` and session uploads are ignored.
 Worked solutions, write-ups and the owner's handwritten answers are tracked. A course's tracked
 figure assets under `results/` stay tracked. A course write-up builds two PDFs -- an accessible
-reading copy and a formal turn-in copy -- and the board serves both.
+reading copy and a formal turn-in copy -- and the board serves both. A project carries no
+write-up, and the library lists nothing under `projects/*/docs`.
 
 ## The one Mac
 

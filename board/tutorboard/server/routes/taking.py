@@ -15,7 +15,7 @@ WHERE EACH IS SERVED (`handler.UNPREFIXED` is the table that serves them):
 
     session   under `/s/<id>/` only: GET /download/lesson  /download/homework
               /download/homework-formal  /view/lesson  /view/homework
-              /view/homework-formal  /view/doc/<id>  /doc/<id>/<n>.png
+              /view/homework-formal  /view/doc/<id>
               /marked/<kind>/<name>, a marked copy `/annotate/burn` kept
               beside the PDF of `homework`, `lesson` or `doc/<id>`
     both      GET /paper/<digest>-<n>.png: one page cache for every session
@@ -24,7 +24,6 @@ WHERE EACH IS SERVED (`handler.UNPREFIXED` is the table that serves them):
 """
 
 import os
-import re
 from urllib.parse import unquote
 
 from . import NOT_MINE, doc_repo
@@ -69,7 +68,7 @@ def get(h, repo, path):
 
     if path.startswith("/view/doc/"):
         # A document the course points at, an upload or a material: same
-        # rasteriser, cache and page route; `library.readable` is the check.
+        # rasteriser and cache; `library.readable` is the check.
         ident = path[len("/view/doc/"):]
         home = doc_repo(h, repo, ident)
         if home is None:
@@ -77,30 +76,6 @@ def get(h, repo, path):
                                 "That subject does not offer a document by "
                                 "that name."})
         return h.send_json(_inked(home, library.drawer_pages(home, ident), ident))
-
-    if path.startswith("/doc/"):
-        # One page addressed by document and number, not by render digest, so
-        # a card linking `/doc/<id>/24.png` survives a rebuild.
-        rest = path[len("/doc/"):]
-        m = re.match(r"^([a-z0-9-]{1,40})/(\d{1,3})\.png$", rest)
-        if not m:
-            return h.send_bytes(b"not found", "text/plain", status=404)
-        ident, page = m.group(1), int(m.group(2))
-        home = doc_repo(h, repo, ident)
-        if home is None:
-            return h.send_bytes(b"not found", "text/plain", status=404)
-        got = library.drawer_pages(home, ident)
-        if not got.get("ok"):
-            return h.send_bytes(b"not found", "text/plain", status=404)
-        urls = got.get("pages") or []
-        if page < 1 or page > len(urls):
-            return h.send_bytes(b"no such page", "text/plain", status=404)
-        name = os.path.basename(urls[page - 1])
-        # Not cached hard: the name is stable, what is behind it is not.
-        target = paper.page_file(name)
-        if not target:
-            return h.send_bytes(b"not found", "text/plain", status=404)
-        return h.send_file(target)
 
     if path.startswith("/paper/"):
         name = os.path.basename(path[len("/paper/"):])

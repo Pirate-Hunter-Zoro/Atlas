@@ -2,9 +2,11 @@
 
 Two views, each a filter of one walk (`_files`): `documents` (every stem
 the subject wrote, as artifacts, then legacy documents, then materials) and
-`drawer` (the PDFs a card can show). A document is a stem in a directory in
-however many formats it has; title, kind and staleness are read from the
+`drawer` (the PDFs the reader opens by id). A document is a stem in a directory
+in however many formats it has; title, kind and staleness are read from the
 files, never declared.
+
+A project has no write-up: nothing under `projects/*/docs` is ever listed.
 
 The constraint: an id, never a path. What arrives from a browser is matched
 against what discovery found.
@@ -36,6 +38,9 @@ IGNORE = {"live", "node_modules", "__pycache__", "build", "dist", "target",
 # Reference libraries of other people's papers.
 NOT_OURS = ("references", "reference", "library", "papers", "reading",
             "literature", "formats", "feedback")
+
+# A project has no write-up, and the library never lists its `docs/`.
+PROJECT_DOCS = re.compile(r"(?:^|/)projects/[^/]+/docs(?:/|$)")
 
 # Bounded, because the walk is the one thing here that costs more than a stat.
 MAX_DEPTH = 4
@@ -166,13 +171,21 @@ def _depth(rel):
     return 0 if rel in (".", "") else rel.count(os.sep) + 1
 
 
+def _project_doc(path):
+    """Is `path` under a project's `docs/` (`projects/<name>/docs`)? Never
+    listed: projects carry no write-up."""
+    return bool(PROJECT_DOCS.search(str(path).replace(os.sep, "/")))
+
+
 def _files(root, skip=()):
     """`(rel, name, path)` for every file the subject may offer, in walk order.
 
     Hidden names, `IGNORE`, `NOT_OURS` and anything below
     `MAX_DEPTH` are never entered; nor are `skip` directories (artifacts at
-    `docs/<slug>/`, listed from their doc.json).
+    `docs/<slug>/`, listed from their doc.json), nor anything under a project's
+    `docs/`.
     """
+    real = os.path.realpath(root)
     for here, dirs, files in os.walk(root):
         rel = os.path.relpath(here, root)
         if _depth(rel) >= MAX_DEPTH:
@@ -180,10 +193,13 @@ def _files(root, skip=()):
         dirs[:] = sorted(d for d in dirs if not d.startswith(".")
                          and d not in IGNORE
                          and d.lower() not in NOT_OURS
+                         and not _project_doc(os.path.join(real, rel, d))
                          and (d if rel == "." else os.path.join(rel, d))
                          .replace(os.sep, "/") not in skip)
         for name in sorted(files):
             if name.startswith("."):
+                continue
+            if _project_doc(os.path.join(real, rel, name)):
                 continue
             yield rel, name, os.path.join(here, name)
 
@@ -340,7 +356,7 @@ def _listing(root):
     and an artifact placed in place keep their ids (ink is keyed on them). A
     `docs/<slug>/` artifact is not walked; its id is its slug.
     """
-    arts = artifacts.list(root)
+    arts = [a for a in artifacts.list(root) if not _project_doc(a["dir"])]
     own = [a for a in arts if a["own"]]
     placed = {}
     for a in arts:
@@ -1188,6 +1204,8 @@ def _current_writeup(repo, subject):
     if not found:
         return None
     root = os.path.realpath(found["root"])
+    if _project_doc(os.path.join(root, "docs")):
+        return None
     for rec in sessions.all(base):
         sid = rec.get("id")
         if subjects.canonical(rec.get("subject"), base) != subject or not sid:
@@ -1321,11 +1339,10 @@ def status(repo):
 
 
 # ---------------------------------------------------------------------------
-# THE DRAWER -- a page of a PDF in a card
+# THE DRAWER -- PDFs the reader opens by id
 # ---------------------------------------------------------------------------
-# A page of a PDF in a card. A filter of the walk with a card's limits, plus
-# what the README points at. Ids are the filename slug; board ink is keyed on
-# them (`mark_idents`).
+# A filter of the walk with the reading limits, plus what the README points at.
+# Ids are the filename slug; board ink is keyed on them (`mark_idents`).
 
 # How deep below the subject a drawer PDF may sit.
 DRAWER_DEPTH = 3
@@ -1351,7 +1368,7 @@ def _ours(path):
 
 
 def _drawer_walked(root):
-    """The walk's PDFs a card may show: shallow enough, big enough, ours."""
+    """The walk's PDFs the reader may open: shallow enough, big enough, ours."""
     return [path for rel, name, path in _files(root)
             if _depth(rel) <= DRAWER_DEPTH and name.lower().endswith(".pdf")
             and _big(path) and _ours(path) and not marked_copy(path)]
@@ -1374,7 +1391,8 @@ def _pointed_at(root):
     base = subjects.root()
 
     def keep(target):
-        if not os.path.isfile(target) or not _big(target) or not _ours(target):
+        if not os.path.isfile(target) or not _big(target) or not _ours(target) \
+                or _project_doc(target):
             return False
         return paths.within(target, root, base, *paths.outside_tree())
 
@@ -1409,7 +1427,7 @@ def _pointed_at(root):
 
 
 def drawer(root):
-    """The PDFs a card can show a page of, README-named first, then walk order,
+    """The PDFs the reader opens by id, README-named first, then walk order,
     as `{id, name, rel, at, size}`. Remembered for `CACHE_SECONDS`."""
     key = os.path.realpath(root)
     hit = _shown.get(key)
@@ -1424,7 +1442,7 @@ def _drawer(root):
     seen, out = set(), []
     for path in _pointed_at(root) + _drawer_walked(root):
         key = os.path.realpath(path)
-        if key in seen:
+        if key in seen or _project_doc(key):
             continue
         seen.add(key)
         out.append({"id": drawer_ident(root, key), "name": _pretty(key),
@@ -1552,18 +1570,3 @@ def drawer_pages(repo, ident_wanted, width=paper.PAGE_WIDTH):
         return {"ok": False, "why": "none",
                 "detail": "This course does not offer a document by that name."}
     return paper.pages_of(repo, target, name + ".pdf", "reading", width)
-
-
-def drawer_status(repo):
-    """The drawer as the subject payload carries it, or None when empty, so
-    the board does not offer the group."""
-    try:
-        found = drawer(repo.root)
-    except Exception:                                        # noqa: BLE001
-        return None
-    if not found:
-        return None
-    for doc in found:
-        doc["iso"] = time.strftime("%Y-%m-%d", time.localtime(doc["at"])) \
-            if doc["at"] else ""
-    return {"documents": found}

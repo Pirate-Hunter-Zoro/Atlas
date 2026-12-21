@@ -10,7 +10,7 @@ the code (`mode_sense`).
 import os
 
 from . import paths, plain
-from .course import config, homework, library, walk
+from .course import config, homework, walk
 
 
 # What a tap means, for a turn arriving at an empty board with no context.
@@ -375,29 +375,6 @@ def where_sense(book, root=None, st=None):
     return said
 
 
-# Documents a card can show a page of, so nothing is read on a laptop beside
-# the iPad.
-def reading_sense(repo):
-    """The documents this course can show, named, with how to put one on a card."""
-    try:
-        found = library.drawer(repo.root)
-    except Exception:                                        # noqa: BLE001
-        return ""
-    if not found:
-        return ""
-    named = "; ".join("%s (%s)" % (d["name"], d["id"]) for d in found[:6])
-    return (
-        "THIS COURSE CAN SHOW SLIDES, and you may put one in a card: write a "
-        "markdown image whose source is /doc/<id>/<page>.png -- for example "
-        "![slide 24](/doc/%s/24.png) -- and that page appears in the lesson. "
-        "The documents here are: %s. Use one when the document already makes "
-        "the point better than a paragraph would, and then ask your question "
-        "UNDER it: a slide is an object to work on, not an explanation that "
-        "replaces the exercise. One slide per card at most. Never paste a slide "
-        "in place of a question, and never show a page you have not opened and "
-        "read yourself. " % (found[0]["id"], named))
-
-
 # A subject with a `speech` block, or a session holding a heard take.
 SPEECH_SENSE = (
     "THIS SESSION SPEAKS AND LISTENS. A phrase they should hear goes in a "
@@ -583,7 +560,6 @@ def _session_sense(repo):
             how += PROJECT_SENSE
     how += doing
     how += TRACE_SENSE
-    how += reading_sense(repo)
     how += speech_sense(repo)
 
     if hw_set:

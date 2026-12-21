@@ -244,19 +244,27 @@ function paint(got) {
      somewhere in the middle of it and the owner landed on an old one. */
   paintCurrent(got);
 
+  /* ROOT DOCUMENTS FIRST, WITH NO HEADING. A document at the workspace root
+     has no directory to head it with, so it is simply the first row. */
+  subject = got.subject || "";
+  var rootDocs = [], grouped = [];
+  docs.forEach(function (d) {
+    if (d.dir) grouped.push(d); else rootDocs.push(d);
+  });
+  rootDocs.forEach(function (doc) { els.list.appendChild(row(doc)); });
+
   /* THREE GROUPS, IN THE SERVER'S ORDER: what the board made (each with its
      doc.json), what was already here, and the materials put here to be read.
      A heading only once there is more than one of them. Inside each group,
      GROUPED BY DIRECTORY, because the directory is the group: four stems in
      `paper1-trd-prediction/` are one piece of work, and a flat list of fifty
      rows says nothing about which those four are. */
-  subject = got.subject || "";
   var groups = {};
-  docs.forEach(function (d) { groups[d.group || "legacy"] = true; });
+  grouped.forEach(function (d) { groups[d.group || "legacy"] = true; });
   var many = Object.keys(groups).length > 1;
   var seenGroup = {};
   var here = null, part = null;
-  docs.forEach(function (doc) {
+  grouped.forEach(function (doc) {
     var g = doc.group || "legacy";
     if (many && g !== part) {
       part = g;
@@ -273,7 +281,7 @@ function paint(got) {
       here = doc.dir;
       var head = document.createElement("div");
       head.className = "lib-dir";
-      head.textContent = here || "(top level)";
+      head.textContent = here;
       els.list.appendChild(head);
     }
     els.list.appendChild(row(doc));

@@ -477,13 +477,9 @@ try:
         status, got = ask("GET", pre + "/view/doc/%s?subject=courses/Random" % m1)
         check("/view/doc refuses an id the named subject does not hold",
               not got.get("ok"), got)
-        status, png = ask("GET", pre + "/doc/%s/2.png" % bd)
-        check("/doc/<id>/<n>.png serves Random's second page",
-              status == 200 and isinstance(png, bytes)
-              and png[:4] == b"\x89PNG", status)
-        status, _ = ask("GET", pre + "/doc/%s/2.png?subject=courses/Nowhere" % bd)
-        check("/doc/<id>/<n>.png refuses a subject that is none", status == 404,
-              status)
+        status, _ = ask("GET", pre + "/doc/%s/2.png" % bd)
+        check("/doc/<id>/<n>.png is gone, so a card cannot embed a page",
+              status == 404, status)
 
         key = "doc/%s/p2" % bd
         stroke = {"c": "#ff0000", "w": 2, "p": [0.1, 0.1, 0.4, 0.4],

@@ -2,8 +2,7 @@
 """Everything a workspace has written, grouped, and feedback on one of them.
 
 Nothing showed a workspace's documents together. The ⋯ menu offers the two the
-BOARD makes -- the exported lesson and the compiled write-up -- and the contents
-drawer offers what `library.drawer` found, as pages to put on a card. Neither is
+BOARD makes -- the exported lesson and the compiled write-up -- and neither is
 "every document in this project", and there was nowhere at all to say what was
 wrong with one.
 

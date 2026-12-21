@@ -452,12 +452,6 @@ opened with `say <lang>`, one phrase a fence; a card's speak button reads its
 prose aloud. A `[speech]` line is their take: `board hear <file>` prints what
 was heard. The tutor gets words, never the audio, and never grades a voice.
 
-## Showing a page
-
-A card may carry a page of a subject's document, `/doc/<id>/<page>.png`; the
-brief names it. **It is an object to work on**, at the top with your question
-under it: one per card, never one you have not opened.
-
 ## Work done by the owner is theirs
 
 The brief lists what they committed since your last card and what is

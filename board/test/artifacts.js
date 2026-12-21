@@ -42,6 +42,10 @@ const LIBRARY = {
     { id: 'materials-reading', group: 'material', dir: 'materials', stem: 'reading',
       title: 'reading', kind: 'markdown', formats: ['pdf'], rel: 'materials/reading.pdf',
       pages: 9, pdf: true, stale: false, iso: '2026-10-01', notes: [] },
+    /* At the workspace root: listed first with no directory heading. */
+    { id: 'loose-notes', group: 'legacy', dir: '', stem: 'loose',
+      title: 'Loose notes', kind: 'markdown', formats: ['md'], rel: 'loose.md',
+      pages: 0, pdf: false, stale: false, iso: '', notes: [] },
   ],
 };
 
@@ -95,6 +99,17 @@ const buttons = (row) => Array.prototype.map.call(
   heads === 'Made here|Already here|Materials'
     ? ok('three groups, headed, in the server\'s order')
     : fail('group headings: ' + heads);
+
+  const firstRow = doc.querySelector('.lib-row');
+  const firstTitle = firstRow && firstRow.querySelector('.lib-name').textContent;
+  const dirHeads = Array.prototype.map.call(
+    doc.querySelectorAll('.lib-dir'), (d) => d.textContent);
+  firstTitle === 'Loose notes'
+    && !(firstRow.previousElementSibling
+         && firstRow.previousElementSibling.classList.contains('lib-dir'))
+    && !dirHeads.some((h) => h === '' || /top level/.test(h))
+    ? ok('a root document is listed first with no directory heading or "(top level)"')
+    : fail('root document order/headings: ' + firstTitle + ' / ' + JSON.stringify(dirHeads));
 
   const made = rowOf('Compactness, explained');
   const st = made && made.querySelector('.lib-status');

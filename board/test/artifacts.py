@@ -242,6 +242,33 @@ check("artifacts.get finds a new one and a placed one",
       and artifacts.get(root, hw_doc["id"]) is not None)
 
 # ---------------------------------------------------------------------------
+# a project's library: nothing under projects/*/docs, and no write-up
+# ---------------------------------------------------------------------------
+proj = os.path.join(base, "projects", "Proj")
+write(os.path.join(proj, "tutorboard.json"), json.dumps({"name": "Proj"}))
+write(os.path.join(proj, "README.md"), "# Proj\n\nnotes\n")
+write(os.path.join(proj, "notes.md"), "# Root notes\n")
+write(os.path.join(proj, "docs", "secret", "doc.json"),
+      json.dumps({"title": "Hidden write-up", "source": "secret.md",
+                  "sessions": [], "asked_at": None}))
+write(os.path.join(proj, "docs", "secret", "secret.md"), "# Hidden write-up\n")
+write(os.path.join(proj, "docs", "legacy.tex"), "\\title{Legacy write-up}\n")
+library.forget()
+pfound = library.documents(proj)
+prels = [d["rel"] for d in pfound]
+check("a project lists its root Markdown and never anything under docs/",
+      "notes.md" in prels and not any(r.startswith("docs/") for r in prels),
+      prels)
+check("and a hidden project write-up is not findable by its id",
+      library.find(proj, "secret") is None and library.find(proj, "legacy") is None)
+prepo = course_repo.Repo(proj, os.path.join(proj, "live"), create=False)
+pstatus = library.status(prepo)
+check("a project's library offers no current write-up",
+      pstatus.get("current") is None
+      and not any(d["rel"].startswith("docs/")
+                  for d in pstatus.get("documents") or []))
+
+# ---------------------------------------------------------------------------
 # sessions.end commits the artifacts listing the session, in place too
 # ---------------------------------------------------------------------------
 sessions_rec = sessions.get(s1["id"], base)

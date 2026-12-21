@@ -163,20 +163,8 @@ function ask(handlers, url, init) {
     ? ok('live data is left to the network, as it must be')
     : fail('the worker intercepted a live request');
 
-  // 6. A DOCUMENT'S PAGES ARE LIVE. `/doc/<id>/<page>.png` is deliberately the
-  //    STABLE address of a page -- the server refuses to cache it for exactly
-  //    that reason, so a card written last month survives the deck being
-  //    rebuilt -- which meant it fell through to the shell rule, the one that
-  //    caches any 200 it sees. A document revised on feedback is rebuilt at the
-  //    same name, and the person who asked for the change was served the page
-  //    they asked to have changed.
-  ({ handlers } = scope({}));
-  res = ask(handlers, base + '/doc/stage2-reference-walkthrough/24.png');
-  res === undefined
-    ? ok('a page of a document is left to the network, so a revised one is not stale')
-    : fail('the worker cached a document page');
-
-  // And the library with it: the list, and the pages of a document read from it.
+  // 6. The library is live too: the list, and the pages of a document read
+  //    from it.
   ({ handlers } = scope({}));
   res = ask(handlers, base + '/library.json');
   res === undefined

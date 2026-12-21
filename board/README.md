@@ -275,7 +275,8 @@ existing tree gets a `doc.json` written in place, so its ids hold.
   sent PNG, moved by the lasso, rubbed out whole and undone like ink. Where an SVG would
   taint the canvas the slate draws the figure's dvipng PNG instead.
 - **Project documentation is Markdown.** A project holds no write-up, no LaTeX and no PDF:
-  it documents itself in `README.md` and its other `.md` files.
+  it documents itself in `README.md` and its other `.md` files. The library never lists
+  anything under `projects/*/docs`, and a project's library shows no current write-up.
 - **Reader.** One reader (`web/reader.js`) shows every PDF as page pictures drawn on the Mac.
   "Say what's wrong" files the marked pages as a round of the document's ledger and wakes a
   `[revise]` turn, which edits the source or writes `TUTOR.md`. The turn runs in the
@@ -321,8 +322,8 @@ existing tree gets a `doc.json` written in place, so its ids hold.
   line, and what breaks is posted to `/client-error`.
 - **Board** (`/s/<id>/board`): the session header (subject chip, mode, End), the cards, the
   answer box, the slate. **Slate** (`/s/<id>/slate`) is the full-page writing surface.
-- **Library** (`/library?subject=<id>`): every document of a subject, the reader, feedback
-  and delete.
+- **Library** (`/library?subject=<id>`): every document of a subject (never anything under
+  `projects/*/docs`), the reader, feedback and delete.
 - **Addresses** (`web/address.js`) have one grammar: `#/s/<session>`, then `/card/<nnnn>`,
   `/doc/<ident>[/p<n>]` or `/slate/<nnnn>`. Nothing else parses as an address.
 - **`sw.js`** caches an allowlist of shell files, fonts and KaTeX, and nothing else, because

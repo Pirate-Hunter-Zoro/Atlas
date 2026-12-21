@@ -11,7 +11,7 @@ import time
 
 from .. import machine
 from ..runner import daemon
-from ..course import givens, homework, library, paper
+from ..course import givens, homework, paper
 from ..server import tikz
 
 
@@ -241,14 +241,6 @@ def figure_jobs(repo, problem):
         if not any(done):
             jobs.append((fig, "latex", givens.figure_source(g["tex"])))
     return jobs
-
-
-def load_reading(repo):
-    """The documents this course can show (`course/library.py`)."""
-    try:
-        return library.drawer_status(repo)
-    except Exception:                                        # noqa: BLE001
-        return None
 
 
 def load_papers(repo):

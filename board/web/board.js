@@ -90,9 +90,9 @@ function focusField(el) {
   return document.activeElement === el;
 }
 
-/* A leading-slash URL the server wrote (`/answers/...`, `/doc/<id>/<n>.png`,
-   `/slate/page-...`), under this session. Idempotent, so a sink can apply it to
-   a URL somebody already prefixed. */
+/* A leading-slash URL the server wrote (`/answers/...`, `/slate/page-...`),
+   under this session. Idempotent, so a sink can apply it to a URL somebody
+   already prefixed. */
 function atSession(url) {
   if (!BASE || typeof url !== "string" || url.charAt(0) !== "/"
       || url.charAt(1) === "/") return url;
@@ -102,7 +102,7 @@ function atSession(url) {
 
 /* What markdown may link to inside the session: the rest is the web, or a
    static asset, and stays as written. */
-var SESSION_URL = /^\/(doc|figure|answers|slate|source)\//;
+var SESSION_URL = /^\/(figure|answers|slate|source)\//;
 function mdUrl(url) { return BASE && SESSION_URL.test(url) ? BASE + url : url; }
 
 /* WHERE A CARD MAY LINK: the web (http, https, mailto), or a path in this

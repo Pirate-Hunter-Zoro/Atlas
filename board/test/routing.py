@@ -368,7 +368,6 @@ DRIVE = {
     ("GET", "/view/homework-formal", "taking"): ("session", [
         ("/view/homework-formal", None, OK)]),
     ("GET", "/view/doc/", "taking"): ("session", [("/view/doc/{doc}", None, None)]),
-    ("GET", "/doc/", "taking"): ("session", [("/doc/{doc}/1.png", None, (404,))]),
     ("GET", "/paper/", "taking"): ("both", [("/paper/abcdef12-1.png", None, OK),
                                            ("/paper/nope.png", None, (404,))]),
 
@@ -776,7 +775,8 @@ check("POST /sessions/new opens an unbound session in teach, and touches no othe
 check("a session that does not exist is 404",
       ask("GET", "/s/20990101-000000/board.json")[0] == 404
       and ask("GET", "/s/../board.json")[0] == 404)
-for path in ("/library/results.json", "/library/table/x", "/result/x"):
+for path in ("/library/results.json", "/library/table/x", "/result/x",
+             "/doc/stage2-walk/1.png"):
     check("removed GET %s is 404 unprefixed and in a session" % path,
           ask("GET", path)[0] == 404
           and ask("GET", "/s/%s%s" % (SID["A"], path))[0] == 404)
