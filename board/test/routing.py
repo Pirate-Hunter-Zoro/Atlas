@@ -77,7 +77,6 @@ def _wake(repo):
     return False
 
 
-from tutorboard.course import screenshot as course_shot       # noqa: E402
 from tutorboard.lesson import git as lesson_git               # noqa: E402
 
 runner_service.wake = _wake
@@ -96,7 +95,6 @@ def recorder(name, answer):
 
 lesson_git.run_push = recorder("push", {"ok": True, "detail": "pushed"})
 lesson_git.run_hw_build = recorder("hw", {"ok": True, "detail": "built"})
-course_shot.build = recorder("shot", {"ok": True, "detail": "shot"})
 
 # ---------------------------------------------------------------------------
 # the fixture: an Atlas tree with three subjects and a session on two of them
@@ -312,7 +310,6 @@ DRIVE = {
     ("POST", "/push", "saving"): ("session", [
         ("/push", {"message": "{mark}", "include_memo": True}, OK)]),
     ("POST", "/hw/build", "saving"): ("session", [("/hw/build", {}, OK)]),
-    ("POST", "/export/shot", "saving"): ("session", [("/export/shot", {"pages": ["AA=="]}, OK)]),
     # library
     ("GET", "/library.json", "library"): ("subject", [("/library.json", None, OK)]),
     ("GET", "/library/view/", "library"): ("subject", [("/library/view/{doc}", None, OK)]),
@@ -345,12 +342,10 @@ DRIVE = {
     ("GET", "/source/", "pages"): ("subject?", [("/source/src/tool.py", None, OK, OK, (404,)),
                                                ("/source/nope.py", None, (404,))]),
     # taking
-    ("GET", "/download/lesson", "taking"): ("session", [("/download/lesson", None, None)]),
     ("GET", "/download/homework", "taking"): ("session", [
         ("/download/homework", None, None)]),
     ("GET", "/download/homework-formal", "taking"): ("session", [
         ("/download/homework-formal", None, None)]),
-    ("GET", "/view/lesson", "taking"): ("session", [("/view/lesson", None, OK)]),
     ("GET", "/view/homework", "taking"): ("session", [("/view/homework", None, OK)]),
     ("GET", "/view/homework-formal", "taking"): ("session", [
         ("/view/homework-formal", None, OK)]),
@@ -370,8 +365,7 @@ DRIVE = {
                             "strokes": [{"pts": [[3, 3]], "m": "{mark}"}]}, OK, REFUSED)]),
     ("POST", "/annotate/burn", "writing"): ("subject", [
         ("/annotate/burn", {"kind": "library/{doc}", "mode": "same"}, REFUSED),
-        ("/annotate/burn", {"kind": "homework", "mode": "none"}, None),
-        ("/annotate/burn", {"kind": "lesson", "mode": "copy"}, None)]),
+        ("/annotate/burn", {"kind": "homework", "mode": "none"}, None)]),
     ("POST", "/upload", "writing"): ("session", [("/upload", upload, OK)]),
     ("POST", "/fetch", "writing"): ("session", [
         ("/fetch", {"url": "file:///etc/hosts"}, REFUSED),
@@ -643,10 +637,10 @@ check("unprefixed document ink lands in the named subject's .ink/, or the Atlas 
       and wrote[1].startswith(os.path.join(SUBJECT["B"], ".ink", "doc-beta-notes-p3-")))
 
 for who in ("A", "B"):
-    done = [c for c in CALLS if c["fn"] in ("push", "hw", "shot")
+    done = [c for c in CALLS if c["fn"] in ("push", "hw")
             and (DIR[who] in c["args"] or os.path.join(atlas, SUBJECT[who]) in c["args"])]
-    check("a push, a build and an export in %s each ran on %s's session or subject"
-          % (who, who), sorted(set(c["fn"] for c in done)) == ["hw", "push", "shot"])
+    check("a push and a build in %s each ran on %s's session or subject"
+          % (who, who), sorted(set(c["fn"] for c in done)) == ["hw", "push"])
     pushes = [c for c in done if c["fn"] == "push"]
     check("POST /push in %s asks run_push to commit TUTOR.md" % who,
           bool(pushes) and all(c["kw"].get("commit_memo") is True for c in pushes))

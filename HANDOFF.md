@@ -54,17 +54,6 @@ handover turn, no canvas transcription, and no `/result/` or `/doc/` card image 
 session's 190 turns. Remove code, routes, UI, tests and docs together; leave the working
 features named in each Done-when alone.
 
-4. **Remove the lesson screenshot export.**
-   - Remove `POST /export/shot`, `tutorboard/course/screenshot.py`, `web/shot.js` (and its
-     `sw.js` allowlist entry), the menu's "export this lesson" button and `doExport`, the
-     banner's export branch, `state.load_export`, the hub's `export`, and `export.json` from
-     `paths.py`; delete `test/shot.js` and `test/shot.py`.
-   - Keep `#btn-export-hw` / `POST /hw/build` and `doExportHomework` (that compiles the
-     write-up), and keep `Slate.forPaper` / `test/export.js` where sent PNGs still use it.
-   - Update `board/README.md` and `test/chrome.js` / `link.js` expectations.
-   - Done when no lesson-export route, button or state remains, the write-up compile still
-     works from the menu, and the suite is green.
-
 5. **Remove marked-copy PDF burning.**
    - Remove `POST /annotate/burn`, `/library/marked/*`, `/marked/*`, the reader's "keep a
      marked copy" button and its burn plumbing in `reader.js`, `board.js`, `inkkeep.js`

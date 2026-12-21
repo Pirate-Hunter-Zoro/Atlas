@@ -44,7 +44,6 @@ var SHELL = [
   "/static/library.css",
   "/static/library.js",
   "/static/inkkeep.js",
-  "/static/shot.js",
   "/static/macros.js",
   "/static/slate.css",
   "/static/plane-core.js",

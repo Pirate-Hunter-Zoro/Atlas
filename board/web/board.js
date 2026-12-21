@@ -2134,7 +2134,7 @@ function render(data) {
   /* WHICH OF THE SESSION'S OWN DOCUMENTS EXIST: what the banner's buttons
      are enabled from, and what `warmPaper`, `inHand` and `saveCopy` read. */
   papers = data.papers || {};
-  paintSession(state, data.push, data.agent, data.export,
+  paintSession(state, data.push, data.agent,
                (data.hw && data.hw.build) || null);
   paintHomework(data.hw);
   /* The problem on their screen, and its givens (web/problem.js). */
@@ -2510,7 +2510,7 @@ function lastLine(text) {
   return lines.length ? lines[lines.length - 1].trim().slice(0, 160) : "";
 }
 
-function paintSession(state, push, agent, exported, hwBuilt) {
+function paintSession(state, push, agent, hwBuilt) {
   /* Whether an assistant is attached, and whether it is thinking. Without this
      the page looks identical when nothing is listening at all. */
   /* Never hidden. A blank space where this belongs reads as "fine", and it is
@@ -2579,18 +2579,17 @@ function paintSession(state, push, agent, exported, hwBuilt) {
     if (!savePrompted()) els.finish.hidden = true;
   }
 
-  paintBanner(push, exported, hwBuilt);
+  paintBanner(push, hwBuilt);
 }
 
-/* THE BANNER, WHICH IS ABOUT A DOCUMENT AND NOT ABOUT THE SESSION: three
+/* THE BANNER, WHICH IS ABOUT A DOCUMENT AND NOT ABOUT THE SESSION: its
    callers know nothing about the session, so it is its own function. */
-function paintBanner(push, exported, hwBuilt) {
-  /* One banner, THREE things that can land in it: a push, an export and a
-     compile of the write-up, and the newest is the one being waited on. The
-     write-up's record comes off disk (`hw.build` on the payload), so the next
-     payload does not repaint it away. */
+function paintBanner(push, hwBuilt) {
+  /* One banner, TWO things that can land in it: a push and a compile of the
+     write-up, and the newest is the one being waited on. The write-up's record
+     comes off disk (`hw.build` on the payload), so the next payload does not
+     repaint it away. */
   var last = push;
-  if (exported && (!push || (exported.at || 0) > (push.at || 0))) last = exported;
   if (hwBuilt && (!last || (hwBuilt.at || 0) > (last.at || 0))) last = hwBuilt;
   if (!last || last.at <= pushDismissed) {
     els.pushed.hidden = true;
@@ -2603,21 +2602,8 @@ function paintBanner(push, exported, hwBuilt) {
   /* AND A WAY TO READ IT, AND A WAY TO TAKE IT WITH YOU, off the iPad. Which
      document the banner is ABOUT is decided here; whether it EXISTS is the
      payload's (`papers`), off the files. */
-  offerDocument(last === exported ? "lesson"
-                : (last === hwBuilt || last.kind === "hw") ? "homework" : null);
-  if (last === exported) {
-    /* A photograph says how many pages it came to, because that is the one
-       thing about it a person cannot see from here and the one thing that says
-       whether the whole evening is in there. */
-    var howMany = last.pages
-      ? " — " + last.pages + (last.pages === 1 ? " page" : " pages")
-        + ", saved in the repository and staged for the next save"
-      : " — saved in the repository, and staged for the next save";
-    els.pushedText.textContent = last.ok
-      ? (last.pdf || "the lesson") + howMany
-      : "Export failed — "
-        + ((last.detail || "no detail").split("\n")[0] || "no detail");
-  } else if (last === hwBuilt || last.kind === "hw") {
+  offerDocument((last === hwBuilt || last.kind === "hw") ? "homework" : null);
+  if (last === hwBuilt || last.kind === "hw") {
     els.pushedText.textContent = last.ok
       ? (last.pdf || last.set || "the write-up")
         + " — compiled, kept in the repository, and staged for the next save"
@@ -2679,7 +2665,6 @@ function paperIdent(kind) {
 function paperTitle(kind) {
   if (kind === "homework") return "the written-up homework";
   if (kind === "homework-formal") return "the formal turn-in copy";
-  if (kind === "lesson") return "this lesson";
   /* A document the board did not build has no name of its own until `/view`
      answers with one, and "this lesson" would be a lie in the meantime. */
   return "this document";
@@ -2694,7 +2679,7 @@ function warmPaper(kind) {
     .then(function (res) {
       if (!res.ok) throw new Error("the board would not give it up (" + res.status + ")");
       return res.blob().then(function (blob) {
-        var name = nameFrom(res, have.name || "lesson.pdf");
+        var name = nameFrom(res, have.name || "document.pdf");
         var file = null;
         try {
           file = new File([blob], name, { type: "application/pdf" });
@@ -2730,8 +2715,8 @@ var bannerTurninKind = null;
 function offerDocument(kind) {
   if (!els.pushedGet) return;
   /* A document the payload does not list is a document that is not on disk --
-     a `.tex` that failed to compile, or a lesson nobody has exported. No
-     button at all beats a button that hands over nothing. */
+     a `.tex` that failed to compile. No button at all beats a button that
+     hands over nothing. */
   var have = kind && papers[kind];
   bannerKind = have ? kind : null;
   /* THE TURN-IN COPY IS THE HOMEWORK'S OTHER PDF. It is offered only beside a
@@ -2804,9 +2789,10 @@ function saveCopy(kind, btn) {
 }
 
 /* Said where the person who tapped is looking. The banner is the board's own
-   place for "something slow happened, here is how it went", and it is where an
-   export already reports -- but a tap in the viewer happens with the banner
-   behind a full-screen panel, so that one says it in the panel instead. */
+   place for "something slow happened, here is how it went", and it is where a
+   push or a compile already reports -- but a tap in the viewer happens with
+   the banner behind a full-screen panel, so that one says it in the panel
+   instead. */
 function sayBadly(text) {
   if (paperOpen && reader) {
     reader.say("<strong>That did not work</strong>" + escapeHtml(text));
@@ -3045,7 +3031,6 @@ function readKind(kind, label, then) {
 function paperFailed(kind, got) {
   var lead = got.why === "none"
     ? (kind === "homework" ? "The write-up has not been compiled yet."
-       : kind === "lesson" ? "This lesson has not been exported yet."
                            : "That document is no longer where it was.")
     : got.why === "no-renderer"
       ? "This machine cannot draw the pages."
@@ -3056,15 +3041,13 @@ function paperFailed(kind, got) {
               ? escapeHtml(why)
               /* A renderer's own output is a log, and a log reads as one. */
               : '<span class="detail">' + escapeHtml(why) + "</span>"));
-  /* The offer to MAKE it only exists for the two the board builds. A document
-     that has gone is a file somebody moved, and there is no button on this
-     page that can put it back. */
-  if (got.why === "none" && (kind === "homework" || kind === "lesson")) {
-    box.appendChild(act(kind === "homework" ? "compile it now" : "export it now",
-                        "pushed-get", function () {
+  /* The offer to MAKE it only exists for the write-up the board compiles. A
+     document that has gone is a file somebody moved, and there is no button on
+     this page that can put it back. */
+  if (got.why === "none" && kind === "homework") {
+    box.appendChild(act("compile it now", "pushed-get", function () {
       closeReader();
-      if (kind === "homework") doExportHomework();
-      else doExport();
+      doExportHomework();
     }));
     return;
   }
@@ -3095,11 +3078,9 @@ if (reader) {
   }
 }
 
-/* The whole conversation as one document, kept in the repository under a
-   numbered name. */
 /* The written-up work, compiled and kept, then handed over. `board writeup
-   build` is the one compile; this presses the button and offers the result as
-   the lesson export does. `kind: "hw"` tells the banner which document it is. */
+   build` is the one compile; this presses the button and offers the result on
+   the banner. `kind: "hw"` tells the banner which document it is. */
 function doExportHomework() {
   els.pushed.hidden = false;
   els.pushed.className = "pushed";
@@ -3118,52 +3099,13 @@ function doExportHomework() {
       /* In the write-up's own slot, where its record belongs, so the next
          payload's `push.json` cannot paint over it. The payload carries the
          same record from `live/hw.json` a moment later; this fills the gap. */
-      paintBanner(null, null, rec);
+      paintBanner(null, rec);
     })
     .catch(function () {
       els.pushed.className = "pushed bad";
       els.pushedIcon.textContent = "✕";
       els.pushedText.textContent = "Could not reach the board to compile it";
     });
-}
-
-/* THIS LESSON, AS IT WAS READ: the board's own pixels, photographed here
-   (`shot.js` says why it cannot be anywhere else). The server owns the name,
-   the version and the repository copy. It says which card it is on: this can
-   take twenty seconds. */
-function doExport() {
-  els.pushed.hidden = false;
-  els.pushed.className = "pushed";
-  els.pushedIcon.textContent = "…";
-  offerDocument(null);           /* not the last document's buttons, while this builds */
-
-  var shot = global_TutorShot();
-  if (!shot) {
-    /* `shot.js` is a separate, deferred script; a board that got here from a
-       cache without it says so rather than throw. */
-    els.pushed.className = "pushed bad";
-    els.pushedIcon.textContent = "✕";
-    els.pushedText.textContent = "Could not photograph the lesson — "
-      + "reload the board and try again";
-    return Promise.resolve(null);
-  }
-  els.pushedText.textContent = "photographing the lesson…";
-  return shot.send(function (done, total) {
-    els.pushedText.textContent = "photographing the lesson — card "
-      + done + " of " + total + "…";
-  }).then(function (rec) {
-    paintBanner(null, rec || { ok: false, detail: "no answer" }, null);
-  }).catch(function (err) {
-    els.pushed.className = "pushed bad";
-    els.pushedIcon.textContent = "✕";
-    els.pushedText.textContent = "Could not photograph the lesson — "
-      + ((err && err.message) || "the browser refused");
-  });
-}
-
-/* Asked for rather than captured at load: `shot.js` is a deferred script. */
-function global_TutorShot() {
-  return (typeof window !== "undefined" && window.TutorShot) || null;
 }
 
 /* Is the standing prompt one the student raised, rather than the end of a
@@ -3186,7 +3128,7 @@ function doPush() {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ include_memo: true })
   }).then(function (r) { return r.json(); })
-    .then(function (rec) { paintBanner(rec, null, null); })
+    .then(function (rec) { paintBanner(rec, null); })
     .catch(function () {
       els.pushed.className = "pushed bad";
       els.pushedIcon.textContent = "✕";
@@ -3427,7 +3369,7 @@ function typeShow(u, k) {
 }
 
 /* And put the DOM back the way markdown left it, so nothing downstream -- the
-   address marker, the annotation layer, an export -- ever sees the scaffolding. */
+   address marker, the annotation layer, a copy -- ever sees the scaffolding. */
 function typeUndress(u) {
   if (u.atom) { u.atom.style.visibility = u.was || ""; return; }
   if (!u.span || !u.span.parentNode) return;
@@ -4918,7 +4860,7 @@ function postEnd(body) {
       var rec = got.session || {};
       if (got.sent) boundTo = { id: got.sent.id, name: got.sent.name, at: Date.now() };
       paintHeader(Object.assign({}, headerState, { ended: rec.ended || "now" }));
-      if (got.push) paintBanner(got.push, null, null);
+      if (got.push) paintBanner(got.push, null);
     } else {
       undo((got && got.error) || "no answer");
     }
@@ -7650,17 +7592,6 @@ document.getElementById("btn-theme").onclick = function () {
   if (window.Typeface) window.Typeface.theme("next");
 };
 document.getElementById("btn-print").onclick = function () { window.print(); };
-/* HOW MUCH IS ON THE LIVE SURFACE, for the photograph: `shot.js` skips a blank
-   live board and keeps unsent working. Set here at the top level, because the
-   slate is mounted lazily. No writer is nothing written; a writer that cannot
-   answer is kept. */
-if (window.TutorShot) {
-  window.TutorShot.url = BASE + "/export/shot";
-  window.TutorShot.liveInk = function () {
-    if (!writer || !writer.strokes) return 0;
-    try { return writer.strokes(); } catch (e) { return 1; }
-  };
-}
 
 /* Three controls, one document, and none of them navigates this window. */
 els.pushedGet.onclick = function (e) { saveCopy(bannerKind, e.currentTarget); };
@@ -7688,7 +7619,6 @@ document.getElementById("btn-library").onclick = function () {
 document.addEventListener("keydown", function (e) {
   if (e.key === "Escape" && paperOpen) closeReader();
 });
-document.getElementById("btn-export").onclick = function () { doExport(); };
 document.getElementById("btn-export-hw").onclick = doExportHomework;
 /* WHAT JUST HAPPENED, read on the device that saw it. Built only when it is
    opened: the whole design of the buffer is that it costs nothing until then. */

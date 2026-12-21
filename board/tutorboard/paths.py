@@ -101,7 +101,7 @@ MODELS = (os.environ.get("TUTORBOARD_MODELS")
 # its entries too, since rewriting a file in place leaves its mtime alone.
 SESSION_WATCHED = ("cards", "turns.jsonl", "inbox/messages.jsonl", "state.json",
                    "session.json", "agent.json", "annotations", "slate", "push.json",
-                   "export.json", "hw.json")
+                   "hw.json")
 
 
 def same_dir(a, b):

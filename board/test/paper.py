@@ -144,8 +144,7 @@ with open(repo.state_path, "w", encoding="utf-8") as fh:
 HW_REL = os.path.join("chapters", "ch07-splitting", "build", "ch07-homework.pdf")
 FORMAL_REL = os.path.join("chapters", "ch07-splitting", "build",
                           "ch07-homework-formal.pdf")
-LESSON_REL = os.path.join("transcripts", "ch07-v3.pdf")
-for rel, pages in ((HW_REL, 3), (FORMAL_REL, 2), (LESSON_REL, 2)):
+for rel, pages in ((HW_REL, 3), (FORMAL_REL, 2)):
     full = os.path.join(COURSE, rel)
     os.makedirs(os.path.dirname(full), exist_ok=True)
     with open(full, "wb") as fh:
@@ -154,9 +153,6 @@ with open(os.path.join(repo.live, "hw.json"), "w", encoding="utf-8") as fh:
     json.dump({"ok": True, "at": 1757000000.0, "iso": "2026-09-08 11:00",
                "set": "ch07", "pdf": HW_REL, "formal_pdf": FORMAL_REL,
                "detail": "Output written"}, fh)
-with open(os.path.join(repo.live, "export.json"), "w", encoding="utf-8") as fh:
-    json.dump({"ok": True, "at": 1757000100.0, "iso": "2026-09-08 11:01",
-               "scope": "lesson", "pdf": LESSON_REL, "pages": 2}, fh)
 
 worker = TikzWorker(repo)
 hub = Hub(repo, worker)
@@ -176,7 +172,7 @@ print("\n-- whether a document exists is answered on every payload --")
 
 seen = lesson_state.load_papers(repo)
 check("the payload says which documents are on disk",
-      set(seen) == {"lesson", "homework", "homework-formal"})
+      set(seen) == {"homework", "homework-formal"})
 check("and names the write-up for its SET, not for its file",
       "ch07" in (seen.get("homework", {}).get("name") or ""))
 check("and names the formal turn-in copy as such, off the same record",
@@ -213,19 +209,19 @@ with open(repo.state_path, "w", encoding="utf-8") as fh:
 os.rename(os.path.join(repo.live, "hw.away"), os.path.join(repo.live, "hw.json"))
 
 # And a record pointing at nothing is not a document, however cheerful it is.
-with open(os.path.join(repo.live, "export.json"), "r", encoding="utf-8") as fh:
-    keep_export = fh.read()
-with open(os.path.join(repo.live, "export.json"), "w", encoding="utf-8") as fh:
-    json.dump({"ok": True, "at": 1.0, "pdf": "transcripts/never-made-v1.pdf"}, fh)
+with open(os.path.join(repo.live, "hw.json"), "r", encoding="utf-8") as fh:
+    keep_hw = fh.read()
+with open(os.path.join(repo.live, "hw.json"), "w", encoding="utf-8") as fh:
+    json.dump({"ok": True, "at": 1.0, "pdf": "chapters/never-made.pdf"}, fh)
 check("a record naming a PDF that was never written offers nothing",
-      "lesson" not in lesson_state.load_papers(repo))
-with open(os.path.join(repo.live, "export.json"), "w", encoding="utf-8") as fh:
-    fh.write(keep_export)
+      "homework" not in lesson_state.load_papers(repo))
+with open(os.path.join(repo.live, "hw.json"), "w", encoding="utf-8") as fh:
+    fh.write(keep_hw)
 
 # The payload the board actually sends.
 built = hub.build()
 check("and the board's own payload carries it", "papers" in built
-      and set(built["papers"]) == {"lesson", "homework", "homework-formal"})
+      and set(built["papers"]) == {"homework", "homework-formal"})
 
 
 # ---------------------------------------------------------------------------
@@ -233,8 +229,7 @@ check("and the board's own payload carries it", "papers" in built
 # ---------------------------------------------------------------------------
 print("\n-- taking it off the board --")
 
-for kind, want in (("homework", "ch07"), ("homework-formal", "turn-in"),
-                   ("lesson", "ch07-v3")):
+for kind, want in (("homework", "ch07"), ("homework-formal", "turn-in")):
     status, headers, body = get(PORT, "/download/" + kind)
     disp = headers.get("Content-Disposition", "")
     check("/download/%s comes back as a PDF" % kind,
@@ -303,22 +298,22 @@ if have_renderer:
           rebuilt.get("digest") != view.get("digest") and rebuilt.get("n") == 4)
 
     # And the cache does not grow without limit, nor evict the other document.
-    lesson_view = json.loads(get(PORT, "/view/lesson")[2].decode("utf-8"))
+    formal_here = json.loads(get(PORT, "/view/homework-formal")[2].decode("utf-8"))
     check("both documents can be held at once",
-          lesson_view.get("ok") and lesson_view.get("n") == 2)
+          formal_here.get("ok") and formal_here.get("n") == 2)
     check("the pages live in the shared cache, one directory per build, and "
           "nothing in the session",
-          os.path.isfile(os.path.join(paths.PAGES, lesson_view["digest"],
-                                      os.path.basename(lesson_view["pages"][0])))
+          os.path.isfile(os.path.join(paths.PAGES, formal_here["digest"],
+                                      os.path.basename(formal_here["pages"][0])))
           and not os.path.exists(os.path.join(repo.live, "paper")))
     # More builds than the cache keeps: the oldest go, the one in hand stays.
     for n in range(paper.CACHE_SETS + 3):
         os.makedirs(os.path.join(paths.PAGES, "%016x" % n))
-    paper._prune(lesson_view["digest"])
+    paper._prune(formal_here["digest"])
     digests = [d for d in os.listdir(paths.PAGES)
                if re.match(r"^[0-9a-f]{6,}$", d)]
     check("and the cache keeps a bounded number of page sets (%d)" % len(digests),
-          len(digests) <= paper.CACHE_SETS and lesson_view["digest"] in digests)
+          len(digests) <= paper.CACHE_SETS and formal_here["digest"] in digests)
 else:
     check("a machine with no page renderer says so rather than showing an "
           "empty panel",
@@ -396,15 +391,27 @@ sw = open(os.path.join(ROOT, "web", "sw.js"), encoding="utf-8").read()
 #    defect: it used to arrive only as a client-side invention, in the argument
 #    slot that belongs to `push.json`, and the next payload wiped it.
 check("the banner is fed the write-up's record off the payload",
-      re.search(r"paintSession\(state, data\.push, data\.agent, data\.export,\s*"
+      re.search(r"paintSession\(state, data\.push, data\.agent,\s*"
                 r"\(data\.hw && data\.hw\.build\)", js) is not None)
 check("and the compile hands its record to the write-up's slot, not to push's",
-      "paintBanner(null, null, rec)" in js
-      and "paintSession({}, rec, null, null)" not in js)
-check("and the banner is its own function, so an export no longer repaints the "
-      "sitting as a lecture",
-      "function paintBanner(push, exported, hwBuilt)" in js
+      "paintBanner(null, rec)" in js
       and not re.search(r"paintSession\(\{\}", js))
+check("and the banner is its own function, so a push does not repaint the "
+      "sitting as a lecture",
+      "function paintBanner(push, hwBuilt)" in js
+      and "data.export" not in js)
+# The lesson screenshot export is gone, not merely hidden.
+check("the menu offers only the write-up compile, not a lesson export",
+      'id="btn-export-hw"' in html
+      and not re.search(r'id="btn-export"', html)
+      and "function doExport(" not in js
+      and "/export/shot" not in js
+      and "TutorShot" not in js
+      and 'src="/static/shot.js"' not in html
+      and "shot.js" not in sw
+      and not os.path.exists(os.path.join(ROOT, "web", "shot.js"))
+      and not os.path.exists(os.path.join(ROOT, "tutorboard", "course",
+                                           "screenshot.py")))
 
 # 2. The buttons are enabled from the files, not from the record in the banner.
 check("whether a document exists comes from the payload's `papers`",
@@ -434,7 +441,7 @@ check("the way to every document is the library, from the menu",
       'id="btn-library"' in html and 'id="shelf"' not in html
       and "function openShelf(" not in js)
 check("which offers to make the one that is not there, so it is never a dead end",
-      "compile it now" in js and "export it now" in js)
+      "compile it now" in js and "export it now" not in js)
 
 # 4. Nothing navigates the board's own window. This is the older defect and it
 #    must stay fixed: in a standalone app there is no chrome to come back with.
@@ -483,7 +490,7 @@ def sw_answers(path):
     return path in shell or bool(runtime and re.match(runtime.group(1), path))
 
 
-for path in ("/download/lesson", "/download/homework", "/view/homework",
+for path in ("/download/homework", "/view/homework", "/view/homework-formal",
              "/paper/abc123-1.png"):
     check("the service worker never caches %s" % path, not sw_answers(path))
 check("and still caches the shell it exists for",

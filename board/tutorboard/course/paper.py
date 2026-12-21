@@ -28,9 +28,8 @@ from .. import paths, tex
 # homework set builds two PDFs from one source: the accessible reading copy
 # (`homework`) and the formal turn-in copy (`homework-formal`). Both are served,
 # because a write-up that can only be read but not handed in is half a write-up.
-KINDS = ("lesson", "homework", "homework-formal")
-_RECORD = {"lesson": "export.json", "homework": "hw.json",
-           "homework-formal": "hw.json"}
+KINDS = ("homework", "homework-formal")
+_RECORD = {"homework": "hw.json", "homework-formal": "hw.json"}
 
 # A little over an iPad Pro's reading column at 2x; wider buys nothing.
 PAGE_WIDTH = 1240
@@ -161,7 +160,6 @@ def describe(repo):
             "iso": time.strftime("%Y-%m-%d %H:%M", time.localtime(at)),
             "set": (rec.get("set") if kind in ("homework", "homework-formal")
                     else None),
-            "scope": rec.get("scope") if kind == "lesson" else None,
         }
     return out
 
@@ -255,12 +253,10 @@ def pages(repo, kind, width=PAGE_WIDTH):
 
 def _nothing_yet_detail(kind):
     """The sentence a reader gets when one of these is not built yet."""
-    if kind == "homework":
-        return "There is no compiled write-up PDF yet."
     if kind == "homework-formal":
         return ("There is no turn-in PDF yet. Compiling the write-up builds "
                 "both copies.")
-    return "There is no exported lesson PDF yet."
+    return "There is no compiled write-up PDF yet."
 
 
 def pages_of(repo, target, filename, tag, width=PAGE_WIDTH):

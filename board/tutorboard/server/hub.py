@@ -149,7 +149,6 @@ class Hub:
             "notes_sent": ink_sent,
             "uploads": uploads.load_uploads(repo),
             "push": state.load_push(repo),
-            "export": state.load_export(repo),
             # Which of the session's own documents exist now: its records and
             # a stat each (`state.load_papers`).
             "papers": state.load_papers(repo),

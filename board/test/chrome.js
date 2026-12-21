@@ -203,7 +203,7 @@ decl(draw, 'top') === null
     : fail('scrolling past the end of the menu scrolls the lesson underneath');
 
   // The CSS cap is the floor. The real figure is measured, because the stack
-  // the menu hangs from grows with its banners -- a save offer, an export
+  // the menu hangs from grows with its banners -- a save offer, a compile
   // result and the homework strip are all up at exactly the moment somebody
   // goes looking for the reload.
   /function placeMenu\(\)/.test(JS) && /getBoundingClientRect\(\)\.top/.test(JS)
@@ -225,6 +225,12 @@ decl(draw, 'top') === null
   /id="btn-reload"/.test(HTML)
     ? ok('reload the app is in the menu')
     : fail('there is no reload entry at all');
+
+  // The one export the board still makes is the write-up compile; the lesson
+  // screenshot export is gone, button and all.
+  /id="btn-export-hw"/.test(HTML) && !/id="btn-export"/.test(HTML)
+    ? ok('the menu compiles the write-up and offers no lesson screenshot export')
+    : fail('the menu export controls do not match the write-up compile alone');
 
   // --- AND IT HAS TO BE ABLE TO RECEIVE THE GESTURE ----------------------
   //

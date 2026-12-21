@@ -86,7 +86,7 @@
        anybody can hand to a professor.
 
        A BUTTON, NOT A LINK, and that is the fix rather than the styling. This
-       was `<a download href="/download/lesson">`, and in a standalone web app
+       was `<a download href="/download/homework">`, and in a standalone web app
        iOS ignores `download` and treats the tap as a navigation: the board is
        replaced by the PDF, with no chrome, no back button and no share sheet.
        Reported as "it just opens the document up, and I can't put it anywhere.
@@ -255,20 +255,15 @@
   <button id="btn-annot-pdf" title="upload a PDF into this session and write on it">✎  annotate a PDF</button>
   <button id="btn-print" title="print or save as PDF">⎙  print</button>
   <button id="btn-code" title="the command that codes this session from a terminal on your laptop">⌨  code on your laptop</button>
-  <!-- The lesson AS IT WAS READ -- the board's own pixels, photographed by the
-       device that drew them: "I want it as if it were a screenshot of the
-       entire iPad screen scrolled down over the whole tutoring session." -->
-  <button id="btn-export" title="this lesson as it looks on the glass — a numbered PDF kept in the repository">⇩  export this lesson</button>
   <!-- The written-up work is a document too, and it had no button: the only way
        to compile the thing an evening was actually spent writing was a terminal,
        which is the one thing this page exists to abolish. -->
   <button id="btn-export-hw" title="compile the problem set you are writing up, and keep it in the repository">⇩  export the written-up homework</button>
   <!-- AND EVERY DOCUMENT THIS WORKSPACE HAS WRITTEN, which is a different list
-       from the two above. Those are the two the BOARD makes -- the exported
-       lesson and the compiled write-up. This is the documents themselves,
-       grouped as documents rather than files. It is a page rather than a
-       panel because opening one must not touch the lesson somebody else is
-       mid-proof in. -->
+       from the compiled write-up above. That is the one document the BOARD
+       makes. This is the documents themselves, grouped as documents rather
+       than files. It is a page rather than a panel because opening one must
+       not touch the lesson somebody else is mid-proof in. -->
   <button id="btn-library" title="every document in this workspace">▤  library · documents</button>
   <!-- WHAT THE BOARD ACTUALLY DID, because a rendering fault cannot be reported
        in prose. Two of them have now been diagnosed from a sentence and one of
@@ -572,13 +567,6 @@
 <script src="/static/readerzoom.js"></script>
 <script src="/static/inkkeep.js"></script>
 <script src="/static/reader.js"></script>
-<!-- The lesson, photographed by the device that drew it. BEFORE board.js and
-     NOT deferred, like every other thing board.js talks to: a deferred script
-     runs after the document is parsed, which is after this classic one at the
-     end of the body -- so loaded that way it did not exist yet when board.js
-     handed it the way to ask how much is written on the live surface, and every
-     photograph ended with a page of blank paper. -->
-<script src="/static/shot.js"></script>
 <!-- The calculator. Before board.js, which wires its menu entry; math.js itself
      is fetched by calc.js the first time the panel opens. -->
 <script src="/static/calc-core.js"></script>

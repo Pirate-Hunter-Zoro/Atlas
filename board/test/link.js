@@ -1343,6 +1343,7 @@ if (es && window.Annotate) {
 // too."
 if (es) {
   var getLink = doc.getElementById('pushed-get');
+  var viewBtn = doc.getElementById('pushed-view');
   var hwBtn = doc.getElementById('btn-export-hw');
 
   getLink ? ok('the banner carries a way to take the document with you')
@@ -1376,18 +1377,23 @@ if (es) {
       : fail('a download is offered for a document that does not exist yet');
   }
 
-  // A failed export must not offer one. A .tex that would not compile is not a
-  // document, and handing over a broken one is worse than handing over nothing.
+  // THE LESSON SCREENSHOT EXPORT IS GONE: no button, no handler, and an old
+  // export record on the payload is not a document and does not raise a banner.
+  !doc.getElementById('btn-export') && hwBtn
+    ? ok('there is no lesson export button beside the write-up compile')
+    : fail('the menu still offers a lesson export');
   window.__render && window.__render();
   var b5 = { state: { course: 'G', session: 'lecture', mode: 'math' },
              cards: [], turns: [], messages: [], uploads: [], slate: [],
              push: null, agent: { agent: 'deepseek', state: 'listening' },
-             export: { ok: false, at: Date.now() / 1000, tex: 'transcripts/x.tex',
-                       detail: '! Undefined control sequence' } };
+             papers: {},
+             export: { ok: true, at: Date.now() / 1000,
+                       pdf: 'transcripts/galois-theory-v3.pdf',
+                       detail: '' } };
   es.onmessage({ data: JSON.stringify(b5) });
   getLink && getLink.hidden
-    ? ok('a failed export offers nothing to download')
-    : fail('the board offered a download for an export that did not compile');
+    ? ok('an export record on the payload offers nothing to download')
+    : fail('the board offered a download from a removed lesson export');
 
   // WHAT THE BUTTON IS ENABLED FROM IS THE FILE, NOT THE RECORD IN THE BANNER.
   //
@@ -1395,33 +1401,6 @@ if (es) {
   // board's answer to "which documents are on disk", checked on every payload.
   // Those are different questions, and conflating them made a `.tex` that
   // failed to compile and a PDF sitting in the repository look the same here.
-  var lessonDoc = { name: 'Galois-Theory-v3.pdf', at: 1757000000,
-                    size: 12345, iso: '2026-09-08 11:01', scope: 'lesson' };
-  var b6 = { state: { course: 'G', session: 'lecture', mode: 'math' },
-             cards: [], turns: [], messages: [], uploads: [], slate: [],
-             push: null, agent: { agent: 'deepseek', state: 'listening' },
-             papers: { lesson: lessonDoc },
-             export: { ok: true, at: Date.now() / 1000,
-                       pdf: 'transcripts/galois-theory-v3.pdf',
-                       tex: 'transcripts/galois-theory-v3.tex', detail: '' } };
-  es.onmessage({ data: JSON.stringify(b6) });
-  if (getLink && !getLink.hidden)
-    ok('and an export that compiled offers the lesson to be saved');
-  else fail('a compiled export offers nothing to save');
-
-  var viewBtn = doc.getElementById('pushed-view');
-  viewBtn && !viewBtn.hidden
-    ? ok('and offers to READ it, which the share sheet is not')
-    : fail('there is no way to look at the document from the banner');
-
-  // WHICH document it will fetch is still the thing being tested -- it just
-  // lives in a variable now rather than in an attribute the browser can follow.
-  // The client names a KIND and the server resolves it; a query parameter
-  // carrying a path would be a directory traversal waiting to be written.
-  var handing = window.__bannerKind && window.__bannerKind();
-  handing === 'lesson'
-    ? ok('and it is aimed at the lesson, by kind and not by path')
-    : fail('the control is aimed at ' + handing + ' rather than the lesson');
 
   // ------------------------------------------------------------------------
   // THE DEFECT ITSELF: THE BUTTON THAT LIVED FOR ONE PAYLOAD.
@@ -1447,7 +1426,7 @@ if (es) {
       state: { course: 'G', chapter: 'Ch 7', session: 'homework' },
       cards: [], turns: [], messages: [], uploads: [], slate: [],
       agent: { agent: 'deepseek', state: 'listening' },
-      papers: { lesson: lessonDoc, homework: hwDoc },
+      papers: { homework: hwDoc },
       hw: { name: 'ch07', rel: 'homework/ch07.tex', problems: [], sets: ['ch07'],
             total: 0, written: 0,
             build: { ok: true, at: 1757000200, iso: '2026-09-08 11:04',
@@ -1493,9 +1472,9 @@ if (es) {
   //
   // THE PANEL THAT USED TO ANSWER THIS IS GONE, and that is the assertion
   // rather than the deletion. The \u22ef menu carried a documents panel listing
-  // exactly two -- the last lesson exported and the last write-up compiled, off
-  // the payload's `papers`: a record of the last thing BUILT, not an inventory.
-  // The way to every document is the library, one tap away in the same menu.
+  // the last write-up compiled, off the payload's `papers`: a record of the
+  // last thing BUILT, not an inventory. The way to every document is the
+  // library, one tap away in the same menu.
   doc.getElementById('pushed-close').onclick();
   !doc.getElementById('btn-papers') && !doc.getElementById('papers')
     ? ok('the two-document panel is gone from the menu')
@@ -1535,7 +1514,7 @@ if (es) {
   var named = window.__nameFrom && window.__nameFrom(
     { headers: { get: function () {
         return 'attachment; filename="Galois-Theory-ch07-homework.pdf"'; } } },
-    'lesson.pdf');
+    'homework.pdf');
   named === 'Galois-Theory-ch07-homework.pdf'
     ? ok('and takes the name off the response, which is where the course is known')
     : fail('the board named the file itself: ' + named);
@@ -1583,7 +1562,8 @@ if (es) {
       }
       return el;
     };
-    var got = { blob: { size: 12 }, name: 'Galois-Theory-v3.pdf', file: null };
+    var got = { blob: { size: 12 }, name: 'Galois-Theory-ch07-homework.pdf',
+                file: null };
     /* Stubbed for all three cases, not just the one that needs it: jsdom has no
        blob URLs, and a route that reaches for one when it should not must report
        a failure rather than take the suite down with it. */
@@ -1598,7 +1578,7 @@ if (es) {
     window.navigator.canShare = function () { return true; };
     window.navigator.share = function (o) { shared = o; return Promise.resolve(); };
     got.file = { name: got.name, type: 'application/pdf' };
-    window.__shareIt(got, 'lesson');
+    window.__shareIt(got, 'homework');
     shared && shared.files && shared.files[0] === got.file
       ? ok('the document is handed to the share sheet as a file')
       : fail('the share sheet was not offered the file: ' + JSON.stringify(shared));
@@ -1613,11 +1593,11 @@ if (es) {
     window.navigator.standalone = true;
     opened = []; clicked = [];
     var blew = tried(function () {
-      window.__saveBlob(got, 'lesson', function () {});
+      window.__saveBlob(got, 'homework', function () {});
     });
     if (blew) fail('handing the document over threw: ' + blew.message);
     opened.length === 1 && opened[0].target === '_blank'
-      && opened[0].url === '/download/lesson'
+      && opened[0].url === '/download/homework'
       ? ok('with no share sheet, the installed app hands it to a new context')
       : fail('the fallback did ' + JSON.stringify({ opened: opened, clicked: clicked })
              + ' — in a standalone app anything in place is a dead end');
@@ -1628,7 +1608,7 @@ if (es) {
     // 3. An ordinary tab: `download` works there and saves without navigating.
     window.navigator.standalone = false;
     opened = []; clicked = [];
-    window.__saveBlob(got, 'lesson', function () {});
+    window.__saveBlob(got, 'homework', function () {});
     clicked.length === 1 && clicked[0].download === got.name && opened.length === 0
       ? ok('in a tab it saves through a download, without navigating either')
       : fail('the tab route did ' + JSON.stringify({ opened: opened, clicked: clicked }));

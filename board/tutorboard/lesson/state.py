@@ -261,13 +261,3 @@ def load_push(repo):
             return json.load(fh)
     except (OSError, ValueError):
         return None
-
-
-def load_export(repo):
-    """The outcome of the last export, kept in a file so it survives the
-    payload that lands when it finishes."""
-    try:
-        with open(os.path.join(repo.live, "export.json"), "r", encoding="utf-8") as fh:
-            return json.load(fh)
-    except (OSError, ValueError):
-        return None

@@ -300,8 +300,6 @@ existing tree gets a `doc.json` written in place, so its ids hold.
   sheet preselects Random lessons. Ink it, and "Keep a marked copy" writes `<name>-marked.pdf`
   beside it (`course/burn.py`), with the ink drawn before and after a bind. Filing the upload
   re-keys its ink.
-- **Export.** The session export is a screenshot of the scrolled board, wrapped in a PDF
-  (`web/shot.js`, `course/screenshot.py`).
 
 ## The web client
 

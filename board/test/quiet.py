@@ -178,7 +178,7 @@ try:
           and "no 'origin' remote" in (record.get("detail") or ""), record)
     js = open(os.path.join(ROOT, "web", "board.js"), encoding="utf-8").read()
     check("the board paints the End's push record from the reply",
-          "if (got.push) paintBanner(got.push, null, null);" in js)
+          "if (got.push) paintBanner(got.push, null);" in js)
 
     # ---- the save button: an explicit push commits TUTOR.md alone -----------
     sid3 = sessions.new(base=base)["id"]

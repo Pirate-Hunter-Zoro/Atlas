@@ -4,20 +4,19 @@ A download puts a built document on the iPad (Files, mail); `/view/<kind>`
 reads one on the board as PNG pages, because iOS shows a PDF in a frame as
 one unscrollable page (`course/paper.py`).
 
-The constraint: the client never names a path. It names a kind (the lesson,
-the written-up homework) or an id, resolved through what discovery found:
-`export.json` and `hw.json` for built documents, `library.readable` for the
-rest. A session reads a document in the subject the board names
-(`?subject=`) or its stored `doc` names, when that is not its own
-(`routes.doc_repo`).
+The constraint: the client never names a path. It names a kind (the
+written-up homework) or an id, resolved through what discovery found:
+`hw.json` for built documents, `library.readable` for the rest. A session
+reads a document in the subject the board names (`?subject=`) or its stored
+`doc` names, when that is not its own (`routes.doc_repo`).
 
 WHERE EACH IS SERVED (`handler.UNPREFIXED` is the table that serves them):
 
-    session   under `/s/<id>/` only: GET /download/lesson  /download/homework
-              /download/homework-formal  /view/lesson  /view/homework
+    session   under `/s/<id>/` only: GET /download/homework
+              /download/homework-formal  /view/homework
               /view/homework-formal  /view/doc/<id>
               /marked/<kind>/<name>, a marked copy `/annotate/burn` kept
-              beside the PDF of `homework`, `lesson` or `doc/<id>`
+              beside the PDF of `homework` or `doc/<id>`
     both      GET /paper/<digest>-<n>.png: one page cache for every session
               and subject (`paths.PAGES`), so it is answered here under
               `/s/<id>/` and by the handler's `paper` class unprefixed
@@ -41,15 +40,14 @@ def _inked(repo, got, ident):
     return got
 
 def get(h, repo, path):
-    if path in ("/download/lesson", "/download/homework",
-                "/download/homework-formal"):
+    if path in ("/download/homework", "/download/homework-formal"):
         kind = path.rsplit("/", 1)[1]
         target, filename = paper.resolve(repo, kind)
         if not target:
             return h.send_bytes(_nothing_yet(kind), "text/plain", status=404)
         return h.send_file(target, download=filename)
 
-    if path in ("/view/lesson", "/view/homework", "/view/homework-formal"):
+    if path in ("/view/homework", "/view/homework-formal"):
         # Rendering behind a GET: idempotent, and cached on the PDF's mtime.
         kind = path.rsplit("/", 1)[1]
         return h.send_json(_inked(repo, paper.pages(repo, kind), kind))
@@ -90,11 +88,8 @@ def get(h, repo, path):
 
 
 def _nothing_yet(kind):
-    if kind == "homework":
-        return (b"There is no compiled homework PDF yet. Build it first "
-                b"(the menu: export the written-up homework).")
     if kind == "homework-formal":
         return (b"There is no turn-in PDF yet. Compiling the write-up builds "
                 b"both copies (the menu: export the written-up homework).")
-    return (b"There is no exported lesson PDF yet. Export it first "
-            b"(the menu: export this lesson).")
+    return (b"There is no compiled homework PDF yet. Build it first "
+            b"(the menu: export the written-up homework).")

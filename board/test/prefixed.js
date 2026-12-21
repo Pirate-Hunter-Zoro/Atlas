@@ -164,10 +164,6 @@ function strays(asked, prefix) {
          + board.asked.length + ' requests)')
     : fail('requests outside the session: ' + stray.join(' '));
 
-  w.TutorShot && w.TutorShot.url === '/s/A/export/shot'
-    ? ok('the screenshot export posts to /s/A/export/shot')
-    : fail('the screenshot export posts to ' + (w.TutorShot && w.TutorShot.url));
-
   // Per-session memory: what the board writes to this device names the session.
   const keys = [];
   for (let i = 0; i < w.localStorage.length; i++) keys.push(w.localStorage.key(i));
@@ -240,7 +236,7 @@ function strays(asked, prefix) {
   // Every session route is fetched through the page's prefix. A bare literal
   // is allowed only for the cross-subject routes the server answers unprefixed.
   const CROSS = /^\/(atlas\.json|sw\.js|subjects\.json|subjects\/new|subject\/delete|session\/delete|sessions\.json|client-error)\b/;
-  for (const f of ['board.js', 'slate.js', 'slate-core.js', 'inkkeep.js', 'shot.js',
+  for (const f of ['board.js', 'slate.js', 'slate-core.js', 'inkkeep.js',
                    'library.js']) {
     const src = fs.readFileSync(path.join(WEB, f), 'utf8');
     const bare = [];
