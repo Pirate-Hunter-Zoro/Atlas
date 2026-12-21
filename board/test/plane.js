@@ -1328,9 +1328,9 @@ const heelSwipe = (id, x, y, dx, dy) => {
   //
   // A session whose view is `slate`: the full slate is the whole of it, and
   // it never sends. Two pages written there survive a reload. End asks how it
-  // ends -- keep the pages, transcribe them, or (unbound) keep it unfiled --
-  // and puts every page's picture on disk before it ends the session. "Save
-  // to…" binds it without ending it; "Give to the tutor" hands it over.
+  // ends -- keep the pages, or (unbound) keep it unfiled -- and puts every
+  // page's picture on disk before it ends the session. "Save to…" binds it
+  // without ending it; "Give to the tutor" hands it over.
   {
     const check = (m, c, d) => (c ? ok(m) : fail(m + (d ? ': ' + d : '')));
     const SID = '20261009-150000';
@@ -1479,27 +1479,29 @@ const heelSwipe = (id, x, y, dx, dy) => {
     end.click();
     await sleep(20);
     const endPanel = d2.getElementById('canvas-end');
-    check('End asks how it ends, posting nothing: keep the pages, transcribe, '
-          + 'and (bound) no "keep it unfiled"',
+    check('End asks how it ends, posting nothing: keep the pages only, no "End and '
+          + 'transcribe" and no "keep it unfiled" while bound',
           !endPanel.hidden && !posts.some((p) => p.url === B + '/end')
           && endPanel.querySelector('[data-end="keep"]')
-          && endPanel.querySelector('[data-end="transcribe"]')
+          && !endPanel.querySelector('[data-end="transcribe"]')
           && d2.getElementById('canvas-end-unfiled').hidden);
-    endPanel.querySelector('[data-end="transcribe"]').click();
+    endPanel.querySelector('[data-end="keep"]').click();
     await sleep(200);
     const ended = posts.findIndex((p) => p.url === B + '/end');
     const pictures = posts.slice(0, ended < 0 ? posts.length : ended)
       .filter((p) => p.url === B + '/slate/save' && p.body.png).map((p) => p.body.page)
       .sort();
-    check('"End and transcribe" puts every page\'s picture on disk, then ends asking for it',
+    check('"End, keep the pages" puts every page\'s picture on disk, then ends with no '
+          + 'transcribe key',
           ended >= 0 && JSON.stringify(pictures) === '[1,2]'
-          && posts[ended].body.transcribe === true, JSON.stringify(posts.map((p) => p.url)));
-    check('and says the transcript is being written', /notes\.md/.test(end.textContent)
-          && end.disabled);
+          && !('transcribe' in posts[ended].body) && !posts[ended].body.subject,
+          JSON.stringify(posts.map((p) => p.url)));
+    check('and says where the pages are',
+          /pages are in Galois Theory/.test(end.textContent) && end.disabled);
     w2.close();
     w3.close();
 
-    // Bound, "End, keep the pages" ends at once with no transcript.
+    // Bound, "End, keep the pages" ends at once with no turn.
     {
       const wk = mount(B + '/slate/state', false, { subject: 'courses/Galois-Theory',
                                                      course: 'Galois Theory' });
@@ -1509,8 +1511,8 @@ const heelSwipe = (id, x, y, dx, dy) => {
       wk.document.querySelector('#canvas-end [data-end="keep"]').click();
       await sleep(120);
       const e = posts.filter((p) => p.url === B + '/end');
-      check('bound, "End, keep the pages" ends it asking for no transcript',
-            e.length === 1 && e[0].body.transcribe === false && !e[0].body.subject
+      check('bound, "End, keep the pages" ends it with no subject and no transcribe key',
+            e.length === 1 && !('transcribe' in e[0].body) && !e[0].body.subject
             && /pages are in Galois Theory/.test(wk.document.getElementById('notes-end').textContent),
             JSON.stringify(e));
       wk.close();
@@ -1520,7 +1522,7 @@ const heelSwipe = (id, x, y, dx, dy) => {
     const tapEnd = async (dd, how) => {
       dd.getElementById('notes-end').click();
       await sleep(20);
-      dd.querySelector('#canvas-end [data-end="' + (how || 'transcribe') + '"]').click();
+      dd.querySelector('#canvas-end [data-end="' + (how || 'keep') + '"]').click();
       await sleep(60);
     };
     const w4 = mount(B + '/slate/state', false, { subject: null });
@@ -1531,7 +1533,7 @@ const heelSwipe = (id, x, y, dx, dy) => {
     await sleep(20);
     check('bound to nothing, End also offers "Keep it unfiled"',
           !d4.getElementById('canvas-end-unfiled').hidden);
-    d4.querySelector('#canvas-end [data-end="transcribe"]').click();
+    d4.querySelector('#canvas-end [data-end="keep"]').click();
     await sleep(60);
     const panel = d4.getElementById('notes-send');
     const rows4 = Array.from(d4.querySelectorAll('#notes-send-list button'));
@@ -1552,9 +1554,9 @@ const heelSwipe = (id, x, y, dx, dy) => {
     await sleep(200);
     const sentEnd = posts.filter((p) => p.url === B + '/end');
     check('a tap ends it into that subject, and taps while it is asked post nothing',
-          sentEnd.length === 1 && sentEnd[0].body.transcribe === true
+          sentEnd.length === 1 && !('transcribe' in sentEnd[0].body)
           && sentEnd[0].body.subject === 'courses/Galois-Theory' && panel.hidden
-          && /notes\.md in Galois Theory/.test(d4.getElementById('notes-end').textContent),
+          && /pages are in Galois Theory/.test(d4.getElementById('notes-end').textContent),
           JSON.stringify(sentEnd));
     w4.close();
 
@@ -1572,7 +1574,7 @@ const heelSwipe = (id, x, y, dx, dy) => {
     check('then makes it and ends the canvas into it, keeping the pages',
           made5.length === 1 && made5[0].body.name === 'Reading'
           && end5.length === 1 && end5[0].body.subject === 'projects/Reading'
-          && end5[0].body.transcribe === false,
+          && !('transcribe' in end5[0].body),
           JSON.stringify(posts.map((p) => p.url)));
     w5.close();
 
@@ -1584,8 +1586,8 @@ const heelSwipe = (id, x, y, dx, dy) => {
     d6.getElementById('notes-send-skip').click();
     await sleep(200);
     const end6 = posts.filter((p) => p.url === B + '/end');
-    check('"keep it unfiled" ends it bound to nothing, asking for no transcript',
-          end6.length === 1 && !end6[0].body.subject && end6[0].body.transcribe === false,
+    check('"keep it unfiled" ends it bound to nothing, sending no transcribe key',
+          end6.length === 1 && !end6[0].body.subject && !('transcribe' in end6[0].body),
           JSON.stringify(end6));
     w6.close();
 

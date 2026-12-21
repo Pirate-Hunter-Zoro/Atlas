@@ -32,8 +32,8 @@ var writer = window.Slate.create({ root: document.getElementById("slate"),
 /* A CANVAS is a session whose view is `slate`: this page is the whole of it,
    written on with no tutor. It never sends (`writer.sendable(false)`); it is
    filed with "Save to…", handed over whole with "Give to the tutor", kept as
-   a PDF or a PNG from the menu, and ended in one of three ways. What is owed
-   to the disk goes first, every time. */
+   a PDF or a PNG from the menu, and ended by keeping its pages or leaving
+   them unfiled. What is owed to the disk goes first, every time. */
 var endBtn = document.getElementById("notes-end");
 var saveBtn = document.getElementById("canvas-save");
 var giveBtn = document.getElementById("canvas-give");
@@ -198,10 +198,9 @@ function unheld() {
   if (!giving && !binding && wait.test(endBtn.textContent)) endBtn.textContent = "End";
 }
 
-/* END: the three ways a canvas ends. Bound, "End, keep the pages" and "End
-   and transcribe" end it at once; bound to nothing, each first asks where
-   the pages go. "Keep it unfiled" is offered only while it is bound to
-   nothing.
+/* END: the two ways a canvas ends. Bound, "End, keep the pages" ends it at
+   once; bound to nothing, it first asks where the pages go. "Keep it unfiled"
+   is offered only while it is bound to nothing.
    A Save to… still held, on a canvas bound to nothing (or to the subject it
    names), is not waited for: End names that subject, so the canvas ends
    there whichever of the two the board takes first, and a bind that never
@@ -223,11 +222,10 @@ function openEnd() {
 
 function endAs(how) {
   endPanel.hidden = true;
-  if (how === "unfiled") { finishEnd({ transcribe: false }); return; }
-  var transcribe = how === "transcribe";
-  if (notesState.subject) { finishEnd({ transcribe: transcribe }); return; }
-  if (binding) { finishEnd({ subject: binding, transcribe: transcribe }); return; }
-  openSend(transcribe ? "transcribe" : "keep");
+  if (how === "unfiled") { finishEnd({}); return; }
+  if (notesState.subject) { finishEnd({}); return; }
+  if (binding) { finishEnd({ subject: binding }); return; }
+  openSend("keep");
 }
 
 /* POST /end with `body`, once the pages are on disk. Refused, the canvas
@@ -262,9 +260,8 @@ function finishEnd(body) {
     }
     if (sendPanel) sendPanel.hidden = true;
     saveBtn.hidden = true;
-    endBtn.textContent = body.transcribe === false
-      ? (where ? "ended: the pages are in " + where : "ended: the pages stay in this session")
-      : "ended: the tutor is transcribing it into notes.md" + (where ? " in " + where : "");
+    endBtn.textContent = where
+      ? "ended: the pages are in " + where : "ended: the pages stay in this session";
     unheld();
   }).catch(function (e) {
     var why = (e && e.message) || "the board did not answer";
@@ -346,10 +343,10 @@ if (endBtn) {
 
 /* WHERE THE CANVAS GOES: the one picker order (Random lessons, the
    catch-all, first; then Recent; then every course, then every project, from
-   /subjects.json and /sessions.json), and a new one. `sendMode` is what a tap does: "bind" (Save to…),
-   or "keep" / "transcribe", which end it there. Ending, it closes on "keep
-   it unfiled", which ends it with no turn and leaves the pages in the
-   session. */
+   /subjects.json and /sessions.json), and a new one. `sendMode` is what a tap
+   does: "bind" (Save to…) or "keep", which ends it there. Ending, it closes
+   on "keep it unfiled", which ends it with no turn and leaves the pages in
+   the session. */
 var sendPanel = document.getElementById("notes-send");
 var sendList = document.getElementById("notes-send-list");
 var sendForm = document.getElementById("notes-send-form");
@@ -357,15 +354,13 @@ var sendName = document.getElementById("notes-send-name");
 var sendMaking = null;
 var sendOpened = 0;           /* bumped each time the panel opens */
 var making = "";              /* the name a /subjects/new is held for, or "" */
-var sendMode = "transcribe";
+var sendMode = "keep";
 var RECENT = 4;
 var SEND_HEAD = {
   bind: "Save this canvas to a course or project",
-  keep: "Keep the pages in a course or project, then end",
-  transcribe: "Transcribe the pages into a course or project, then end"
+  keep: "Keep the pages in a course or project, then end"
 };
-var SEND_GO = { bind: "make it and save there", keep: "make it, keep them there and end",
-                transcribe: "make it, transcribe them there and end" };
+var SEND_GO = { bind: "make it and save there", keep: "make it, keep them there and end" };
 
 function sendSaid(text) { document.getElementById("notes-send-said").textContent = text || ""; }
 
@@ -399,7 +394,7 @@ function nameOf(id) {
 function chosen(id) {
   if (sendMode === "bind") { bindTo(id); return; }
   sendSaid("sending…");
-  finishEnd({ subject: id, transcribe: sendMode === "transcribe" });
+  finishEnd({ subject: id });
 }
 
 /* THE LIST IS NEVER BLANK WHILE IT IS ASKED FOR. The last /subjects.json
@@ -505,7 +500,7 @@ function paintSend() {
 
 function openSend(mode) {
   sendOpened++;
-  sendMode = mode || "transcribe";
+  sendMode = mode || "keep";
   sendMaking = null;
   bindArmed = null;
   sendForm.hidden = true;
@@ -576,7 +571,7 @@ if (sendPanel) {
     });
   };
   document.getElementById("notes-send-skip").onclick = function () {
-    finishEnd({ transcribe: false });
+    finishEnd({});
   };
   document.getElementById("notes-send-back").onclick = function () { sendPanel.hidden = true; };
 }

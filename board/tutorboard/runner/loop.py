@@ -8,11 +8,10 @@ a server dying mid-turn loses nothing.
 """
 
 import os
-import shlex
 import threading
 import time
 
-from tutorboard import brief, limits, seeing, subjects
+from tutorboard import brief, limits, seeing
 from tutorboard.agents import recipes, usage
 from tutorboard.lesson import cards as lesson_cards, git as lesson_git
 from tutorboard.net import egress
@@ -277,51 +276,4 @@ def wrap_up(ctx, sent=None):
         log.write("!! the wrap-up failed: %s\n" % exc)
     daemon.agent_state(ctx.live, state="listening", turn_pid=None)
     return wrote, why
-
-
-def notes_up(ctx, pages, title, subject):
-    """The End turn of a notes canvas: bind if unbound (to Random lessons,
-    `subjects.SCRATCH`, unless the pages plainly belong elsewhere), transcribe `pages`
-    into `docs/<slug>/notes.md` (`board writeup new --md`).
-    `(ok, why)`. No brief or recap: the pages are the whole session."""
-    log, logpath = ctx.log, ctx.logpath
-    ctx.cfg, ctx.spec = recipes.load_config(), recipes.spec()
-    why_not = recipes.ready()
-    if why_not:
-        log.write("\n=== %s notes ===\n!! no transcript was attempted: %s\n"
-                  % (time.strftime("%H:%M:%S"), why_not))
-        return False, why_not
-    daemon.agent_state(ctx.live, state="wrapping up")
-    log.write("\n=== %s notes ===\n" % time.strftime("%H:%M:%S"))
-    # The title reaches a shell command in the prompt, so it goes in as one
-    # already-quoted argument; a title with `$(...)` or backticks stays text.
-    said_title = " ".join(str(title or "Notes").split()) or "Notes"
-    prompt = prompts.NOTES_PROMPT % {
-        "pages": "\n".join("- page %d: %s" % (i, p)
-                           for i, p in enumerate(pages, start=1)),
-        "title": said_title.replace('"', "'"),
-        "title_arg": shlex.quote(said_title),
-        "subject": subject or "no course or project yet",
-        "scratch": subjects.SCRATCH}
-    cmd = recipes.argv(prompt, ctx.spec)
-    mark = os.path.getsize(logpath) if os.path.exists(logpath) else 0
-    why = None
-    try:
-        rc, timed_out = turn.run_turn(
-            cmd, ctx.cwd, log, ctx.cfg.get("doing_timeout", 3600),
-            env=turn.turn_environment(ctx.spec, base=ctx.env), on_start=ctx.on_start)
-        usage.record_cost(ctx.live, log, ctx.turns + 1, True,
-                          usage.read_turn_usage(logpath, mark, ctx.spec))
-        said = usage.turn_output(logpath, mark)
-        failed = rc != 0 and ("timed out" if timed_out else "exit %d" % rc)
-        if failed:
-            why = usage.failure_reason(said, failed)
-            log.write("!! the notes turn failed (%s)\n" % why)
-        else:
-            log.write("notes transcribed\n")
-    except OSError as exc:
-        why = str(exc)
-        log.write("!! the notes turn failed: %s\n" % exc)
-    daemon.agent_state(ctx.live, state="listening", turn_pid=None)
-    return why is None, why
 

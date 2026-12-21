@@ -17,15 +17,14 @@ TUTOR.md with `board memo`.
   3. `/canvas.pdf` starts `%PDF-` and has one page per inked page.
   4. `/give` writes one `[canvas]` line listing pages 1..N and queues one
      turn; an empty canvas is 400, a session that is no canvas is 400.
-  5. End `{transcribe: false}` on a taught canvas commits the filed pages and
-     runs the wrap-up, which writes TUTOR.md (`_wrap`); on an untaught one it
-     queues nothing and commits `docs/<slug>/notes.md` with
-     `handwritten/page-*.png`; a page erased after filing loses its picture
-     and its section of notes.md, and a stored `canvas.dir` not this
-     session's is not written into; with no subject and no transcription it
-     commits nothing. `/give` on an ended canvas reopens it and wakes one turn; that
-     canvas ended from its board (no `transcribe`) gets its wrap-up and no
-     transcription.
+  5. End on a taught canvas commits the filed pages and runs the wrap-up,
+     which writes TUTOR.md (`_wrap`); on an untaught one it queues nothing
+     and commits `docs/<slug>/notes.md` with `handwritten/page-*.png`; a page
+     erased after filing loses its picture and its section of notes.md, and a
+     stored `canvas.dir` not this session's is not written into; with no
+     subject it commits nothing. A removed `transcribe` option in `POST /end`
+     is ignored and never stored. `/give` on an ended canvas reopens it and
+     wakes one turn; that canvas ended from its board gets its wrap-up.
   6. The brief of a canvas names its pages and `board slate --all`.
 """
 
@@ -95,8 +94,6 @@ def run(args, stdin=""):
 if "This session is ending now" in prompt:
     rec["kind"] = "wrapup"
     rec["memo"] = run(["memo", "Done recently"], "- read a canvas of handwriting\n")
-elif "This notes session is ending now" in prompt:
-    rec["kind"] = "notes"
 else:
     rec["kind"] = "turn"
     rec["pages"] = re.findall(r"page (\d+): (\S+)", prompt)
@@ -352,19 +349,19 @@ try:
     until(lambda: os.listdir(os.path.join(atlas, "sessions", sid, "cards")), 30)
 
     # -----------------------------------------------------------------------
-    # 5. End, three ways
+    # 5. End: keep the pages, or stay unfiled
     # -----------------------------------------------------------------------
     until(lambda: not server.js("/health")[1].get("turns", {}).get("running"), 60)
     before = head()
-    status, got = server.js("/s/%s/end" % sid, {"transcribe": False})
+    status, got = server.js("/s/%s/end" % sid, {})
     check("End on a taught canvas, keeping the pages, queues its wrap-up",
           status == 200 and got.get("wrapup") is True, got)
     until(lambda: calls(sid, "wrapup"), 60)
     until(lambda: "courses/Random/TUTOR.md" in committed_since(before), 60)
     check("_wrap on a canvas with cards writes TUTOR.md, and it is committed",
           "read a canvas of handwriting" in open(os.path.join(random_dir, "TUTOR.md")).read()
-          and "courses/Random/TUTOR.md" in committed_since(before)
-          and not calls(sid, "notes"), committed_since(before))
+          and "courses/Random/TUTOR.md" in committed_since(before),
+          committed_since(before))
     check("End commits the filed pages, notes.md and doc.json",
           {"courses/Random/docs/canvas-2026-10-24/notes.md",
            "courses/Random/docs/canvas-2026-10-24/doc.json",
@@ -375,17 +372,22 @@ try:
     s2 = server.js("/sessions/new", {"view": "slate", "title": "Lecture 9"})[1]["id"]
     write_pages(server, s2, 2)
     before = head()
-    status, got = server.js("/s/%s/end" % s2, {"subject": "courses/Random",
-                                               "transcribe": False})
+    status, got = server.js("/s/%s/end" % s2, {"subject": "courses/Random"})
     time.sleep(1.5)
-    check("End {subject, transcribe: false} queues nothing",
+    check("End {subject} queues nothing",
           status == 200 and got.get("wrapup") is False and not calls(s2)
-          and not waking(s2), got)
+          and not waking(s2)
+          and "transcribe" not in (sessions.get(s2, atlas) or {}), got)
     check("and commits docs/<slug>/notes.md with handwritten/page-*.png",
           {"courses/Random/docs/lecture-9/notes.md",
            "courses/Random/docs/lecture-9/handwritten/page-01.png",
            "courses/Random/docs/lecture-9/handwritten/page-02.png"}
           <= set(committed_since(before)), committed_since(before))
+    status, got = server.js("/s/%s/end" % s2, {"transcribe": True})
+    time.sleep(1.0)
+    check("a removed `transcribe` option in POST /end is ignored: no turn, nothing stored",
+          status == 200 and got.get("wrapup") is False and not calls(s2)
+          and "transcribe" not in (sessions.get(s2, atlas) or {}), got)
 
     # A page erased after "Save to": its picture and its section of
     # notes.md go, and End commits neither.
@@ -401,7 +403,7 @@ try:
     server.js("/s/%s/slate/save" % s4, {"page": 3, "w": 800, "h": 600,
                                          "png": PNG, "strokes": []})
     before = head()
-    status, got = server.js("/s/%s/end" % s4, {"transcribe": False})
+    status, got = server.js("/s/%s/end" % s4, {})
     kept = open(e_notes).read()
     check("a page erased after filing loses its picture at End",
           status == 200 and sorted(os.listdir(os.path.join(e_dir, "handwritten")))
@@ -438,12 +440,13 @@ try:
     s3 = server.js("/sessions/new", {"view": "slate", "title": "Loose"})[1]["id"]
     write_pages(server, s3, 2)
     before = head()
-    status, got = server.js("/s/%s/end" % s3, {"transcribe": False})
+    status, got = server.js("/s/%s/end" % s3, {})
     time.sleep(1.5)
-    check("End with no subject and no transcription commits nothing and queues nothing",
+    check("End with no subject commits nothing and queues nothing",
           status == 200 and got.get("wrapup") is False and head() == before
           and not calls(s3)
-          and len(sessions.slate_pages(s3, atlas)) == 2, got)
+          and len(sessions.slate_pages(s3, atlas)) == 2
+          and "transcribe" not in (sessions.get(s3, atlas) or {}), got)
 
     # Given days later: an ended canvas reopens and wakes one turn.
     status, got = server.js("/s/%s/give" % s3, {})
@@ -453,16 +456,16 @@ try:
     until(lambda: calls(s3, "turn"), 60)
     check("one turn ran", len(calls(s3, "turn")) == 1, calls(s3))
 
-    # Ended from its board, as board.js does: no `transcribe` key, so the
-    # wrap-up runs and no transcription turn runs before it.
+    # Ended from its board, as board.js does: the wrap-up runs.
     until(lambda: os.listdir(os.path.join(atlas, "sessions", s3, "cards")), 30)
     until(lambda: not server.js("/health")[1].get("turns", {}).get("running"), 60)
     status, got = server.js("/s/%s/end" % s3, {"subject": "courses/Random"})
     check("a given canvas ended from its board queues its wrap-up",
           status == 200 and got.get("wrapup") is True, got)
     until(lambda: calls(s3, "wrapup"), 60)
-    check("and no transcription: an End without `transcribe` asks for none",
-          calls(s3, "wrapup") and not calls(s3, "notes"), calls(s3))
+    check("and the ended session stores no transcribe flag",
+          calls(s3, "wrapup") and "transcribe" not in (sessions.get(s3, atlas) or {}),
+          (calls(s3), sessions.get(s3, atlas)))
 
     # -----------------------------------------------------------------------
     # 6. the brief knows the canvas exists
@@ -478,5 +481,5 @@ finally:
     shutil.rmtree(box, ignore_errors=True)
 
 print("%d FAILURES" % len(fails) if fails else
-      "a canvas is written with no tutor, filed, handed over in one turn, and ended three ways")
+      "a canvas is written with no tutor, filed, handed over in one turn, and ended by keeping or staying unfiled")
 sys.exit(1 if fails else 0)

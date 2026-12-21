@@ -2599,10 +2599,10 @@ function create(opts) {
     return false;
   };
   /* EVERY PAGE THAT OWES THE DISK ITS STROKES OR ITS PICTURE, saved now and
-     with its picture. A notes canvas's End is transcribed from the pictures
-     (`sessions.slate_pages`), and the last page of an evening is exactly the
-     one whose picture is still waiting for a gap. Resolves once nothing is
-     owed, or once a save is being retried, which keeps it owed. */
+     with its picture. A notes canvas's pages are filed and handed over from
+     the pictures (`sessions.slate_pages`), and the last page of an evening is
+     exactly the one whose picture is still waiting for a gap. Resolves once
+     nothing is owed, or once a save is being retried, which keeps it owed. */
   api.flush = function () {
     var tries = 0;
     function step() {

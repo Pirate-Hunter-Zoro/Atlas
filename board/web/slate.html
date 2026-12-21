@@ -33,17 +33,14 @@
   <button id="canvas-give" class="away-btn" type="button" hidden
           title="hand every page to the tutor: one turn reads them all">Give to the tutor</button>
   <button id="notes-end" class="away-btn" type="button" hidden
-          title="end the canvas: keep the pages, have them transcribed, or leave them unfiled">End</button>
+          title="end the canvas: keep the pages, or leave them unfiled">End</button>
 </div>
-<!-- HOW A CANVAS ENDS: its pages kept in the library with no turn, kept and
-     transcribed into the notes.md beside them, or (bound to nothing) left
-     unfiled in the session. -->
+<!-- HOW A CANVAS ENDS: its pages kept in the library with no turn, or (bound
+     to nothing) left unfiled in the session. -->
 <div id="canvas-end" class="notes-send" hidden>
   <p class="notes-send-head">End this canvas</p>
   <button type="button" data-end="keep">End, keep the pages
     <span class="canvas-end-sub">in the library, with no turn</span></button>
-  <button type="button" data-end="transcribe">End and transcribe
-    <span class="canvas-end-sub">the tutor writes the text under each page</span></button>
   <button type="button" data-end="unfiled" id="canvas-end-unfiled">Keep it unfiled
     <span class="canvas-end-sub">no turn; the pages stay in the session</span></button>
   <div class="notes-send-acts">
@@ -52,11 +49,10 @@
 </div>
 <!-- WHERE A CANVAS GOES, in the one picker order: Random lessons, Recent,
      Courses, Projects, and a new one. From "Save to…" a tap binds it there;
-     from End a tap ends it into that subject (POST /end {subject,
-     transcribe}), and "keep it unfiled" ends it with no turn, the pages left
-     in the session. -->
+     from End a tap ends it into that subject (POST /end {subject}), and
+     "keep it unfiled" ends it with no turn, the pages left in the session. -->
 <div id="notes-send" class="notes-send" hidden>
-  <p class="notes-send-head" id="notes-send-head">Send these notes to a course or project, then end</p>
+  <p class="notes-send-head" id="notes-send-head">Keep the pages in a course or project, then end</p>
   <div id="notes-send-list"></div>
   <div class="notes-send-new">
     <button id="notes-new-course" type="button">+ new course</button>
@@ -64,7 +60,7 @@
   </div>
   <div id="notes-send-form" class="notes-send-form" hidden>
     <input id="notes-send-name" type="text" autocomplete="off" placeholder="name">
-    <button id="notes-send-go" type="button">make it, send them there and end</button>
+    <button id="notes-send-go" type="button">make it, keep them there and end</button>
   </div>
   <div class="notes-send-acts">
     <button id="notes-send-skip" type="button"

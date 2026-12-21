@@ -102,7 +102,7 @@ and the audit refuses any path under it.
 `opened`, `ended`, `writeup`, `seen`, `code` (a coding session, or null), `view`
 (`board`, or `slate` for a canvas) and `doc` (the document on the glass,
 `{id, page, name, subject?}`, or null). A canvas also keeps `canvas` (where its pages are
-filed), `given` and `transcribe`.
+filed) and `given`.
 
 `sessions.url(rec, base)` is where a session in the Atlas `base` opens, always inside the
 session. The server passes its own Atlas (`registry.atlas`), never the code's tree, and
@@ -287,9 +287,8 @@ existing tree gets a `doc.json` written in place, so its ids hold.
   away Send and Live. Every bind ("Save to…", `/bind`) and every End files its inked pages
   (`sessions.file_canvas`) as `<subject>/docs/<slug>/handwritten/page-NN.png`, beside a
   `notes.md` with one image link per page and a `doc.json` naming the session; End commits the
-  directory. End offers "End, keep the pages" (no turn), "End and transcribe" (the tutor writes
-  each page's text under its image) and, unbound, "Keep it unfiled" (no turn, nothing
-  committed): `POST /end {subject?, transcribe}`, and a taught canvas still gets its wrap-up.
+  directory. End offers "End, keep the pages" (no turn) and, unbound, "Keep it unfiled" (no
+  turn, nothing committed): `POST /end {subject?}`, and a taught canvas still gets its wrap-up.
   "Give to the tutor" (`POST /give`, on the canvas and its home rows) reopens an ended canvas
   and writes one waking `[canvas]` line naming every inked page: one turn. `GET
   /s/<id>/canvas.pdf` draws the pages as vector ink (`burn.canvas_pdf`); the menu also keeps

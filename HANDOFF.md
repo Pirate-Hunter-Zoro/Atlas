@@ -54,17 +54,6 @@ handover turn, no canvas transcription, and no `/result/` or `/doc/` card image 
 session's 190 turns. Remove code, routes, UI, tests and docs together; leave the working
 features named in each Done-when alone.
 
-6. **Remove canvas transcription.**
-   - Remove "End and transcribe" from `slate.html`/`slate.js`, the `transcribe` option from
-     `POST /end` and `session.json`, the `notes.md` prompt and `runner` notes-up path, and
-     `board writeup new --md` if nothing else uses it. Keep the canvas itself: pages filed on
-     bind, `notes.md` with image lines, Save to, Give to the tutor, and End's keep/unfiled
-     choices.
-   - Update `README.md`, `board/README.md`, `TEACHING.md`, `test/canvas.py`, the suites that
-     assert canvas End/transcribe behavior, and `bin/board` help.
-   - Done when a canvas ends by keeping its pages or staying unfiled, a tutor turn on a given
-     canvas still works, existing canvas docs still open, and the suite is green.
-
 7. **Remove the handover tap.**
    - Remove `POST /handover` and `_handover`, the "you do this step" control in `board.js`,
      `handover_sense` / the `handover` signal / `SIGNAL_SENSE` entry and the runner/turn

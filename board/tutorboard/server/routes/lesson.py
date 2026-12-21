@@ -24,7 +24,7 @@ session's Repo and nothing else (`handler.UNPREFIXED` lists none of them).
                                         wrap-up queued late
     POST /end                 session   End: `ended` set, and the wrap-up queued;
                                         with `subject`, sent there first; a
-                                        canvas's only with `transcribe` or cards
+                                        canvas's only when it has cards
     POST /give                session   a canvas handed to the tutor whole: one
                                         waking `[canvas]` line, reopened first
                                         when it has ended
@@ -555,17 +555,14 @@ def _send(h, repo):
 
 
 def _end(h, repo):
-    """`POST /end {subject?, transcribe?}`: End this session. With `subject`,
+    """`POST /end {subject?}`: End this session. With `subject`,
     it is sent there first (`_sent`): a refused send is 400 and the session
     stays open. `sessions.end` sets `ended` and commits the subject's
     TUTOR.md and the session's artifacts -- a canvas's filed pages among them
     (`sessions.file_canvas`); then the wrap-up turn is queued, the only thing
-    that ever runs it. A canvas (`view: slate`) queues it only when
-    `transcribe` is true or a tutor has taught on it (it has cards): "End,
-    keep the pages" and "keep it unfiled" end with no turn. Absent counts as
-    false, because the board's own End never sends it and must not have a
-    taught canvas transcribed. `transcribe` is kept in session.json for the
-    wrap-up. A second End
+    that ever runs it. A canvas (`view: slate`) queues it only when a tutor
+    has taught on it (it has cards): "End, keep the pages" and "keep it
+    unfiled" end with no turn. A second End
     changes nothing but retries the commit; one naming another subject than
     an ended session's is 409."""
     if not repo.stored:
@@ -576,7 +573,6 @@ def _end(h, repo):
     sid = os.path.basename(repo.live)
     base = os.path.dirname(os.path.dirname(repo.live))
     subject = str(payload.get("subject") or "")
-    transcribe = payload.get("transcribe") is True
     sent = {}
     with sessions.held(sid, base):
         if subject:
@@ -588,16 +584,13 @@ def _end(h, repo):
                 return None
         rec = sessions.get(sid, base) or {}
         canvas = rec.get("view") == "slate"
-        if canvas and rec.get("transcribe") is not transcribe:
-            rec["transcribe"] = transcribe
-            sessions._save(repo.live, rec)
         try:
             rec, committed, said = sessions.end(sid, base=base)
         except sessions.NoSession:
             return h.send_json({"ok": False, "error": "no such session"},
                                status=404)
         taught = canvas and bool(cards.newest(repo.cards)[0])
-        queued = bool((transcribe or taught or not canvas)
+        queued = bool((taught or not canvas)
                       and runner.RUNNER and runner.RUNNER.end(sid))
     h.note("session %s ended (%s)" % (sid, said))
     h.hub.worker.dirty.set()

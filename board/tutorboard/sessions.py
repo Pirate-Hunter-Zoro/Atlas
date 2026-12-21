@@ -21,7 +21,7 @@
 A session is Mac-only and ignored (`/sessions/`; the audit refuses any path
 under it) and persists until `end`. session.json = {id, title, subject,
 mode, opened, ended, writeup, problem, seen, code, view, doc, hidden?,
-sent_late?, canvas?, given?, transcribe?};
+sent_late?, canvas?, given?};
 `subject` is a subject id or null, `writeup` a source path from the Atlas
 root or null, `problem` the label of the write-up's problem on their screen
 or null,
@@ -31,9 +31,8 @@ once its wrap-up has written it up there. `code` is the coding session as the Ma
 heard it ({ref, sha, paths, step, subject, prev, seen, at}); while set,
 `gitops.commit` refuses the held paths on main and `board push` goes to the
 ref. A canvas (`view: slate`) records where its pages are filed as `canvas`
-({subject, dir}), when it was last handed to the tutor as `given`, and
-whether its End asked for a transcript as `transcribe`. `doc` is the document on
-the glass, `{id, page, name, subject?}`, or null; `subject` names the subject the
+({subject, dir}) and when it was last handed to the tutor as `given`. `doc` is the
+document on the glass, `{id, page, name, subject?}`, or null; `subject` names the subject the
 document is in when that is not the session's, and the board reads it there
 (`reading`). `url` resumes it. A session with no
 `doc` resumes the newest PDF a `[filed]` line names (`resumed`), once per line:
@@ -156,8 +155,7 @@ def _save(where, rec):
     course_repo._write_json(os.path.join(where, course_repo.SESSION_JSON), rec)
 
 
-# How a session is shown: the board, or the full slate of a notes canvas,
-# whose End has the tutor transcribe its pages into notes.md.
+# How a session is shown: the board, or the full slate of a notes canvas.
 VIEWS = ("board", "slate")
 
 
@@ -945,7 +943,7 @@ def _inked_page(home, ident):
 
 def slate_pages(sid, base=None):
     """The page pictures of session `sid`'s slate with ink on them, in page
-    order: what a notes canvas's End has the tutor transcribe."""
+    order: what a canvas files and hands to the tutor."""
     from .lesson import slate as lesson_slate               # local: heavy
     where = _need(sid, base)
 

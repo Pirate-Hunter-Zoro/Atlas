@@ -438,9 +438,6 @@ subject's check. The Mac wakes your turn with a `[code] step N` line.
 ### A canvas
 
 Given to you (`[canvas]`), its pages are the lesson: read all (`board slate --all`).
-At End, a transcript turn binds it only if no subject was chosen (Random lessons,
-unless the pages plainly belong elsewhere), and writes each page's text under its
-image in the notes.md `board writeup new --md "<title>"` prints. It stays Markdown.
 
 ### A phrase to hear
 

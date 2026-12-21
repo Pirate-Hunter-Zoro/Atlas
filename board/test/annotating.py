@@ -1,28 +1,19 @@
 #!/usr/bin/env python3
-"""The notes canvas, and annotating a PDF (T40).
+"""Annotating a PDF (T40).
 
     python3 test/annotating.py
 
 A real server (`serve.py --port 0`) on a temp Atlas with one course, and a fake
-opencode standing in for DeepSeek: it records its prompt and, for a notes
-canvas's End, does what the prompt asks -- binds the session, starts notes.md
-with `board writeup new --md`, and writes it as plain Markdown.
+opencode standing in for DeepSeek: it records its prompt.
 
-  1. A notes canvas is a session with `view: slate`, opened at its slate. Two
-     pages saved there are both read back (a reload). End `{transcribe:
-     true}` queues the wrap-up, whose prompt names notes.md and `board writeup
-     new --md`; the transcript lands in docs/<slug>/ as Markdown and the End
-     commits it.
-  2. An uploaded slides.pdf renders in the reader, its ink persists, the
-     upload wakes nothing, and after `board file` the PDF is in materials/
-     and its ink follows. The start screen's way, `POST /file` with a subject
-     bound, does the same.
+  An uploaded slides.pdf renders in the reader, its ink persists, the upload
+  wakes nothing, and after `board file` the PDF is in materials/ and its ink
+  follows. The start screen's way, `POST /file` with a subject bound, does the
+  same.
 """
 
 import json
 import os
-import re
-import shlex
 import shutil
 import signal
 import struct
@@ -83,24 +74,10 @@ def git(*args):
 CALLS = os.path.join(box, "calls.jsonl")
 FAKE = os.path.join(box, "bin", "fake-provider")
 write(FAKE, r'''#!/usr/bin/env python3
-import json, os, re, shlex, subprocess, sys
+import json, os, sys
 prompt = sys.argv[-1]
 sid = os.path.basename(os.environ.get("TUTORBOARD_SESSION", ""))
 rec = {"sid": sid, "prompt": prompt, "cwd": os.getcwd()}
-def run(*a):
-    p = subprocess.run(["board"] + list(a), stdout=subprocess.PIPE,
-                       stderr=subprocess.STDOUT, universal_newlines=True)
-    return p.returncode, p.stdout
-if "This notes session is ending now" in prompt:
-    rec["bind"] = run("bind", "courses/Demo")
-    line = re.search(r"^board writeup new --md (.+)$", prompt, re.M).group(1)
-    title = shlex.split(line)[0]
-    rec["title"] = title
-    rec["new"] = run("writeup", "new", "--md", title)
-    src = rec["new"][1].strip().split()[-1]
-    with open(src, "a") as fh:
-        fh.write("Transcribed: $a^2 + b^2 = c^2$.\n")
-    rec["src"] = src
 with open(%(calls)r, "a") as fh:
     fh.write(json.dumps(rec) + "\n")
 ''' % {"calls": CALLS})
@@ -129,9 +106,6 @@ atlas = os.path.join(box, "atlas")
 write(os.path.join(atlas, "courses", "Demo", "tutorboard.json"),
       json.dumps({"name": "Demo"}))
 write(os.path.join(atlas, "courses", "Demo", "TUTOR.md"), "# Demo\n")
-write(os.path.join(atlas, "courses", "Random", "tutorboard.json"),
-      json.dumps({"name": "Random lessons"}))
-write(os.path.join(atlas, "courses", "Random", "TUTOR.md"), "# Random\n")
 shutil.copyfile(os.path.join(ROOT, ".gitignore"), os.path.join(atlas, ".gitignore"))
 git("init", "-q", "-b", "main")
 git("add", "-A")
@@ -207,16 +181,6 @@ class Server(object):
             self.p.kill()
 
 
-def until(cond, timeout=60.0):
-    end = time.time() + timeout
-    while time.time() < end:
-        got = cond()
-        if got:
-            return got
-        time.sleep(0.1)
-    return cond()
-
-
 def upload(server, sid, name, data):
     b = "----annotating"
     body = ("--%s\r\nContent-Disposition: form-data; name=\"f0\"; filename=\"%s\"\r\n"
@@ -247,107 +211,7 @@ try:
     check("serve.py comes up on an ephemeral port", server.port, "".join(server.lines))
 
     # -----------------------------------------------------------------------
-    # 1. the notes canvas
-    # -----------------------------------------------------------------------
-    status, got = server.js("/sessions/new", {"view": "slate", "title": "Notes 2026-10-09"})
-    sid = got.get("id", "")
-    check("POST /sessions/new {view: slate} makes a notes canvas, opened at its slate",
-          status == 200 and got.get("url") == "/s/%s/slate" % sid
-          and got["session"].get("view") == "slate"
-          and got["session"].get("subject") is None, got)
-    status, subs = server.js("/subjects.json")
-    check("/subjects.json names the catch-all, Random lessons",
-          subs.get("scratch") == "courses/Random"
-          and [x["name"] for x in subs.get("subjects", [])
-               if x["id"] == "courses/Random"] == ["Random lessons"], subs)
-    status, _ = server.js("/sessions/new", {"view": "map"})
-    check("a view that is not one is refused", status == 400)
-    status, page, _h = server.call("/s/%s/slate" % sid)
-    check("its slate page is served", status == 200 and b'id="notes-end"' in page)
-    listed = [s for s in server.js("/sessions.json")[1].get("sessions", [])
-              if s["id"] == sid]
-    check("and the start screen's row opens it there",
-          listed and listed[0]["url"] == "/s/%s/slate" % sid, listed)
-
-    pic = open(png(os.path.join(box, "ink.png"), 40, 30, (20, 20, 20)), "rb").read()
-    import base64
-    data = "data:image/png;base64," + base64.b64encode(pic).decode()
-    for n in (1, 2):
-        status, got = server.js("/s/%s/slate/save" % sid, {
-            "page": n, "w": 800, "h": 600, "png": data,
-            "strokes": [{"c": "#fff", "w": 2, "pts": [[10 * n, 10, 0.5], [40, 40, 0.5]]}]})
-        check("page %d is saved" % n, status == 200 and got.get("page") == n, got)
-    status, state = server.js("/s/%s/slate/state" % sid)
-    pages = state.get("pages") or []
-    check("both pages are read back, as a reload reads them",
-          [p.get("page") for p in pages] == [1, 2]
-          and all(p.get("strokes") for p in pages), pages)
-    check("and their pictures are what the End transcribes",
-          [os.path.basename(p) for p in sessions.slate_pages(sid, atlas)]
-          == ["page-01.png", "page-02.png"])
-
-    # "End and transcribe", as slate.js posts it: a canvas's End asks for
-    # the transcript only with `transcribe` true.
-    status, got = server.js("/s/%s/end" % sid, {"transcribe": True})
-    check("End ends the canvas and queues its wrap-up",
-          status == 200 and got.get("session", {}).get("ended") and got.get("wrapup"), got)
-    until(lambda: calls(sid), 60)
-    one = (calls(sid) or [{}])[0]
-    prompt = one.get("prompt", "")
-    check("the wrap-up's prompt names notes.md and keeps it Markdown",
-          "notes.md" in prompt and "nothing to build" in prompt
-          and ("board writeup new --md %s"
-               % shlex.quote("Notes 2026-10-09")) in prompt, prompt)
-    check("and every page picture, in order",
-          prompt.find("page-01.png") >= 0
-          and prompt.find("page-01.png") < prompt.find("page-02.png"), prompt)
-    check("and says the session is bound to nothing yet, so the tutor binds it",
-          "no course or project yet" in prompt and "board bind" in prompt)
-    check("to Random lessons unless its pages plainly belong elsewhere",
-          "board bind courses/Random" in prompt and "plainly belong" in prompt, prompt)
-    check("the turn ran in the Atlas root",
-          os.path.realpath(one.get("cwd", "")) == os.path.realpath(atlas))
-    src = one.get("src") or ""
-    check("`board writeup new --md` starts docs/<slug>/notes.md beside a doc.json",
-          (one.get("new") or [1])[0] == 0
-          and src == "courses/Demo/docs/notes-2026-10-09/notes.md"
-          and os.path.isfile(os.path.join(demo, "docs", "notes-2026-10-09", "doc.json")),
-          one)
-    doc = json.load(open(os.path.join(demo, "docs", "notes-2026-10-09", "doc.json")))
-    check("its doc.json lists the session", doc.get("sessions") == [sid]
-          and doc.get("source") == "notes.md", doc)
-    until(lambda: "notes-2026-10-09/notes.md" in git("log", "--name-only",
-                                                    "--format=").stdout, 30)
-    check("and the End commits notes.md once the turn is done",
-          "courses/Demo/docs/notes-2026-10-09/notes.md"
-          in git("log", "-1", "--name-only", "--format=").stdout,
-          git("log", "-2", "--stat").stdout)
-    # A hostile title reaches a shell command in the prompt: it must arrive
-    # as one quoted argument, not as commands the note turn would run.
-    hostile = "Notes $(touch PWNED) `touch PWNED2`"
-    hs = server.js("/sessions/new", {"view": "slate", "title": hostile})[1]
-    hsid = hs.get("id", "")
-    server.js("/s/%s/slate/save" % hsid, {
-        "page": 1, "w": 800, "h": 600, "png": data,
-        "strokes": [{"c": "#fff", "w": 2,
-                     "pts": [[10, 10, 0.5], [40, 40, 0.5]]}]})
-    server.js("/s/%s/end" % hsid, {"transcribe": True})
-    until(lambda: calls(hsid), 60)
-    hostile_call = (calls(hsid) or [{}])[0]
-    hostile_prompt = hostile_call.get("prompt", "")
-    check("a title with shell syntax is one quoted argument, never commands",
-          ("board writeup new --md %s" % shlex.quote(hostile))
-          in hostile_prompt
-          and hostile_call.get("title") == hostile
-          and not os.path.exists(os.path.join(atlas, "PWNED"))
-          and not os.path.exists(os.path.join(box, "PWNED2")), hostile_prompt)
-    s2 = server.js("/sessions/new", {"view": "slate"})[1]["id"]
-    server.js("/s/%s/end" % s2, {"transcribe": True})
-    time.sleep(1.5)
-    check("a canvas ended with no ink runs no turn", not calls(s2))
-
-    # -----------------------------------------------------------------------
-    # 2. annotating a PDF
+    # annotating a PDF
     # -----------------------------------------------------------------------
     if not paper.renderer(paper.raster_env()):
         print("-- no pdftoppm and no Ghostscript here; the PDF half is skipped")
@@ -475,5 +339,5 @@ finally:
     shutil.rmtree(box, ignore_errors=True)
 
 print("%d FAILURES" % len(fails) if fails else
-      "a notes canvas is transcribed on End, and a PDF is written on, kept and filed")
+      "a PDF is written on, kept and filed")
 sys.exit(1 if fails else 0)
