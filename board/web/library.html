@@ -18,22 +18,13 @@
 <link rel="stylesheet" href="/static/board.css">
 <link rel="stylesheet" href="/static/reader.css">
 <link rel="stylesheet" href="/static/library.css">
-<link rel="stylesheet" href="/static/ledger.css">
-<link rel="stylesheet" href="/static/katex/katex.min.css">
 <script src="/static/typeface.js" defer></script>
-<!-- KaTeX and the board's macros, for the ledger's replies (`ledger.js`
-     `mathIn`). Deferred: a reply typeset a moment late is still typeset, and
-     one that arrives before them stays words. -->
-<script src="/static/katex/katex.min.js" defer></script>
-<script src="/static/katex/auto-render.min.js" defer></script>
-<script src="/static/macros.js" defer></script>
 </head>
 <body>
 
 <!-- A PAGE, NOT A PANEL OVER THE LESSON. Everything here is about documents
      this workspace has written, and none of it touches the sitting on the
-     board: feedback lands beside the document it is about and wakes a turn of
-     its own. So the two ways out are the two other surfaces, on one row. -->
+     board. So the two ways out are the two other surfaces, on one row. -->
 <header id="libbar">
   <a id="lib-back" href="/board" title="back to the lesson">‹ board</a>
   <strong id="lib-where"></strong>
@@ -74,8 +65,7 @@
     <strong id="reader-name"></strong>
     <span id="reader-sub" class="muted"></span>
     <!-- THE PEN, ON THE PAGE ITSELF. A ring round a figure at 200% zoom is a
-         complaint already located, and the alternative was to draw it on the
-         board's own viewer and then write the note on a different surface. -->
+         mark already located on the page it is about. -->
     <button id="reader-pen" type="button" title="draw on the page">✎ mark it up</button>
     <!-- WHERE THE INK IS: saved and on how many pages, being saved, or not
          saved and being retried. -->
@@ -83,23 +73,10 @@
     <!-- THE INK AS A NEW PDF, never over the original. -->
     <button id="reader-keep" type="button" disabled
             title="burn your marks into a new copy of this document; the original is not touched">⤓ keep a marked copy</button>
-    <!-- THE ROUND AS PAIRS: what was written beside what was done, a pip on
-         the page for each (`ledger.js`). Shown only on a document with rounds. -->
-    <button id="reader-changes" type="button" hidden
-            title="the last round's notes, each beside what was done">◉ notes</button>
-    <!-- ONE SEND. Your marks and what you type go to a revision turn, which
-         decides whether they ask for an edit or say where the work goes next. -->
-    <button id="reader-say" type="button" title="your marks, and what you type, as a revision">say what is wrong</button>
     <!-- THE ZOOM, SAID ONLY WHEN IT IS NOT THE FIT, and a tap puts it back. -->
     <button id="reader-zoom" type="button" title="back to the page width" hidden>100%</button>
     <button id="reader-close" type="button" title="back to the library">✕</button>
   </div>
-  <!-- NOTHING THE READER CAN BE WAITING ON IS SILENT. A revision was dispatched
-       in the same request that filed the note, and the only thing that used to
-       change on the glass was a line saying the note was filed. This says the
-       turn is running, and it says afterwards when the ink on the page was
-       drawn on a version with a different number of pages in it. -->
-  <p id="reader-said" class="reader-said" hidden></p>
   <!-- INK KNOWS ITS BUILD. Marks drawn on a build this document has since
        been rebuilt from sit over text that has moved, and this says so. -->
   <p id="reader-rebuilt" class="reader-said reader-rebuilt" hidden>
@@ -112,57 +89,6 @@
     <button id="reader-copy-save" type="button" hidden>save a copy</button>
   </p>
   <div id="reader-pages"></div>
-</div>
-
-<!-- FEEDBACK, AND IT IS NEVER JUST FILED. It lands beside the document, dated
-     and versioned, and the same request asks for the revision -- a note nothing
-     acts on is a note somebody believes is in force. A page number rides with
-     it because the reader is looking at a page when they write it. -->
-<div id="note" hidden data-no-ink>
-  <div id="note-box">
-    <strong id="note-title"></strong>
-    <p id="note-where" class="muted"></p>
-    <!-- THE PART THAT SCROLLS. Twenty-three requests and a seven-row box are
-         taller than an iPad in landscape, and taller still with the keyboard
-         up, so everything between the title and the answer scrolls here and
-         the answer and the two buttons below it never leave the glass. -->
-    <div id="note-body">
-      <!-- A correction keeps the document's structure, its names for things
-           and its claims. -->
-      <textarea id="note-text" rows="7"
-        placeholder="What is wrong with it, and what should it say instead."></textarea>
-      <p id="note-page" class="muted" hidden></p>
-      <!-- THE SPLIT, BEFORE IT GOES. Each inked region and each paragraph is one
-           request with an id the revision answers; a page's marks can be made one
-           request here, so "that was one request, not three" costs a tap now
-           rather than a round later. -->
-      <div id="note-items" class="lg-preview" hidden></div>
-      <!-- INK COUNTS AS SAYING SOMETHING. A ring round a figure is a complaint,
-           and a send button that stays dead until somebody types is the board
-           asking them to write out what they have already drawn. -->
-      <p id="note-marks" class="muted" hidden></p>
-    </div>
-    <p id="note-said" class="note-said" hidden></p>
-    <div id="note-acts">
-      <button id="note-cancel" type="button" class="quiet">cancel</button>
-      <button id="note-send" type="button" class="primary" disabled>send it</button>
-    </div>
-  </div>
-</div>
-
-<!-- WHAT A ROUND ACTUALLY DID. The turn writes `## What was changed` at the
-     bottom of the feedback file, and that is the answer to *did it do what I
-     asked* -- in a file the iPad cannot open. The rounds under a document are
-     tappable and this is what opens. -->
-<div id="round" hidden data-no-ink>
-  <div id="round-box">
-    <strong id="round-title"></strong>
-    <div id="round-list"></div>
-    <pre id="round-text"></pre>
-    <div id="round-acts">
-      <button id="round-close" type="button" class="quiet">close</button>
-    </div>
-  </div>
 </div>
 
 <!-- Text fields the Apple Pencil cannot reach, so a finger always gets the
@@ -182,8 +108,6 @@
 <script src="/static/recentre.js"></script>
 <script src="/static/readerzoom.js"></script>
 <script src="/static/reader.js"></script>
-<!-- The rounds' requests as pins, and the filing panel's split. -->
-<script src="/static/ledger.js"></script>
 <script src="/static/library.js"></script>
 </body>
 </html>

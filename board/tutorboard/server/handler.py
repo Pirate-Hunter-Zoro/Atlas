@@ -61,15 +61,9 @@ UNPREFIXED = (
     ("GET", "/library/", "page"),
     # library
     ("GET", "/library.json", "subject"),
-    ("GET", "/library/stamp", "subject"),
     ("GET", "/library/view/*", "subject"),
     ("GET", "/library/turnin/*", "subject"),
     ("GET", "/library/download/*", "subject"),
-    ("GET", "/library/note/*", "subject"),
-    ("GET", "/library/ledger/*", "subject"),
-    ("GET", "/library/evidence/*", "subject"),
-    ("POST", "/library/ledger/*", "subject"),
-    ("POST", "/library/feedback", "subject"),
     ("GET", "/library/marked/*", "subject"),
     ("POST", "/annotate/burn", "subject"),
     ("POST", "/doc/delete", "subject"),
@@ -403,7 +397,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_file(os.path.join(WEB, os.path.basename(path)), cache=True)
         if path in ("/slate", "/slate/"):
             return self.send_file(os.path.join(WEB, "slate.html"))
-        # A page of its own, so feedback never touches the lesson.
+        # A page of its own, so the library never touches the lesson.
         if path in ("/library", "/library/"):
             return self.send_file(os.path.join(WEB, "library.html"))
         if re.match(r"^/slate/page-\d+\.png$", path):

@@ -54,7 +54,6 @@ Inside a subject:
 | `TUTOR.md` | the tutor's memory, written only with `board memo`; End, real work and the board's save commit it, a terminal `board push` leaves a memo-only change alone, and a turn alone never commits it | yes |
 | `README.md` | the owner's own notes; never fed to a turn | yes |
 | `docs/<slug>/` | an artifact: `doc.json` plus its source | yes |
-| `**/feedback/<stem>-<date>-v<n>*` | a document's feedback rounds, read from disk by `ledger.py` | no |
 | `materials/`, `.ink/` | uploaded and third-party files, and ink on documents | no |
 | `projects/*/results/`, `.env` | a project's job output, and a machine's secrets | no |
 

@@ -85,7 +85,7 @@ A server started by hand or by a test sets neither variable, so it never pulls t
 | `tutorboard/server/` | app, handler, hub, registry, TikZ worker, `routes/` by family |
 | `tutorboard/runner/` | the runner, one turn, its prompts (`prompts/*.md`) |
 | `tutorboard/lesson/` | cards, inbox, slate, turns, uploads, the save |
-| `tutorboard/course/` | a subject on disk: config, Repo, homework, library, reader pages, ledger, burn, book (the textbook index) |
+| `tutorboard/course/` | a subject on disk: config, Repo, homework, library, reader pages, burn, book (the textbook index) |
 | `tutorboard/agents/` | the DeepSeek recipe, usage and cost, `board doctor`, speech |
 | `tutorboard/` (top level) | sessions, subjects, artifacts, memo, mode, brief, sense, build, sync, code, gitops, audit |
 | `web/` | home, board, slate and library pages; reader; ink; `sw.js`; vendored KaTeX and math.js |
@@ -168,9 +168,6 @@ enters it. `board brief` and `board recap` print the same text.
 
 **Uploads** land in the session's `uploads/` with a non-waking line. The tutor files them into
 the bound subject with `board file`, `materials/` by default, and their ink follows.
-
-**Non-session asks** (library feedback) go to the newest open session bound
-to the target subject, else to a new session bound to it.
 
 ## Subjects
 
@@ -278,15 +275,10 @@ existing tree gets a `doc.json` written in place, so its ids hold.
   it documents itself in `README.md` and its other `.md` files. The library never lists
   anything under `projects/*/docs`, and a project's library shows no current write-up.
 - **Reader.** One reader (`web/reader.js`) shows every PDF as page pictures drawn on the Mac.
-  "Say what's wrong" files the marked pages as a round of the document's ledger and wakes a
-  `[revise]` turn, which edits the source or writes `TUTOR.md`. The turn runs in the
-  session that asked, else the subject's newest open session (`registry.runner_route`),
-  is handed its recap, and that
-  session goes on the document's `doc.json`, so its End settles the rounds on disk and commits
-  the document. A round (ink SVGs, crops, page renders, before/after copies, `items.json`,
-  `states.json`, its ledger and note) is never committed: the root `.gitignore` keeps it on
-  disk, where `ledger.py` reads it. One placed in a shared directory commits only its own
-  files (`artifacts.kept`), never its neighbours.
+  Its pen draws on the page and saves the ink under `<subject>/.ink/`, keyed by the document.
+  Ink drawn on an earlier build is flagged, and a marked copy can be burned beside the PDF.
+  One placed in a shared directory commits only its own files (`artifacts.kept`), never its
+  neighbours.
 - **Ink** is one kind. Card ink lives in the session; document ink lives in
   `<subject>/.ink/`, keyed `doc/<id>/p<n>`. Both are ignored.
 - **Materials** are third-party or uploaded files in `<subject>/materials/`, ignored, readable
@@ -323,7 +315,7 @@ existing tree gets a `doc.json` written in place, so its ids hold.
 - **Board** (`/s/<id>/board`): the session header (subject chip, mode, End), the cards, the
   answer box, the slate. **Slate** (`/s/<id>/slate`) is the full-page writing surface.
 - **Library** (`/library?subject=<id>`): every document of a subject (never anything under
-  `projects/*/docs`), the reader, feedback and delete.
+  `projects/*/docs`), the reader, and delete.
 - **Addresses** (`web/address.js`) have one grammar: `#/s/<session>`, then `/card/<nnnn>`,
   `/doc/<ident>[/p<n>]` or `/slate/<nnnn>`. Nothing else parses as an address.
 - **`sw.js`** caches an allowlist of shell files, fonts and KaTeX, and nothing else, because

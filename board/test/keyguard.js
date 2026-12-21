@@ -327,7 +327,7 @@ const locked = (el) => el.hasAttribute('readonly');
     const srcs = [];
     html.replace(/<script src="\/static\/([^"]+)"/g, (_, s) => srcs.push(s));
     const at = srcs.indexOf('keyguard.js');
-    const firstPage = srcs.findIndex((s) => /^(board|home|library|ledger|slate|annotate|slate-core)\.js$/.test(s));
+    const firstPage = srcs.findIndex((s) => /^(board|home|library|slate|annotate|slate-core)\.js$/.test(s));
     check(at >= 0 && at < firstPage, f + ' loads keyguard.js before its page scripts',
           f + ' does not load keyguard.js before its page scripts');
   }

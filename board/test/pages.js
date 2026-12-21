@@ -19,7 +19,7 @@ const PAGES = [
   ['home.html', ['keyguard.js', 'home.js']],
   ['board.html', ['keyguard.js', 'macros.js', 'ink-clip.js', 'plane-core.js', 'ink-core.js', 'slate-core.js', 'board.js']],
   ['slate.html', ['keyguard.js', 'ink-clip.js', 'plane-core.js', 'ink-core.js', 'slate-core.js', 'slate.js']],
-  ['library.html', ['keyguard.js', 'inkkeep.js', 'ledger.js', 'library.js']],
+  ['library.html', ['keyguard.js', 'inkkeep.js', 'library.js']],
 ];
 
 let fails = 0;

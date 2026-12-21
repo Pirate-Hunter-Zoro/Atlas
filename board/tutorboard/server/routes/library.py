@@ -1,13 +1,9 @@
-"""The library: every document this workspace has written, and feedback on one.
+"""The library: every document this workspace has written, and its reader.
 
-A surface, not a sitting: nothing here writes cards or session state, so a
-correction to a course write-up never interrupts somebody mid-proof. A note
-lands beside its document and wakes a turn that is not the lesson's.
+A surface, not a sitting: nothing here writes cards or session state, so
+opening a document never interrupts somebody mid-proof.
 
     GET  /library.json              everything `course/library.py` found
-    GET  /library/stamp             one hash of where every document is and
-                                    when it last changed, cheap enough to ask
-                                    every few seconds
     GET  /library/view/<id>         the pages of one, drawn by the renderer the
                                     board already has
     GET  /library/turnin/<id>       the pages of one's formal turn-in copy, the
@@ -15,18 +11,6 @@ lands beside its document and wakes a turn that is not the lesson's.
     GET  /library/download/<id>     that formal turn-in copy as an attachment
     GET  /library/marked/<id>/<name> a marked copy `POST /annotate/burn` kept
                                     beside one's PDF, as an attachment
-    GET  /library/note/<id>/<name>  one round of feedback, read back -- which is
-                                    where the turn wrote what it changed
-    GET  /library/ledger/<id>       every round's requests, what was done about
-                                    each, and where each sits on the pages now
-    GET  /library/evidence/<id>/<note>/<file>
-                                    one crop or page picture a request keeps
-    POST /library/ledger/preview    how the panel's words and ink would split
-                                    into requests, before anything is sent
-    POST /library/ledger/state      one request accepted, or reopened with why
-    POST /library/feedback          one round of feedback, written where the
-                                    document is, and then acted on -- in words,
-                                    in ink, or in both
     POST /doc/delete                one artifact `{subject, id}`, after a
                                     second tap: to the trash with its ink, and
                                     its tracked files out in one commit
@@ -36,30 +20,23 @@ lands beside its document and wakes a turn that is not the lesson's.
 
 Subject routes are served under `/s/<id>/` for the session's own subject, or
 unprefixed with `?subject=<id>` from the library page (`handler.UNPREFIXED`).
-An ask for another subject's tutor goes through `registry.runner_route`, which
-picks the session.
 
 The constraint: an id, never a path. Ids are matched against discovery
-(`library.find`), note names against `library.notes`. Feedback is never just
-filed: writing a note dispatches a `[revise]` turn in the same request.
+(`library.find`).
 """
 
 import json
 import os
 import re
-import time
 from urllib.parse import unquote
 
 from . import NOT_MINE
 from . import writing
 from .. import registry
 from ..registry import base_of
-from ...runner import service as runner
-from ... import artifacts, paths, sense, subjects
+from ... import artifacts, paths, subjects
 from ...course import burn
-from ...course import ledger
 from ...course import library
-from ...lesson import turns
 
 
 def get(h, repo, path):
@@ -81,15 +58,6 @@ def get(h, repo, path):
                 m["doc"] = ident
         return h.send_json({"ok": True, "subject": found["id"],
                             "materials": listed})
-
-    # Stats only: polled every few seconds; `/library.json` is the expensive
-    # answer, fetched when this changes.
-    if path == "/library/stamp":
-        try:
-            return h.send_json(library.stamp(repo.root))
-        except Exception as exc:                             # noqa: BLE001
-            # A 500 would paint "the board is not answering" over a walk fault.
-            return h.send_json({"ok": False, "error": str(exc)})
 
     # A marked copy as an attachment for Files; id and name matched on disk
     # (`burn.marked_file`).
@@ -120,123 +88,10 @@ def get(h, repo, path):
                                status=404)
         return h.send_file(target, download=name)
 
-    # One round's text, including the turn's `## What was changed`.
-    if path.startswith("/library/note/"):
-        rest = path[len("/library/note/"):].split("/", 1)
-        doc = library.find(repo.root, rest[0] if rest else "")
-        if not doc:
-            return h.send_json({"ok": False, "error": "no such document"},
-                               status=404)
-        got = library.note_text(repo.root, doc,
-                                unquote(rest[1]) if len(rest) > 1 else "")
-        return h.send_json(got, status=200 if got.get("ok") else 404)
-
-    # Each request, its answer, and its place on the build on disk.
-    if path.startswith("/library/ledger/"):
-        # Either name: the board's document drawer asks by its own (`find_any`).
-        doc = library.find_any(repo.root, unquote(path[len("/library/ledger/"):]))
-        if not doc:
-            return h.send_json({"ok": False, "error": "no such document"},
-                               status=404)
-        try:
-            return h.send_json(ledger.view(repo, doc))
-        except Exception as exc:                             # noqa: BLE001
-            return h.send_json({"ok": False, "error": str(exc)[-300:]})
-
-    # A request's picture: id, round and file name matched on disk
-    # (`ledger.evidence`), never joined.
-    if path.startswith("/library/evidence/"):
-        rest = path[len("/library/evidence/"):].split("/")
-        doc = library.find(repo.root, rest[0]) if len(rest) == 3 else None
-        found = (ledger.evidence(repo.root, doc, unquote(rest[1]), unquote(rest[2]))
-                 if doc else "")
-        if not found:
-            return h.send_json({"ok": False, "error": "no such picture"},
-                               status=404)
-        return h.send_file(found)
-
     return NOT_MINE
 
 
 def post(h, repo, path):
-    if path == "/library/feedback":
-        try:
-            payload = json.loads(h.read_body().decode("utf-8") or "{}")
-        except Exception:
-            return h.send_json({"ok": False, "error": "bad json"}, status=400)
-        ident = str(payload.get("document") or "").strip()
-        text = payload.get("text") or ""
-        try:
-            page = int(payload.get("page") or 0)
-        except (TypeError, ValueError):
-            page = 0
-        merge = _pages(payload.get("merge"))
-        doc = library.find(repo.root, ident)
-        if not doc:
-            return h.send_json({"ok": False, "error": "no such document"},
-                               status=404)
-        # A piece is corrected through its whole, by that document's machinery.
-        whole = (library.find(repo.root, doc.get("whole") or "")
-                 if doc.get("piece") else None)
-        rec = library.write_note(repo, ident, text, page=page,
-                                 hand_over=False, merge=merge)
-        if not rec.get("ok"):
-            return h.send_json(rec, status=400)
-        keys = rec.pop("keys", [])
-        carry = rec.pop("carry", [])
-        rec.update(_revise(h, repo, whole or doc, rec["rel"],
-                           ledger_rel=rec.get("ledger") or "",
-                           ids=rec.get("ids") or []))
-        # Ink (and reopened requests) count as delivered only once the
-        # revision was asked, so a failed ask leaves them for the retry.
-        if rec.get("asked"):
-            library.hand_over(repo, keys)
-            ledger.carry(repo.root, doc, carry, rec.get("note") or "")
-        elif rec.get("path"):
-            # Nothing answers this round: it counts nowhere, and the retry
-            # files the same ink and requests again.
-            ledger.mark_unsent(rec["path"], rec.get("detail") or "")
-        return h.send_json(rec)
-
-    # How words and ink would split into requests, before sending. Writes
-    # nothing.
-    if path == "/library/ledger/preview":
-        try:
-            payload = json.loads(h.read_body().decode("utf-8") or "{}")
-        except Exception:
-            return h.send_json({"ok": False, "error": "bad json"}, status=400)
-        doc = library.find(repo.root, str(payload.get("document") or "").strip())
-        if not doc:
-            return h.send_json({"ok": False, "error": "no such document"},
-                               status=404)
-        try:
-            page = int(payload.get("page") or 0)
-        except (TypeError, ValueError):
-            page = 0
-        found = library.marks(repo, doc)
-        items = ledger.preview(repo, found, payload.get("text") or "", page=page,
-                               merge=_pages(payload.get("merge")),
-                               round_no=ledger.next_round(repo.root, doc),
-                               reopen=ledger.reopened(repo.root, doc))
-        return h.send_json({"ok": True, "items": items})
-
-    # A reopened request costs a line of why and rides the next round under
-    # its id.
-    if path == "/library/ledger/state":
-        try:
-            payload = json.loads(h.read_body().decode("utf-8") or "{}")
-        except Exception:
-            return h.send_json({"ok": False, "error": "bad json"}, status=400)
-        doc = library.find(repo.root, str(payload.get("document") or "").strip())
-        if not doc:
-            return h.send_json({"ok": False, "error": "no such document"},
-                               status=404)
-        got = ledger.set_state(repo.root, doc, str(payload.get("note") or ""),
-                               str(payload.get("id") or ""),
-                               payload.get("state"), payload.get("why") or "")
-        library.forget()
-        return h.send_json(got, status=200 if got.get("ok") else 400)
-
     if path == "/material/delete":
         try:
             payload = json.loads(h.read_body().decode("utf-8") or "{}")
@@ -353,90 +208,3 @@ def forget_doc(repo, subject, ident):
                 sessions.repo(rec.get("id"), base).set_state(doc=None)
             except (LookupError, OSError):
                 pass
-
-
-def _pages(got):
-    """Page numbers off a request, or []. Anything that is not one is dropped."""
-    if not isinstance(got, list):
-        return []
-    out = []
-    for x in got[:200]:
-        try:
-            n = int(x)
-        except (TypeError, ValueError):
-            continue
-        if n > 0:
-            out.append(n)
-    return out
-
-
-def _strings(payload, key):
-    """A list of strings off a request, or []. Nothing else from it is read."""
-    got = payload.get(key)
-    if not isinstance(got, list):
-        return []
-    return [str(x) for x in got if isinstance(x, (str, int))][:500]
-
-
-def _asked_from(root, doc, session_repo):
-    """Record the session a revision runs in on the document's doc.json, so
-    that session's End commits the revised document, its built files and its
-    feedback. A document with no doc.json records nothing; a failed write
-    costs the commit at End, never the ask."""
-    if not doc.get("artifact") or not getattr(session_repo, "stored", False):
-        return
-    try:
-        artifacts.asked_by(os.path.join(root, *doc["artifact"].split("/")),
-                           session_repo.live)
-    except (OSError, ValueError):
-        pass
-
-
-def _revise(h, repo, doc, note_rel, ledger_rel="", ids=()):
-    """Ask for the revision: a `[revise]` line and a turn woken on it. The turn
-    runs fresh and writes no card (`HEADLESS_REVISE_PROMPT`). The line names
-    the source; `ledger_rel` and `ids` are the requests to answer. The session
-    it runs in goes on the document's doc.json (`_asked_from`).
-    """
-    line = "[revise] " + sense.revise_sense(doc["rel"], note_rel,
-                                            ledger=ledger_rel,
-                                            ids=ids,
-                                            source=doc.get("source") or "")
-    record = {
-        "rev": 0, "kind": "text", "answers": None,
-        "t": time.time(),
-        "iso": time.strftime("%Y-%m-%d %H:%M:%S"),
-        "from": "student", "text": line, "signal": "revise", "read": False,
-    }
-    if registry.is_sessionless(repo):
-        # From the library page: `runner_route` picks the session.
-        try:
-            got = registry.runner_route(registry.subject_of(repo), record,
-                                        base=registry.base_of(repo),
-                                        ask="revise %s" % (doc.get("title") or ""),
-                                        before=lambda chosen, _id: _asked_from(
-                                            repo.root, doc, chosen))
-        except (LookupError, OSError) as exc:
-            return {"revise": "board", "asked": False,
-                    "detail": "the note is written but nothing could be asked: %s"
-                              % exc}
-        h.hub.worker.dirty.set()
-        return {"revise": "board", "asked": True, "session": got["session"],
-                "detail": ("The tutor has been asked to revise it, in the newest "
-                           "session on this subject.")}
-    # An id from the lesson's turn series; not written into `turns.jsonl`,
-    # which is the lesson's.
-    record["id"] = turns.next_turn_id(repo)
-    _asked_from(repo.root, doc, repo)
-    try:
-        with open(repo.messages_path, "a", encoding="utf-8") as fh:
-            fh.write(json.dumps(record) + "\n")
-    except OSError as exc:
-        return {"revise": "board", "asked": False,
-                "detail": "the note is written but nothing could be asked: %s" % exc}
-    runner.wake(repo)
-    h.hub.worker.dirty.set()
-    return {"revise": "board", "asked": True,
-            "detail": ("The tutor has been asked to revise it. That turn is not "
-                       "part of the lesson: it writes no card and leaves the "
-                       "sitting on the board alone.")}

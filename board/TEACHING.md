@@ -435,9 +435,6 @@ subject's check. The Mac wakes your turn with a `[code] step N` line.
 - **The check is yours to write only where the subject declares none**, as a
   tracked script.
 
-A library correction is a `[revise]` turn: `board see` each picture the feedback
-file names.
-
 ### A canvas
 
 Given to you (`[canvas]`), its pages are the lesson: read all (`board slate --all`).

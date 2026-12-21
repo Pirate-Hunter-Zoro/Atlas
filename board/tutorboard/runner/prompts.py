@@ -33,4 +33,3 @@ HEADLESS_FIRST_PROMPT = _read("first.md") + TURN_TAIL
 HEADLESS_UNFINISHED_PROMPT = _read("unfinished.md") + TURN_TAIL
 # A step of a coding session: a lesson turn about a diff.
 HEADLESS_CODE_PROMPT = _read("code.md") + TURN_TAIL
-HEADLESS_REVISE_PROMPT = _read("revise.md")

@@ -419,8 +419,7 @@ def kept(art):
     placed in place shares its directory with other work, so only doc.json,
     the source, its built files (`built`, a deleted one too), what it pulls
     in beside it (`pulled`) and the pages a write-up files in `handwritten/`
-    beside it. Its feedback rounds stay on disk, untracked: the root
-    .gitignore ignores them, and `ledger.py` reads them there."""
+    beside it."""
     if art["own"]:
         return [art["dir"]]
     out = [os.path.join(art["dir"], DOC_JSON)]

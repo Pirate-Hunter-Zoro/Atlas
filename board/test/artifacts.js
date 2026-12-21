@@ -6,8 +6,8 @@
 //   * An artifact being written says so on its row.
 //   * Only an artifact offers delete. The first tap arms it and sends nothing;
 //     the second sends `POST /doc/delete {subject, id}`, an id and never a path.
-//   * A material is read, not corrected: no "say what is wrong". It is
-//     deleted on a second tap, by its name below materials/.
+//   * A material is read and deleted: no feedback control. It is deleted on a
+//     second tap, by its name below materials/.
 //   * A subject's own page, outside a session, deletes the subject once its
 //     name is typed: `POST /subject/delete {subject, typed}`, then home.
 
@@ -73,7 +73,6 @@ window.HTMLCanvasElement.prototype.getContext = () =>
 window.HTMLCanvasElement.prototype.toDataURL = () => 'data:image/png;base64,';
 window.requestAnimationFrame = (fn) => setTimeout(fn, 0);
 window.ResizeObserver = function () { this.observe = () => {}; this.disconnect = () => {}; };
-try { window.localStorage.removeItem('library.flight'); } catch (e) {}
 
 const HTML = fs.readFileSync(path.join(WEB, 'library.html'), 'utf8');
 const SCRIPTS = (HTML.match(/src="\/static\/[\w.-]+"/g) || [])
@@ -120,9 +119,9 @@ const buttons = (row) => Array.prototype.map.call(
   buttons(rowOf('An introduction')).indexOf('delete') < 0
     ? ok('a legacy document offers no delete')
     : fail('a legacy document offers delete');
-  buttons(rowOf('reading')).indexOf('say what is wrong') < 0
-    ? ok('a material is read, not corrected')
-    : fail('a material offers "say what is wrong"');
+  buttons(rowOf('reading')).join('|') === 'read it|delete'
+    ? ok('a material is read or deleted, with no feedback control')
+    : fail('a material row offers: ' + buttons(rowOf('reading')).join('|'));
 
   const del = made.querySelector('.lib-delete');
   if (!del) { fail('the artifact has no delete'); }

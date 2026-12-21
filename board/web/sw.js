@@ -57,8 +57,6 @@ var SHELL = [
   "/static/readerzoom.js",
   "/static/reader.js",
   "/static/reader.css",
-  "/static/ledger.js",
-  "/static/ledger.css",
   "/static/calc-core.js",
   "/static/calc.js",
   "/static/problem.js",

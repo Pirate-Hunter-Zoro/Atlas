@@ -193,17 +193,13 @@ def ann_says(key, answering_now):
                       "against that card's own text in live/cards/.")
     m = ann_doc_page(key)
     if m:
-        # Ink asking for a document change is answered in its ledger, from
-        # any surface; a question on the page stays the lesson's.
         return ("they wrote on page %d of the document `%s`"
                 % (m[1], m[0]),
                 "Open the image to see the marks. The document itself is one "
                 "this workspace offers -- `board doctor` lists them -- and the "
-                "address of that page is #/s/<this session's id>/%s. Where the "
-                "marks ask for changes to the document, they are feedback on it, "
-                "not the lesson: run `board round %s` and answer every id in the "
-                "ledger it prints. Where they ask a question about the page, "
-                "answer it in the lesson." % (key, m[0]))
+                "address of that page is #/s/<this session's id>/%s. "
+                "Where they ask a question about the page, answer it in the "
+                "lesson." % key)
     return "they wrote on %s" % key, "Open the image to see the marks."
 
 

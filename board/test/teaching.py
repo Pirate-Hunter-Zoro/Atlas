@@ -289,13 +289,10 @@ try:
 
     # The turns that never run `board brief`: their inbox line is the whole of
     # what they read, so the rule and the measure ride in it, once.
-    for line, why in (
-            (sense.revise_sense("docs/a/a.tex", "docs/a/feedback.md"),
-             "a revision"),
-            (sense.handover_sense("0004")
-             + sense.session_sense(repo, doing=True), "a handed-over step")):
-        check("%s carries the rule and the measure, once each" % why,
-              line.count(RULE) == 1 and line.count(MEASURE) == 1)
+    line = (sense.handover_sense("0004")
+            + sense.session_sense(repo, doing=True))
+    check("a handed-over step carries the rule and the measure, once each",
+          line.count(RULE) == 1 and line.count(MEASURE) == 1)
 
     # A teaching session is briefed as a lesson, and a leftover mission
     # record from before the overhaul changes nothing: missions are gone.

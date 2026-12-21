@@ -4,33 +4,21 @@
 // actually SENDS and DRAWS:
 //
 //   * AN ID, NEVER A PATH. The server holds the only mapping from one to the
-//     other, and a page that sends `docs/x.pdf` is a page that has invited a
-//     name from a browser onto a filesystem.
+//     other, and a page that sends `docs/x.pdf` is a page that invites a name
+//     from a browser onto a filesystem.
 //   * IT MUST NOT TOUCH THE LESSON. No `/say`, no `/session`, nothing that
-//     writes a card -- somebody mid-proof on an iPad is not interrupted by
-//     somebody correcting a deck, and that is the whole reason this is a page
-//     rather than a panel over the board.
+//     writes a card -- opening a document must not interrupt somebody mid-proof,
+//     and that is the whole reason this is a page rather than a panel over the
+//     board.
 //   * A DOCUMENT WITH NO PDF CANNOT BE READ, and saying so on the button beats
 //     a viewer that opens empty.
-//   * INK IS A COMPLAINT. A document somebody has drawn on can be sent back with
-//     nothing typed, because asking them to write out the ring they drew round a
-//     figure is the translation this surface exists to remove.
-//   * AND THE INK IS MADE HERE. A page carries `data-ann="doc/<id>/p<n>"` and
-//     `annotate.js` takes it, so the ring is drawn on the document being read
-//     rather than on the board's viewer and then written about on a third
-//     surface. `send` is never set from this page: ink on a document is a
-//     complaint about the document, and it becomes a turn when the note goes.
-//   * NOTHING THE READER IS WAITING ON IS SILENT. The revision goes out in the
-//     same request that files the note, and the only thing that used to change
-//     afterwards was a line saying the note was filed. So the page polls a
-//     STAMP, says the turn is running, and re-draws the open document when its
-//     bytes move -- WITHOUT throwing a 33-page deck back to page 1, and without
-//     reaching for the hub's stream, which carries the LESSON's payload.
-//   * TWO ASKS, FROM ONE PANEL. A correction keeps the document's structure and
-//     its claims; an overhaul may restructure, cut and rewrite, and costs a
-//     sentence saying what the document is for now. The send is dead until that
-//     sentence exists, because the refusal underneath it is the server's and a
-//     button that sends and then apologises is worse than one that waits.
+//   * INK IS SAVED ON THE PAGE. A page carries `data-ann="doc/<id>/p<n>"` and
+//     `annotate.js` takes it, so a ring is drawn on the document being read.
+//     Saving is never a send: ink stays on disk under the subject's `.ink/`.
+//   * NO FEEDBACK ROUNDS. There is no "say what is wrong", no notes chip, no
+//     ledger panel, no stamp poll and no `/library/feedback` request.
+//   * THE OPEN READER KEEPS ITS PLACE AND THE INK, and the page stays under
+//     the pen through layout changes; the zoom follows the fingers.
 
 const fs = require('fs');
 const path = require('path');
@@ -57,57 +45,33 @@ const LIBRARY = {
       id: 'docs-stage1-pipeline-walkthrough', dir: 'docs',
       stem: 'stage1_pipeline_walkthrough', title: 'How Audio Becomes a Transcript',
       kind: 'article', formats: ['pdf', 'tex'], rel: 'docs/stage1_pipeline_walkthrough.pdf',
-      pages: 14, pdf: true, stale: false, iso: '2026-09-01', notes: [],
+      pages: 14, pdf: true, stale: false, iso: '2026-09-01',
     },
     {
       id: 'docs-stage2-reference-walkthrough', dir: 'docs',
       stem: 'stage2_reference_walkthrough', title: 'Did the Computer Hear It Right?',
       kind: 'article', formats: ['pdf', 'tex'], rel: 'docs/stage2_reference_walkthrough.pdf',
       pages: 33, pdf: true, stale: true, iso: '2026-08-02',
-      notes: [{ name: '2026-09-10-v1.md', day: '2026-09-10', v: 1 }],
     },
     {
       id: 'writeups-serve-harness-serve-harness', dir: 'writeups/serve-harness',
       stem: 'serve-harness', title: 'How the serve harness works',
       kind: 'markdown', formats: ['tex'], rel: 'writeups/serve-harness/serve-harness.tex',
-      pages: 0, pdf: false, stale: false, iso: '', notes: [],
+      pages: 0, pdf: false, stale: false, iso: '',
     },
     {
       id: 'writeups-batch-size-batch-size', dir: 'writeups/batch-size',
       stem: 'batch-size', title: 'What the batch size costs',
       kind: 'markdown', formats: ['pdf', 'tex'], rel: 'writeups/batch-size/batch-size.pdf',
-      pages: 6, pdf: true, stale: false, iso: '2026-09-14', notes: [],
+      pages: 6, pdf: true, stale: false, iso: '2026-09-14',
       marks: { pages: 2, strokes: 9 },
     },
   ],
 };
 
-/* WHERE EVERY DOCUMENT IS AND WHEN IT LAST CHANGED -- stats only, which is what
-   lets the page ask it every few seconds. Mutated below to stand for a deck
-   that has just been rebuilt on disk by the turn the note woke. */
-let STAMP = {
-  ok: true, stamp: 'all-1',
-  documents: {
-    'docs-stage1-pipeline-walkthrough': 'a1',
-    'docs-stage2-reference-walkthrough': 'b1',
-    'writeups-serve-harness-serve-harness': 'c1',
-    'writeups-batch-size-batch-size': 'd1',
-  },
-};
-
-/* HOW MANY PAGES THE DECK HAS. Moved below to stand for the other kind of
-   revision: an overhaul that reflows the document, after which the ink on page
-   7 is about something that may no longer be on page 7. */
 let VIEW_PAGES = 2;
-// The ink the server hands back with the pages; emptied once a round has
-// landed and the server has wiped what it delivered.
+// The ink the server hands back with the pages.
 let VIEW_INK = { 'doc/docs-stage1-pipeline-walkthrough/p2': [[[0.1, 0.1], [0.3, 0.4]]] };
-
-/* What a turn wrote at the bottom of the feedback file, which is the answer to
-   *did it do what I asked*. */
-const NOTE = '# Feedback on Did the Computer Hear It Right?\n\n'
-  + 'Slide 7 has the old sample rate on it.\n\n'
-  + '## What was changed\n\nSlide 7 now says 16 kHz.\n';
 
 const dom = new JSDOM(fs.readFileSync(path.join(WEB, 'library.html'), 'utf8'), {
   runScripts: 'outside-only', pretendToBeVisual: true,
@@ -124,14 +88,6 @@ window.fetch = (u, opts) => {
   if (/library\.json/.test(url)) {
     return Promise.resolve({ json: () => Promise.resolve(LIBRARY) });
   }
-  if (/library\/stamp/.test(url)) {
-    return Promise.resolve({ json: () => Promise.resolve(STAMP) });
-  }
-  if (/library\/note\//.test(url)) {
-    return Promise.resolve({ json: () => Promise.resolve({
-      ok: true, name: '2026-09-10-v1.md', text: NOTE, truncated: false,
-    }) });
-  }
   if (/library\/view\//.test(url)) {
     return Promise.resolve({ json: () => Promise.resolve({
       ok: true, n: VIEW_PAGES, truncated: false,
@@ -144,12 +100,6 @@ window.fetch = (u, opts) => {
   }
   if (/annotate\/save/.test(url)) {
     return Promise.resolve({ json: () => Promise.resolve({ ok: true }) });
-  }
-  if (/library\/feedback/.test(url)) {
-    return Promise.resolve({ json: () => Promise.resolve({
-      ok: true, rel: 'writeups/serve-harness/feedback/2026-09-16-v1.md',
-      revise: 'board', asked: true, detail: 'The tutor has been asked to revise it.',
-    }) });
   }
   return new Promise(() => {});
 };
@@ -179,10 +129,6 @@ for (const f of LIB_SCRIPTS) {
   catch (e) { fail(f + ': ' + e.message); }
 }
 
-/* A tablet picked up again would arrive with a turn already recorded as in
-   flight -- the page keeps that where a reload finds it. Nothing is, here. */
-try { window.localStorage.removeItem('library.flight'); } catch (e) {}
-
 /* THE LAYOUT OBSERVER, STOOD IN FOR. jsdom has none; this keeps what the page
    observes, so a test can say "that changed size" the way a browser would. */
 const resized = [];
@@ -193,14 +139,6 @@ window.ResizeObserver = function (cb) {
 
 try { window.eval(fs.readFileSync(path.join(WEB, 'library.js'), 'utf8')); }
 catch (e) { fail('library.js: ' + e.message); }
-
-/* The poll's own interval, turned down so a test can watch two passes of it
-   rather than sitting out eight seconds. The page reads the global on every
-   pass, so this is the same code path at a different cadence. */
-window.STAMP_EVERY = 60;
-/* And the wait for a page image to decode before a send pictures it: jsdom
-   loads no image, so an undecoded page here waits out the whole of it. */
-window.PICTURE_WAIT_MS = 20;
 
 const tap = (el) => el.dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
 const rows = () => Array.prototype.slice.call(doc.querySelectorAll('.lib-row'));
@@ -229,13 +167,14 @@ const named = (title) => rows().filter(
     ? ok('and every document is drawn once, whatever formats it has')
     : fail(rows().length + ' rows for four documents');
 
-  // 3. The two states worth seeing without reading.
+  // 3. The states worth seeing without reading, and no feedback rounds.
   /source has changed/.test(named('Did the Computer Hear It Right?').textContent)
     ? ok('a PDF older than its source is marked stale')
     : fail('nothing says the stale document is stale');
-  /1 round of feedback/.test(named('Did the Computer Hear It Right?').textContent)
-    ? ok('and a document already commented on says how many rounds it has had')
-    : fail('the rounds of feedback are not shown');
+  !named('Did the Computer Hear It Right?').querySelector('.lib-rounds')
+    && !/round of feedback/.test(named('Did the Computer Hear It Right?').textContent)
+    ? ok('a document shows no round of feedback on its row')
+    : fail('the rows of feedback are still shown');
 
   // 4. A document with no PDF cannot be read on the glass.
   named('How the serve harness works').querySelector('.lib-name').disabled
@@ -245,8 +184,8 @@ const named = (title) => rows().filter(
     ? ok('and says why')
     : fail('nothing says why it cannot be read');
 
-  // 4b. INK IS A COMPLAINT, and a document carrying some says so before it is
-  //     opened -- otherwise the only way to find out is to open the note panel.
+  // 4b. INK ON THE PAGE, and a document carrying some says so before it is
+  //     opened.
   /marked up on 2 pages, 9 strokes/.test(named('What the batch size costs').textContent)
     ? ok('a document somebody has drawn on says so on its row')
     : fail('nothing says the document has been marked up');
@@ -287,17 +226,20 @@ const named = (title) => rows().filter(
     ? ok('one tap turns it on, and the button says which state it is in')
     : fail('the pen did not come on');
   {
-    // With the pen on, a selection on the page is refused -- and one in the
-    // note's own box is not, or a word typed there could never be fixed.
+    // With the pen on, a selection on the page is refused -- and one in a
+    // field is not, or a word typed there could never be fixed.
     const sel = (el) => {
       const e = new window.Event('selectstart', { bubbles: true, cancelable: true });
       el.dispatchEvent(e);
       return e.defaultPrevented;
     };
-    sel(pages[0]) && !sel(doc.getElementById('note-text'))
-      ? ok('the pen refuses a selection on the page, never in the note\'s text box')
+    const field = doc.createElement('input');
+    doc.body.appendChild(field);
+    sel(pages[0]) && !sel(field)
+      ? ok('the pen refuses a selection on the page, never in a text field')
       : fail('selectstart with the pen on: page ' + sel(pages[0])
-             + ', note box ' + sel(doc.getElementById('note-text')));
+             + ', field ' + sel(field));
+    field.remove();
   }
 
   {
@@ -356,7 +298,7 @@ const named = (title) => rows().filter(
     ? ok('ink reaches disk on its own, shortly after the pen lifts')
     : fail('nothing was saved: ' + JSON.stringify(sent.map((r) => r.url)));
   saves.every((r) => JSON.parse(r.opts.body || '{}').send === false)
-    ? ok('and never as a turn -- the complaint goes when the note goes')
+    ? ok('and never as a turn -- document ink is saved, not sent')
     : fail('the page sent ink at the tutor: ' + saves.map((r) => r.opts.body).join(' '));
   saves.every((r) => /^doc\//.test(JSON.parse(r.opts.body || '{}').card))
     ? ok('anchored to the page of the document, never to a card in the lesson')
@@ -376,193 +318,6 @@ const named = (title) => rows().filter(
   reread.length >= 1
     ? ok('saving ink asks for the list again, so the row says how much is on it')
     : fail('the row would go on saying there is no ink on the document');
-
-  // 6. Saying what is wrong: the id, the words, and the page they were on.
-  tap(doc.getElementById('reader-say'));
-  !doc.getElementById('note').hidden
-    ? ok('a reader can say what is wrong with the page in front of them')
-    : fail('there is no way to say anything about a document');
-  doc.getElementById('note-send').disabled
-    ? ok('with nothing written, there is nothing to send')
-    : fail('empty feedback can be sent');
-  doc.activeElement === doc.getElementById('note-text')
-    ? ok('and with nothing to send but words, the box has the keyboard')
-    : fail('a note with no ink opened without the box focused');
-
-  // 6b. And on a document that HAS been marked up, an empty note is the ink.
-  //     The keyboard stays down for it: on an iPad it takes half the glass,
-  //     and "send it" is what is wanted.
-  doc.activeElement.blur();
-  tap(named('What the batch size costs').querySelectorAll('.lib-acts button')[1]);
-  doc.activeElement !== doc.getElementById('note-text')
-    ? ok('a note whose ink is the message opens without raising the keyboard')
-    : fail('the box was focused over waiting ink, and the keyboard covers "send it"');
-  !doc.getElementById('note-send').disabled
-    ? ok('a marked-up document can be sent back with nothing typed')
-    : fail('the ink could not be sent without typing something as well');
-  /Your marks on 2 pages/.test(doc.getElementById('note-marks').textContent)
-    && !doc.getElementById('note-marks').hidden
-    ? ok('and the panel says the marks are going with it')
-    : fail('nothing says what happens to the ink');
-  {
-    // With the pen on, the Pencil still scrolls the open panel: a stylus
-    // touchstart inside it is not refused, while one on a page still is.
-    const stylusDown = (el) => {
-      const ev = new window.Event('touchstart', { bubbles: true, cancelable: true });
-      const list = [{ clientX: 40, clientY: 40, touchType: 'stylus', radiusX: 1 }];
-      Object.defineProperty(ev, 'touches', { value: list });
-      Object.defineProperty(ev, 'changedTouches', { value: list });
-      el.dispatchEvent(ev);
-      return ev.defaultPrevented;
-    };
-    tap(pen);
-    const inPanel = window.Annotate.isOn()
-      && !doc.getElementById('note').hidden && stylusDown(doc.getElementById('note-marks'));
-    const onPage = stylusDown(pages[0]);
-    window.Annotate.isOn() && !inPanel && onPage
-      ? ok('with the pen on, the Pencil can scroll the open panel and still draws on the page')
-      : fail('stylus touchstart with the pen on: panel refused ' + inPanel
-             + ', page refused ' + onPage + ', pen ' + window.Annotate.isOn());
-    tap(pen);
-  }
-
-  // 6b'. THE PANEL IS THE SIZE OF WHAT CAN BE SEEN. With the keyboard up an
-  //      iPad's fixed `inset: 0` is still the whole layout viewport, so the
-  //      panel follows `visualViewport` while it is open and lets go on shut.
-  //      (Whether it then FITS is `test/notepanel.js`, in a real Chrome.)
-  doc.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape' }));
-  window.visualViewport = { scale: 1, offsetLeft: 0, offsetTop: 12, width: 1180,
-                            height: 343, addEventListener() {} };
-  tap(named('What the batch size costs').querySelectorAll('.lib-acts button')[1]);
-  {
-    const s = doc.getElementById('note').style;
-    s.top === '12px' && s.height === '343px' && s.width === '1180px'
-      ? ok('open, the panel is laid over the visible part of the glass, not under the keyboard')
-      : fail('the panel is not sized to the visual viewport: ' + s.cssText);
-    doc.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape' }));
-    s.top === '' && s.height === ''
-      ? ok('and shut, it goes back to the stylesheet')
-      : fail('the panel kept its size after it shut: ' + s.cssText);
-  }
-  delete window.visualViewport;
-  tap(doc.getElementById('reader-say'));
-
-  sent.length = 0;
-  const box = doc.getElementById('note-text');
-  box.value = 'The batch-size arithmetic is out by a factor of two.';
-  box.dispatchEvent(new window.Event('input', { bubbles: true }));
-  // A real stroke on page 2, and a page image with a size, so the picture of
-  // the page with its ink over it can be made.
-  const P2 = 'doc/docs-stage1-pipeline-walkthrough/p2';
-  window.Annotate.drop(P2);
-  window.Annotate.load({ [P2]: [{ c: '#e8746c', w: 2, p: [0.1, 0.1, 0.3, 0.4] }] });
-  const img2 = doc.querySelector('.lib-page[data-page="2"] img');
-  Object.defineProperty(img2, 'naturalWidth', { value: 1600 });
-  img2.getBoundingClientRect = () => ({ left: 0, top: 0, width: 800, height: 450,
-                                        right: 800, bottom: 450 });
-  tap(doc.getElementById('note-send'));
-  await sleep(60);
-  const pic = sent.findIndex((r) => /annotate\/save/.test(r.url)
-    && JSON.parse(r.opts.body || '{}').card === P2
-    && /^data:image\/png/.test(JSON.parse(r.opts.body || '{}').png || ''));
-  const filed = sent.findIndex((r) => /library\/feedback/.test(r.url));
-  pic >= 0 && filed > pic
-    ? ok('each marked page is saved with a picture of it before the note goes, '
-         + 'so the turn has an image to open')
-    : fail('no page picture went ahead of the note: '
-           + sent.map((r) => r.url).join(' '));
-  pic >= 0 && JSON.parse(sent[pic].opts.body).send === false
-    ? ok('and the picture is a save, never a turn of its own')
-    : fail('the page picture was sent as a turn');
-  const post = sent.filter((r) => /library\/feedback/.test(r.url))[0];
-  if (!post) {
-    fail('the feedback was never sent');
-  } else {
-    const body = JSON.parse(post.opts.body || '{}');
-    post.opts.method === 'POST'
-      && body.document === 'docs-stage1-pipeline-walkthrough'
-      ? ok('the note is sent against the document id')
-      : fail('the note was sent as: ' + post.opts.body);
-    /factor of two/.test(body.text)
-      ? ok('with their words, not a summary of them')
-      : fail('their words did not survive');
-    typeof body.page === 'number'
-      ? ok('and the page they were looking at, read off the scroll')
-      : fail('no page number rode with the note');
-    Object.keys(body).indexOf('rel') < 0 && !/\.pdf|\.tex/.test(post.opts.body)
-      ? ok('and no path anywhere in it')
-      : fail('the page sent a path: ' + post.opts.body);
-  }
-  /Filed at/.test(doc.getElementById('note-said').textContent)
-    ? ok('the reply says where it landed')
-    : fail('nothing says what became of the note');
-  /asked to revise/.test(doc.getElementById('note-said').textContent)
-    ? ok('and that something was asked to act on it')
-    : fail('the note reads as filed and forgotten');
-
-  // 6c. A TURN IS RUNNING, AND THE PAGE SAYS SO. The reply said a turn was
-  //     woken, which is not the same as the document having changed -- so the
-  //     line stays until the bytes move, and it is on the row as well as in the
-  //     reader, because the document being worked on is usually not the open one.
-  /being revised/.test(doc.getElementById('reader-said').textContent)
-    && !doc.getElementById('reader-said').hidden
-    ? ok('the reader says a revision is in flight, rather than going silent')
-    : fail('nothing says the revision is running: '
-           + doc.getElementById('reader-said').textContent);
-  const onRow = doc.querySelector(
-    '.lib-flight[data-id="docs-stage1-pipeline-walkthrough"]');
-  onRow && !onRow.hidden && /being revised/.test(onRow.textContent)
-    ? ok('and so does the row, without anything being opened')
-    : fail('the row does not say a turn is running on that document');
-
-  // 6d. THE STAMP IS POLLED, AND IT IS NOT THE LESSON'S STREAM. Section 7
-  //     below is the other half of this: nothing is ever SENT at the lesson.
-  sent.length = 0;
-  await sleep(220);
-  sent.filter((r) => /library\/stamp/.test(r.url)).length >= 2
-    ? ok('the page keeps asking whether anything has moved')
-    : fail('the stamp is asked '
-           + sent.filter((r) => /library\/stamp/.test(r.url)).length + ' time(s)');
-  !sent.filter((r) => /library\.json/.test(r.url)).length
-    ? ok('and asks for the expensive list only when the stamp says to')
-    : fail('the page is polling the whole list');
-  !/EventSource/.test(fs.readFileSync(path.join(WEB, 'library.js'), 'utf8'))
-    ? ok('never by subscribing to the lesson’s own stream, whose payload is the '
-         + 'lesson’s')
-    : fail('library.js opened the hub’s stream');
-
-  // 6e. AND WHEN IT LANDS, THE OPEN DOCUMENT IS RE-DRAWN WHERE IT WAS.
-  //     Throwing a 33-page deck back to page 1 after a one-line fix is its own
-  //     defect, so the scroll is kept and the pages are rebuilt under it.
-  doc.getElementById('reader-pages').scrollTop = 900;
-  sent.length = 0;
-  STAMP = {
-    ok: true, stamp: 'all-2',
-    documents: Object.assign({}, STAMP.documents,
-                             { 'docs-stage1-pipeline-walkthrough': 'a2' }),
-  };
-  await sleep(300);
-  const again = sent.filter((r) => /library\/view\//.test(r.url));
-  again.length && again[0].url === '/library/view/docs-stage1-pipeline-walkthrough'
-    ? ok('the open document is re-drawn the moment its bytes move')
-    : fail('the reader never re-fetched: ' + JSON.stringify(sent.map((r) => r.url)));
-  sent.filter((r) => /library\.json/.test(r.url)).length
-    ? ok('and the list is asked for again, so every row is right as well')
-    : fail('the list was not re-fetched when something moved');
-  doc.getElementById('reader-pages').scrollTop !== 0
-    ? ok('the reader keeps its place across the re-draw')
-    : fail('a one-line fix threw the reader back to page 1');
-  doc.querySelectorAll('#reader-pages .lib-page img').length === 2
-    ? ok('and the pages are there again, drawn from the new render')
-    : fail('the re-draw left the reader empty');
-  window.Annotate.marked().length
-    ? ok('the ink is still on it -- a ring somebody drew is theirs, not the '
-         + 'render’s')
-    : fail('the re-draw threw away the marks');
-  doc.getElementById('reader-said').hidden
-    || !/being revised/.test(doc.getElementById('reader-said').textContent)
-    ? ok('and the in-flight line goes when the document itself changes')
-    : fail('the page still says a revision is running after it landed');
 
   // 6e1. THE PAGE STAYS UNDER THE PEN. The pen reads a page's rectangle once,
   //      at the nib, so a page moved by LAYOUT mid-stroke is ink in the wrong
@@ -589,7 +344,7 @@ const named = (title) => rows().filter(
       : fail('the page moved by layout and nothing put it back: scrollTop '
              + before + ' -> ' + scroller.scrollTop
              + (watched.length ? '' : ' (the bar is not watched)'));
-    ['reader-said', 'reader-rebuilt', 'reader-copy'].every(
+    ['reader-rebuilt', 'reader-copy'].every(
       (id) => resized.some((r) => r.el === doc.getElementById(id)))
       && resized.some((r) => r.el === fig)
       ? ok('and nor does a line above the pages, or a page that decodes')
@@ -649,7 +404,7 @@ const named = (title) => rows().filter(
     /* A REAL BUTTON ON THE BAR. A second finger on it is refused to Safari
        like any other, and a tap there still clicks it, once. */
     {
-      const btn = doc.getElementById('reader-say');
+      const btn = doc.getElementById('reader-pen');
       const at = (target, name, pts, changed) => {
         const ev = new window.Event(name, { bubbles: true, cancelable: true });
         const list = pts.map(([x, y, id]) => ({ identifier: id, clientX: x, clientY: y,
@@ -732,88 +487,7 @@ const named = (title) => rows().filter(
       : fail('reader.css refuses a finger its scroll on the whole of the pages');
   }
 
-  // 6e2. THE INK IS KEPT, AND THE PAGE SAYS SO OUT LOUD. After a correction
-  //      the mark on page 7 is still about page 7. After an overhaul that
-  //      reflows the deck it is not -- and the marks are somebody's work, so
-  //      they are kept and the page says which version they were drawn on
-  //      rather than deleting them or pretending nothing moved.
-  VIEW_PAGES = 3;
-  STAMP = {
-    ok: true, stamp: 'all-2b',
-    documents: Object.assign({}, STAMP.documents,
-                             { 'docs-stage1-pipeline-walkthrough': 'a3' }),
-  };
-  await sleep(300);
-  doc.querySelectorAll('#reader-pages .lib-page img').length === 3
-    ? ok('an overhaul that reflows the document is drawn at its new length')
-    : fail('the reflowed document was not re-drawn');
-  window.Annotate.marked().length
-    ? ok('and the marks are still there, rather than deleted because it moved')
-    : fail('a reflow threw away somebody’s ink');
-  /drawn on a version with 2 pages/.test(
-    doc.getElementById('reader-said').textContent)
-    ? ok('with the page saying out loud which version they were drawn on')
-    : fail('nothing says the ink is older than the document: '
-           + doc.getElementById('reader-said').textContent);
-
-  // 6e3. SPENT INK LEAVES THE GLASS. Once the round lands the server deletes
-  //      the marks it delivered, and `Annotate.load` never takes a mark away --
-  //      so the reader drops any saved mark the server no longer hands back.
-  VIEW_INK = {};
-  STAMP = {
-    ok: true, stamp: 'all-2c',
-    documents: Object.assign({}, STAMP.documents,
-                             { 'docs-stage1-pipeline-walkthrough': 'a4' }),
-  };
-  await sleep(300);
-  !window.Annotate.marked().some((id) => /^doc\/docs-stage1-pipeline-walkthrough\//.test(id))
-    ? ok('ink the server wiped after a landed round is gone from the glass too')
-    : fail('wiped ink is still on the reader: ' + window.Annotate.marked().join(','));
-  !window.Annotate.unsaved().length
-    ? ok('and dropping it saves nothing back, so it cannot come back to life')
-    : fail('dropping wiped ink marked it unsaved: ' + window.Annotate.unsaved().join(','));
-
-  // 6f. A DOCUMENT NOBODY TOUCHED IS NOT RE-DRAWN. A 33-page deck redrawn
-  //     because a different document was built is the same defect the other way.
-  sent.length = 0;
-  STAMP = {
-    ok: true, stamp: 'all-3',
-    documents: Object.assign({}, STAMP.documents,
-                             { 'writeups-batch-size-batch-size': 'd2' }),
-  };
-  await sleep(300);
-  !sent.filter((r) => /library\/view\//.test(r.url)).length
-    ? ok('and is left alone when it is a different document that moved')
-    : fail('the reader re-drew for somebody else’s rebuild');
-
-  // 6g. WHAT A ROUND ACTUALLY DID, read on the glass. The turn writes
-  //     `## What was changed` into the feedback file, and the row could say
-  //     "one round" and not a word of what it was.
-  sent.length = 0;
-  tap(named('Did the Computer Hear It Right?').querySelector('.lib-rounds'));
-  await sleep(20);
-  const asknote = sent.filter((r) => /library\/note\//.test(r.url))[0];
-  asknote
-    && asknote.url === '/library/note/docs-stage2-reference-walkthrough/2026-09-10-v1.md'
-    ? ok('a round of feedback is asked for by the document id and the note name')
-    : fail('the round was asked for as: ' + (asknote && asknote.url));
-  /What was changed/.test(doc.getElementById('round-text').textContent)
-    ? ok('and what the turn said it changed is on the glass')
-    : fail('the round opened without its contents');
-  doc.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape' }));
-  doc.getElementById('round').hidden
-    ? ok('escape closes it')
-    : fail('the round panel would not close');
-
-  // 6h. THERE IS ONE ASK: A CORRECTION. No overhaul button and no purpose box.
-  sent.length = 0;
-  tap(named('Did the Computer Hear It Right?').querySelectorAll('.lib-acts button')[1]);
-  !doc.getElementById('ask-rework') && !doc.getElementById('note-purpose-box')
-    ? ok('there is no overhaul button and no purpose box, only a correction')
-    : fail('an overhaul ask is still on the page');
-  doc.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape' }));
-
-  // 7. NOTHING HERE TOUCHES THE LESSON.
+  // 7. NOTHING HERE TOUCHES THE LESSON, AND NO FEEDBACK ROUNDS ARE LEFT.
   const lesson = sent.filter((r) => /\/(say|session|aim|direction|board\.json|events)/
     .test(r.url));
   !lesson.length
@@ -823,9 +497,20 @@ const named = (title) => rows().filter(
   !/live\/cards|board\/write|\/session/.test(js)
     ? ok('and nothing in it knows how to write a card')
     : fail('library.js reaches for the lesson');
+  const gone = sent.filter((r) =>
+    /library\/(feedback|ledger|note|stamp|evidence)/.test(r.url));
+  !gone.length
+    ? ok('and the page asks no feedback, ledger, note or stamp route')
+    : fail('the library still asked: ' + gone.map((r) => r.url).join(' '));
+  !/library\/(feedback|ledger|note|stamp|evidence)/.test(js)
+    && !doc.getElementById('reader-say') && !doc.getElementById('reader-changes')
+    && !doc.getElementById('note') && !doc.getElementById('round')
+    && !/say what is wrong/.test(fs.readFileSync(path.join(WEB, 'library.html'), 'utf8'))
+    ? ok('no feedback, ledger or round UI remains in library.js or library.html')
+    : fail('a feedback round or ledger control is still in the library page');
 
-  // 7b. ONE KIND OF INK, ONE SEND. No switch says what the next ink is for,
-  //     and there is no second send: the marks and the words go as one round.
+  // 7b. ONE KIND OF INK. No switch says what the next ink is for, and there
+  //     is no directions send.
   !doc.getElementById('reader-mode') && !doc.getElementById('reader-direct')
     && !doc.getElementById('ask-direction')
     && !/library\/direction/.test(fs.readFileSync(path.join(WEB, 'library.js'), 'utf8'))
@@ -944,19 +629,16 @@ const named = (title) => rows().filter(
     : fail('home.js opens the library without saying where from');
 
   doc.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape' }));
-  doc.getElementById('note').hidden
-    ? ok('escape closes the note without sending it')
-    : fail('escape left the panel open');
+  doc.getElementById('reader').hidden
+    ? ok('escape closes the reader')
+    : fail('escape left the reader open');
 
   await inkFollowsZoom();
   await inkIsKept();
-  await lazyPagesArePictured();
-  await changesArePins();
-  await pipsAndOwedInk();
-  await oldBuildInk();
+  await oldInkLoadsInPlace();
 
   console.log(errors.length ? '\n' + errors.length + ' FAILURES'
-                            : '\nthe library draws what a workspace wrote, and takes a word about one');
+                            : '\nthe library draws what a workspace wrote and keeps its ink');
   process.exit(errors.length ? 1 : 0);
 })();
 
@@ -970,7 +652,7 @@ async function inkFollowsZoom() {
   const LIB = { workspace: 'research/Cohort-Study', writeups: 'writeups', documents: [{
     id: ID, dir: 'writeups/zoom', stem: 'zoom', title: 'A paper to zoom',
     kind: 'markdown', formats: ['pdf'], rel: 'writeups/zoom/zoom.pdf',
-    pages: 2, pdf: true, stale: false, iso: '2026-09-29', notes: [],
+    pages: 2, pdf: true, stale: false, iso: '2026-09-29',
   }] };
   const d = new JSDOM(LIB_HTML, { runScripts: 'outside-only', pretendToBeVisual: true,
                                  url: 'https://board.test/library' });
@@ -1000,8 +682,6 @@ async function inkFollowsZoom() {
     try { w.eval(fs.readFileSync(path.join(WEB, f), 'utf8')); }
     catch (e) { fail(f + ': ' + e.message); }
   }
-  w.STAMP_EVERY = 100000;
-  w.PICTURE_WAIT_MS = 20;
   try { w.eval(fs.readFileSync(path.join(WEB, 'library.js'), 'utf8')); }
   catch (e) { fail('library.js (zoom page): ' + e.message); }
   await sleep(20);
@@ -1031,20 +711,16 @@ async function inkIsKept() {
   const LIB = { workspace: 'research/Cohort-Study', writeups: 'writeups', documents: [{
     id: ID, dir: 'writeups/notes', stem: 'notes', title: 'Notes on the cohort',
     kind: 'markdown', formats: ['pdf', 'tex'], rel: 'writeups/notes/notes.pdf',
-    pages: 2, pdf: true, stale: false, iso: '2026-09-28', notes: [],
+    pages: 2, pdf: true, stale: false, iso: '2026-09-28',
     marks: { pages: 0, strokes: 0 },
   }] };
   const BUILD = { digest: 'abc123def4567890', at: 1790000000, pages: 2 };
   const S = { c: '#e8746c', w: 2, p: [0.1, 0.1, 0.3, 0.4], pr: [0.5, 0.5] };
-  const net = { save: 'ok', feedback: 'ok', rebuilt: null };
+  const net = { save: 'ok', rebuilt: null };
   let pageWin = null;
 
   function answer(url) {
     if (/library\.json/.test(url)) return Promise.resolve({ json: () => Promise.resolve(LIB) });
-    if (/library\/stamp/.test(url)) {
-      return Promise.resolve({ json: () => Promise.resolve(
-        { ok: true, stamp: 's', documents: { [ID]: 'x' } }) });
-    }
     if (/library\/view\//.test(url)) {
       return Promise.resolve({ json: () => Promise.resolve({
         ok: true, n: 2, truncated: false, digest: BUILD.digest,
@@ -1068,30 +744,11 @@ async function inkIsKept() {
         ok: true, mode: 'new', name: 'notes-marked.pdf',
         url: '/library/marked/' + ID + '/notes-marked.pdf',
         path: 'writeups/notes/notes-marked.pdf', pages: 2,
-        detail: 'Kept as notes-marked.pdf. The ink stays on the '
-          + 'page and still goes with the next note.' }) });
+        detail: 'Kept as notes-marked.pdf. The ink stays on the page.' }) });
     }
     if (/library\/marked\//.test(url)) {
       return Promise.resolve({ ok: true, blob: () => Promise.resolve(
         new pageWin.Blob(['%PDF-1.4'], { type: 'application/pdf' })) });
-    }
-    if (/library\/feedback/.test(url)) {
-      /* Filed, and nothing woken: the inbox could not be written. */
-      if (net.feedback === 'unasked') {
-        return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(
-          { ok: true, rel: 'writeups/notes/feedback/2026-09-28-v1.md', asked: false,
-            revise: 'board', detail: 'the note is written but nothing could be '
-              + 'asked: [Errno 28] No space left on device' }) });
-      }
-      /* A crash, or a proxy in the way: a 500 whose body is not JSON. */
-      if (net.feedback === 'broken') {
-        return Promise.resolve({ ok: false, status: 502,
-                                 json: () => Promise.reject(new SyntaxError('<html>')) });
-      }
-      return Promise.resolve({ json: () => Promise.resolve(net.feedback === 'ok'
-        ? { ok: true, rel: 'writeups/notes/feedback/2026-09-28-v1.md', asked: true,
-            revise: 'board', detail: 'The tutor has been asked to revise it.' }
-        : { ok: false, error: 'the tutor could not be started' }) });
     }
     return new Promise(() => {});
   }
@@ -1119,8 +776,6 @@ async function inkIsKept() {
       catch (e) { fail(f + ': ' + e.message); }
     }
     w.INK_RETRY_MS = 100000;
-    w.STAMP_EVERY = 100000;
-    w.PICTURE_WAIT_MS = 20;
     try { w.eval(fs.readFileSync(path.join(WEB, 'library.js'), 'utf8')); }
     catch (e) { fail('library.js (ink page): ' + e.message); }
     await sleep(20);
@@ -1143,14 +798,6 @@ async function inkIsKept() {
         w.Annotate.load({ [key]: [S] });
         w.Annotate.clear(key);
         w.Annotate.undo();
-      },
-      storage() {
-        const out = {};
-        for (let i = 0; i < w.localStorage.length; i++) {
-          const k = w.localStorage.key(i);
-          out[k] = w.localStorage.getItem(k);
-        }
-        return out;
       },
     };
   }
@@ -1303,15 +950,15 @@ async function inkIsKept() {
   burnBody.kind === 'library/' + ID && burnBody.mode === 'new'
     ? ok('as a NEW file of the library document, never over it')
     : fail('the burn asked for: ' + JSON.stringify(burnBody));
-  !after.some((r) => /library\/feedback|library\/direction/.test(r.url))
+  !after.some((r) => /library\/(feedback|ledger|note|stamp|evidence|direction)/.test(r.url))
     && after.every((r) => !/annotate\/save/.test(r.url)
                           || JSON.parse(r.opts.body).send === false)
-    ? ok('and keeping a copy is not sending: no note, no turn')
+    ? ok('and keeping a copy is not sending: no feedback request, no turn')
     : fail('keeping a copy sent something: ' + after.map((r) => r.url).join(' '));
   const copyLine = p.byId('reader-copy');
   !copyLine.hidden && /Kept as notes-marked/.test(copyLine.textContent)
-    && /next note/.test(copyLine.textContent)
-    ? ok('the reader names the copy, and says the ink still goes with the next note')
+    && /stays on the page/.test(copyLine.textContent)
+    ? ok('the reader names the copy, and says the ink stays on the page')
     : fail('after keeping a copy the reader says: ' + copyLine.textContent);
   after.some((r) => r.url === '/library/marked/' + ID + '/notes-marked.pdf')
     ? ok('and fetches it straight away, so the share sheet can open on the tap')
@@ -1374,76 +1021,15 @@ async function inkIsKept() {
     ? ok('and says a copy cannot be made once that build has left the page cache')
     : fail('an uncachable build reads: ' + flag.textContent);
   net.rebuilt = null;
-
-  // ---- 6. DRAFTS ARE KEPT ----------------------------------------------
-  p.click(p.byId('reader-say'));
-  const box = p.byId('note-text');
-  box.value = 'Table 2 still has the old cohort size.';
-  box.dispatchEvent(new p.w.Event('input', { bubbles: true }));
-  const p2 = await open(p.storage());         // a reload, with this device's storage
-  p2.click(p2.byId('reader-say'));
-  p2.byId('note-text').value === 'Table 2 still has the old cohort size.'
-    ? ok('a draft typed and reloaded comes back when that document’s note opens')
-    : fail('after a reload the note reads: ' + JSON.stringify(p2.byId('note-text').value));
-
-  net.feedback = 'refused';
-  p2.click(p2.byId('note-send'));
-  await sleep(60);
-  const p3 = await open(p2.storage());
-  p3.click(p3.byId('reader-say'));
-  p3.byId('note-text').value === 'Table 2 still has the old cohort size.'
-    ? ok('and is still there after a send the board refused')
-    : fail('a refused send lost the draft: ' + JSON.stringify(p3.byId('note-text').value));
-
-  // FILED IS NOT SENT. A reply that woke nothing, and a reply that is not the
-  // board's at all, are both failures said in red -- never "Filed at" -- with
-  // the words kept and the button live for the retry.
-  for (const how of ['unasked', 'broken']) {
-    net.feedback = how;
-    p3.click(p3.byId('note-send'));
-    await sleep(60);
-    const said = p3.byId('note-said');
-    !said.hidden && said.classList.contains('bad') && !/Filed at/.test(said.textContent)
-      && (how === 'unasked' ? /Not sent: .*No space left/.test(said.textContent)
-                            : /502/.test(said.textContent))
-      ? ok('a send that ' + (how === 'unasked' ? 'woke no turn' : 'came back as a 502 page')
-           + ' says so in red, in the words of what went wrong')
-      : fail('after a ' + how + ' reply the panel says ' + JSON.stringify(said.textContent)
-             + ' (' + said.className + (said.hidden ? ', hidden' : '') + ')');
-    !p3.byId('note-send').disabled && p3.byId('note-send').textContent === 'send it'
-      && p3.byId('note-text').value === 'Table 2 still has the old cohort size.'
-      ? ok('and the words stay, with "send it" live for the retry')
-      : fail('after a ' + how + ' reply the button is '
-             + JSON.stringify(p3.byId('note-send').textContent)
-             + (p3.byId('note-send').disabled ? ' (dead)' : ''));
-    !/being revised/.test(p3.byId('reader-said').textContent)
-      ? ok('and nothing claims a revision is running')
-      : fail('a ' + how + ' reply put up "being revised"');
-  }
-
-  net.feedback = 'ok';
-  p3.click(p3.byId('note-send'));
-  await sleep(60);
-  /Filed at/.test(p3.byId('note-said').textContent)
-    ? ok('ink: the note was filed')
-    : fail('the note was not filed: ' + p3.byId('note-said').textContent);
-  const p4 = await open(p3.storage());
-  p4.click(p4.byId('reader-say'));
-  p4.byId('note-text').value === ''
-    ? ok('and is gone after a send that was filed')
-    : fail('a filed note came back as a draft: ' + JSON.stringify(p4.byId('note-text').value));
-
 }
 
 /* ==========================================================================
-   A SEND PICTURES EVERY PAGE IT CARRIES, LAZY ONES TOO. Pages from the third
-   are `loading="lazy"`, so ink restored on a page nobody scrolled to sits on
-   an image with no pixels. The send makes that image eager and waits for it
-   to decode before the picture; a page that never decodes goes without one.
-   And OLD INK LOADS IN PLACE: a stroke stored with the retired direction
-   field is ordinary ink, drawn as any other and sent with the rest.
+   OLD INK LOADS IN PLACE. A stroke stored with the retired direction field is
+   ordinary ink, drawn as any other and kept with the rest. A stale view does
+   not put back an older page, and a library stroke is the slate's densified
+   curve.
    ========================================================================== */
-async function lazyPagesArePictured() {
+async function oldInkLoadsInPlace() {
   const ID = 'writeups-lazy-lazy';
   const key = (n) => 'doc/' + ID + '/p' + n;
   const FIX = { c: '#e0b45c', w: 2, pg: 1, p: [0.2, 0.2, 0.5, 0.2], pr: [0.5, 0.5] };
@@ -1455,11 +1041,11 @@ async function lazyPagesArePictured() {
   const LIB = { workspace: 'research/Cohort-Study', writeups: 'writeups', documents: [{
     id: ID, dir: 'writeups/lazy', stem: 'lazy', title: 'A long deck',
     kind: 'article', formats: ['pdf', 'tex'], rel: 'writeups/lazy/lazy.pdf',
-    pages: 4, pdf: true, stale: false, iso: '2026-10-01', notes: [],
+    pages: 4, pdf: true, stale: false, iso: '2026-10-01',
     marks: { pages: 4, strokes: 4 },
   }] };
   const net = { view: { [key(1)]: [FIX], [key(3)]: [OLD], [key(4)]: [OLD], [key(5)]: [OLD] },
-                wiped: null, save: 'ok', hold: null };
+                save: 'ok' };
   const log = [];
   const d = new JSDOM(LIB_HTML, { runScripts: 'outside-only', pretendToBeVisual: true,
                                  url: 'https://board.test/library' });
@@ -1492,26 +1078,14 @@ async function lazyPagesArePictured() {
     log.push({ url: url, opts: o || {} });
     const reply = (x) => Promise.resolve({ ok: true, json: () => Promise.resolve(x) });
     if (/library\.json/.test(url)) return reply(LIB);
-    if (/library\/stamp/.test(url)) return reply({ ok: true, stamp: 's', documents: { [ID]: 'x' } });
     if (/library\/view\//.test(url)) {
       return reply({ ok: true, n: 5, truncated: false, digest: 'z1',
                      pages: [1, 2, 3, 4, 5].map((n) => '/paper/z-' + n + '.png'),
                      ink: JSON.parse(JSON.stringify(net.view)),
-                     wiped: JSON.parse(JSON.stringify(net.wiped || {})),
                      build: { digest: 'z1', at: 1790000000, pages: 5 }, rebuilt: null });
     }
     if (/annotate\/save/.test(url)) {
       return net.save === 'down' ? Promise.reject(new Error('down')) : reply({ ok: true });
-    }
-    if (/library\/feedback/.test(url) && net.hold) {
-      // A send held in the air until the test lets it land.
-      return new Promise((res) => { net.hold.land = () => res({ ok: true, json: () =>
-        Promise.resolve({ ok: true, rel: 'writeups/lazy/feedback/v2.md', asked: true,
-                          detail: 'The tutor has been asked to revise it.' }) }); });
-    }
-    if (/library\/feedback/.test(url)) {
-      return reply({ ok: true, rel: 'writeups/lazy/feedback/v1.md', asked: true,
-                     marks: 3, detail: 'The tutor has been asked to revise it.' });
     }
     return new Promise(() => {});
   };
@@ -1521,8 +1095,6 @@ async function lazyPagesArePictured() {
     catch (e) { fail(f + ': ' + e.message); }
   }
   w.INK_RETRY_MS = 100000;
-  w.STAMP_EVERY = 100000;
-  w.PICTURE_WAIT_MS = 60;
   try { w.eval(fs.readFileSync(path.join(WEB, 'library.js'), 'utf8')); }
   catch (e) { fail('library.js (lazy page): ' + e.message); }
   await sleep(20);
@@ -1541,50 +1113,14 @@ async function lazyPagesArePictured() {
     fig(n).getBoundingClientRect = () => rect(50, 100 + (n - 1) * 700, 800, 600);
     img.getBoundingClientRect = () => rect(50, 100 + (n - 1) * 700, 800, 600);
   };
-  /* A page as the browser holds it before its image arrives: no pixels and
-     no height. `decodes` says whether asking for it eagerly brings it. */
-  const lazyPage = (n, decodes) => {
-    const img = fig(n).querySelector('img');
-    fig(n).getBoundingClientRect = () => rect(50, 100 + (n - 1) * 700, 800, 0);
-    img.getBoundingClientRect = () => rect(50, 100 + (n - 1) * 700, 800, 0);
-    img.decode = () => {
-      if (!decodes || img.getAttribute('loading') !== 'eager') return new Promise(() => {});
-      decodedPage(n);
-      return Promise.resolve();
-    };
-  };
-
-  /* A page whose first decode is rejected -- switching lazy to eager started
-     a new request -- and whose image then arrives: the send waits for its
-     `load` and decodes it again. */
-  const retryPage = (n) => {
-    const img = fig(n).querySelector('img');
-    fig(n).getBoundingClientRect = () => rect(50, 100 + (n - 1) * 700, 800, 0);
-    img.getBoundingClientRect = () => rect(50, 100 + (n - 1) * 700, 800, 0);
-    let asked = 0;
-    img.decode = () => {
-      asked += 1;
-      if (asked === 1) {
-        setTimeout(() => { decodedPage(n); img.dispatchEvent(new w.Event('load')); }, 10);
-        return Promise.reject(new Error('EncodingError: a new request started'));
-      }
-      return Promise.resolve();
-    };
-    return () => asked;
-  };
 
   click(D.querySelector('.lib-row .lib-name'));
   await sleep(30);
   decodedPage(1);
   decodedPage(2);
-  lazyPage(3, true);
-  lazyPage(4, false);
-  const decodesOf5 = retryPage(5);
-  A.redrawAll();
   const lazyAtFirst = fig(3).querySelector('img').getAttribute('loading') === 'lazy'
     && fig(4).querySelector('img').getAttribute('loading') === 'lazy';
-  const flatAtFirst = layer(3)._h;
-  const sayBtn = byId('reader-say');
+  A.redrawAll();
   lazyAtFirst && [1, 3, 4, 5].every((p) => n(key(p)) === 1)
     ? ok('old ink: strokes stored with the retired direction field load in place, '
          + 'on pages never scrolled to too')
@@ -1595,38 +1131,6 @@ async function lazyPagesArePictured() {
   painted(3).indexOf(OLD_C) >= 0 && painted(3).indexOf(HALO) < 0
     ? ok('old ink: and is drawn as ordinary ink, in its own colour and with no halo')
     : fail('old ink: page 3 painted ' + JSON.stringify(painted(3)));
-
-  log.length = 0;
-  click(sayBtn);
-  click(byId('note-send'));
-  await sleep(150);
-  const pics = saves().filter((b) => /^data:image\/png/.test(b.png || ''));
-  fig(3).querySelector('img').getAttribute('loading') === 'eager'
-    && fig(4).querySelector('img').getAttribute('loading') === 'eager'
-    ? ok('lazy: the send asks for every page carrying ink at once')
-    : fail('lazy: page 3 is ' + fig(3).querySelector('img').getAttribute('loading')
-           + ', page 4 ' + fig(4).querySelector('img').getAttribute('loading'));
-  pics.map((b) => b.card).sort().join('|') === [key(1), key(3), key(5)].join('|')
-    ? ok('lazy: the pages that decoded are pictured, and the one that never did is not')
-    : fail('lazy: pictures were saved for ' + pics.map((b) => b.card).join(', '));
-  pics.every((b) => !('png_kind' in b))
-    ? ok('one kind: a picture is of the page\'s ink, with no kind to name')
-    : fail('a picture still names a kind of ink');
-  decodesOf5() === 2
-    ? ok('lazy: a decode rejected by the new request waits for the image and decodes once more')
-    : fail('lazy: page 5 was decoded ' + decodesOf5() + ' times');
-  flatAtFirst < 600 && layer(3)._h === 600
-    ? ok('lazy: its layer is sized against the decoded page before the picture is made')
-    : fail('lazy: page 3\'s layer was ' + flatAtFirst + ' tall and is ' + layer(3)._h);
-  const at = (re) => log.findIndex((r) => re.test(r.url)
-    && (!/annotate\/save/.test(r.url) || /^data:/.test(JSON.parse(r.opts.body || '{}').png || '')));
-  at(/annotate\/save/) >= 0 && at(/library\/feedback/) > at(/annotate\/save/)
-    ? ok('lazy: and the pictures are saved before the round is filed')
-    : fail('lazy: the order was ' + log.map((r) => r.url).join(' '));
-  !log.some((r) => /library\/direction/.test(r.url))
-    ? ok('old ink: and it goes with the round, as feedback, through the one send')
-    : fail('old ink: something asked /library/direction');
-  D.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Escape' }));
 
   // ---- A STALE VIEW DOES NOT PUT BACK AN OLDER PAGE ----------------------
   // A stroke drawn on page 1 and saved; the view that comes back next was
@@ -1674,645 +1178,7 @@ async function lazyPagesArePictured() {
   A.marked().indexOf(key(1)) < 0
     ? ok('lazy: while a page the view no longer has is dropped')
     : fail('lazy: page 1 stayed after the view dropped it: ' + n(key(1)));
-
-  // ---- A PAGE ACROSS A LANDED ROUND, THE READER LEFT OPEN ----------------
-  // Page 1 carries a delivered stroke and one the wipe leaves, saved. Page 2
-  // the same, and a new stroke is drawn on it while the board is down, so it
-  // is owed. The round lands: the view hands back what is left and names the
-  // wiped strokes. The saved page is dropped and taken again; the owed page
-  // keeps its new stroke and sheds the wiped one, so its save cannot write it
-  // back.
-  const F1 = { c: '#e0b45c', w: 2, pg: 1, p: [0.11, 0.21, 0.31, 0.21], pr: [0.5, 0.5] };
-  const F2 = { c: '#e0b45c', w: 2, pg: 1, p: [0.12, 0.31, 0.42, 0.31], pr: [0.5, 0.5] };
-  const K1 = { c: OLD_C, w: 2, pg: 1, p: [0.3, 0.7, 0.6, 0.7], pr: [0.5, 0.5] };
-  const K2 = { c: OLD_C, w: 2, pg: 1, p: [0.3, 0.8, 0.6, 0.8], pr: [0.5, 0.5] };
-  net.view = { [key(1)]: [F1, K1], [key(2)]: [F2, K2], [key(4)]: [OLD] };
-  click(D.querySelector('.lib-row .lib-name'));
-  await sleep(40);
-  [1, 2, 3, 4, 5].forEach(decodedPage);
-  A.redrawAll();
-  net.save = 'down';
-  const r2 = fig(2).getBoundingClientRect();
-  const cv2 = layer(2);
-  pointer('pointerdown', cv2, r2.left + 150, r2.top + 500);
-  for (let x = 170; x <= 450; x += 20) pointer('pointermove', cv2, r2.left + x, r2.top + 500);
-  pointer('pointerup', w, r2.left + 450, r2.top + 500);
-  await sleep(1300);
-  const owedBefore = A.unsaved().indexOf(key(2)) >= 0 && n(key(2)) === 3;
-  net.view = { [key(1)]: [K1], [key(2)]: [K2], [key(4)]: [OLD] };
-  net.wiped = { [key(1)]: [F1], [key(2)]: [F2] };
-  click(D.querySelector('.lib-row .lib-name'));
-  await sleep(40);
-  const sig = (x) => JSON.stringify(x.p);
-  const p2 = A.payload(key(2), false).strokes;
-  owedBefore && n(key(1)) === 1 && sig(A.payload(key(1), false).strokes[0]) === sig(K1)
-    ? ok('lazy: a landed round\'s wiped stroke leaves a saved page, the rest kept')
-    : fail('lazy: owed ' + owedBefore + '; page 1 after the landing has ' + n(key(1)));
-  n(key(2)) === 2 && !p2.some((x) => sig(x) === sig(F2))
-    && p2.some((x) => sig(x) === sig(K2)) && A.unsaved().indexOf(key(2)) >= 0
-    ? ok('lazy: an owed page sheds the wiped stroke and keeps its new one, still owed')
-    : fail('lazy: page 2 after the landing has ' + n(key(2)) + ': ' + JSON.stringify(p2));
-  net.save = 'ok';
-  log.length = 0;
-  click(byId('reader-pen'));                    // done marking: the save goes
-  await sleep(60);
-  const p2saves = saves().filter((b) => b.card === key(2));
-  const last2 = p2saves.length ? p2saves[p2saves.length - 1].strokes : [];
-  p2saves.length && !last2.some((x) => sig(x) === sig(F2)) && last2.length === 2
-    ? ok('lazy: and the save that follows does not write the wiped fix back')
-    : fail('lazy: page 2 was saved as ' + JSON.stringify(last2));
-  net.wiped = null;
-
-  // ---- THE PEN WAITS WHILE A SEND IS IN THE AIR --------------------------
-  click(byId('reader-pen'));                    // marking again
-  const pen = byId('reader-pen');
-  net.hold = {};
-  click(sayBtn);
-  byId('note-text').value = 'one more thought';
-  byId('note-text').dispatchEvent(new w.Event('input', { bubbles: true }));
-  click(byId('note-send'));
-  await sleep(30);
-  const before3 = A.payload(key(2), false).strokes.length;
-  pointer('pointerdown', cv2, r2.left + 150, r2.top + 300);
-  for (let x = 170; x <= 450; x += 20) pointer('pointermove', cv2, r2.left + x, r2.top + 300);
-  pointer('pointerup', w, r2.left + 450, r2.top + 300);
-  const heldOff = !A.isOn() && pen.disabled && /sending/.test(pen.textContent);
-  A.payload(key(2), false).strokes.length === before3 && heldOff
-    ? ok('lazy: while a send is in the air the pen is off, says sending, and takes no stroke')
-    : fail('lazy: during the send the pen is ' + (A.isOn() ? 'on' : 'off') + ', the button says '
-           + JSON.stringify(pen.textContent) + (pen.disabled ? '' : ' and is live')
-           + '; page 2 went from ' + before3 + ' to ' + A.payload(key(2), false).strokes.length);
-  for (let i = 0; i < 50 && !net.hold.land; i++) await sleep(20);
-  const landed = !!net.hold.land;
-  if (landed) net.hold.land();
-  net.hold = null;
-  await sleep(30);
-  if (!landed) fail('lazy: the held send never reached the board');
-  A.isOn() && !pen.disabled && pen.textContent === '✎ done marking'
-    ? ok('lazy: and once the reply lands the pen is back as it was')
-    : fail('lazy: after the reply the pen is ' + (A.isOn() ? 'on' : 'off') + ' and says '
-           + JSON.stringify(pen.textContent));
-  D.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Escape' }));
-
-  // ---- A WIPE IN THE LIST'S OWN REPLY ------------------------------------
-  // The list can be the request a wipe happens in, with nothing moved that
-  // would re-draw the reader; what it names comes off the glass all the same.
-  LIB.documents[0].wiped = { [key(1)]: [K1] };
-  pointer('pointerdown', cv2, r2.left + 150, r2.top + 200);
-  for (let x = 170; x <= 450; x += 20) pointer('pointermove', cv2, r2.left + x, r2.top + 200);
-  pointer('pointerup', w, r2.left + 450, r2.top + 200);
-  await sleep(1400);
-  A.marked().indexOf(key(1)) < 0
-    ? ok('lazy: strokes the list names wiped leave the open reader too')
-    : fail('lazy: after the list named it wiped page 1 has ' + n(key(1)));
-  delete LIB.documents[0].wiped;
+  await sleep(50);
+  saves();
   click(byId('reader-close'));
-}
-
-/* ==========================================================================
-   A ROUND AS PAIRS: what was written, and what was done -- with a pip on the
-   page for each.
-
-   Asked as: "I need some nifty way to keep track of what each edit request
-   was, and what was done to address it", and then, once a round was answered
-   and its ink was still drawn over the revision: "Think of a slicker feature
-   to show the most recent round of feedback and corresponding revision, where
-   when I tap on each such pair ... it'll take me to that part of the paper."
-   So an answered round's ink leaves the page for a panel, a pair to a row; a
-   numbered pip marks each on the page; a row tap zooms and scrolls to its
-   place, flashes the revision and lays a ghost of the ink over it; and each
-   pair is fine or not fixed. On a DOM of its own, so what it asks for is the
-   only thing in its list.
-   ========================================================================== */
-async function changesArePins() {
-  const ID = 'writeups-led-led';
-  const LIB = { workspace: 'research/Cohort-Study', writeups: 'writeups', documents: [{
-    id: ID, dir: 'writeups/led', stem: 'led', title: 'A paper with requests',
-    kind: 'markdown', formats: ['pdf', 'tex'], rel: 'writeups/led/led.pdf',
-    pages: 2, pdf: true, stale: false, iso: '2026-09-29',
-    notes: [{ name: '2026-09-29-v1.md', day: '2026-09-29', v: 1 },
-            { name: '2026-09-30-v1.md', day: '2026-09-30', v: 1 }],
-    marks: { pages: 1, strokes: 3 },
-    ledger: { rounds: 2, items: 6, open: 4, reopened: 0 },
-  }] };
-  const ans = (d, did, oldw, neww) => ({ disposition: d, did: did, old: oldw || '',
-                                         new: neww || '', old_from: 'before', by: 'turn' });
-  const S = { c: '#e8746c', w: 3, pg: 1, p: [0.1, 0.3, 0.3, 0.32] };
-  const row = (o) => Object.assign({ kind: 'ink', text: '', why: '', previous: '', count: 1,
-    crop: '', marked: '', status: 'answered', problems: [], state: 'open', state_why: '',
-    carried: '', ink: null, ink_at: null, at: null, diff: null, reply: '', gone: false }, o);
-  const LEDGER = { ok: true, document: ID, digest: 'd1',
-    summary: { rounds: 2, items: 6, open: 4, reopened: 0 },
-    rounds: [{ note: '2026-09-30-v1.md', round: 2, filed: '2026-09-30 17:00',
-      ask: 'revise', landed: true, answered: 3, open: 3, judged: 1, done: false,
-      extra: [], unknown: [], items: [
-        row({ id: 'R2.1', n: 2, page: 2, count: 2,
-          crop: '/library/evidence/' + ID + '/2026-09-30-v1.md/R2.1.svg',
-          answer: ans('done', 'Said considered.', 'was significant', 'was considered significant'),
-          placed: { page: 2, box: [0.12, 0.30, 0.60, 0.34], by: 'text', score: 1 },
-          at: { page: 2, y: 0.30, box: [0.12, 0.30, 0.60, 0.34], by: 'answer' },
-          ink: { page: 2, box: [0.1, 0.3, 0.3, 0.32], strokes: [S], drawn_on: 'd0' },
-          ink_at: { by: 'text', page: 2, box: [0.1, 0.31, 0.3, 0.33], dx: 0.02, dy: 0.01 },
-          diff: [['=', 'the model was'], ['+', 'considered'], ['=', 'significant']] }),
-        row({ id: 'R2.2', n: 1, kind: 'text', page: 1, count: 0, text: 'The abstract overclaims.',
-          answer: ans('pushed back', 'The claim is the paper’s result, so it stays.'),
-          reply: 'The claim is the paper’s result, so it stays.',
-          placed: { page: 1, box: [0.1, 0.5, 0.5, 0.53], by: 'text', score: 0.8 },
-          at: { page: 1, y: 0.5, box: [0.1, 0.5, 0.5, 0.53], by: 'answer' } }),
-        row({ id: 'R2.3', n: 3, page: 2, state: 'accepted',
-          answer: ans('done', 'Cut it.', 'An old line.', ''),
-          at: { page: 2, y: 0.7, box: [0.1, 0.7, 0.5, 0.72], by: 'answer' },
-          diff: [['-', 'An old line.']] }),
-        row({ id: 'R2.4', n: 4, page: 2, status: 'not answered', answer: null,
-          ink: { page: 2, box: [0.6, 0.8, 0.8, 0.85], strokes: [S], drawn_on: 'd1' },
-          ink_at: { by: 'same', page: 2, box: [0.6, 0.8, 0.8, 0.85], dx: 0, dy: 0 },
-          at: { page: 2, y: 0.8, box: [0.6, 0.8, 0.8, 0.85], by: 'ink' } }),
-        row({ id: 'R2.5', n: 5, page: 1, answer: ans('done', 'Rewrote it.', 'a', 'b'),
-          ink: { page: 1, box: [0.1, 0.1, 0.2, 0.2], strokes: [S], drawn_on: 'd0' },
-          ink_at: { by: 'gone' }, gone: true, diff: [['-', 'a'], ['+', 'b']] }),
-      ] },
-      { note: '2026-09-29-v1.md', round: 1, filed: '2026-09-29 17:00', ask: 'revise',
-        landed: true, answered: 1, open: 0, judged: 1, done: true, extra: [], unknown: [],
-        items: [row({ id: 'R1.1', n: 1, page: 1, state: 'accepted',
-          answer: ans('done', 'Fixed.', 'x', 'y'), diff: [['-', 'x'], ['+', 'y']],
-          at: { page: 1, y: 0.2, box: [0.1, 0.2, 0.3, 0.22], by: 'answer' } })] }] };
-  const asked = [];
-  const d = new JSDOM(LIB_HTML, { runScripts: 'outside-only', pretendToBeVisual: true,
-                                 url: 'https://board.test/library' });
-  const w = d.window;
-  const D = w.document;
-  w.HTMLCanvasElement.prototype.getContext = () =>
-    new Proxy({}, { get: () => () => {}, set: () => true });
-  w.HTMLCanvasElement.prototype.toDataURL = () => 'data:image/png;base64,';
-  w.Element.prototype.setPointerCapture = function () {};
-  w.Element.prototype.releasePointerCapture = function () {};
-  w.requestAnimationFrame = (fn) => setTimeout(fn, 0);
-  // THE GEOMETRY OF THE GLASS, so a jump can be measured: the scroller's
-  // window, each page a 800 x 1000 box stacked under the last, and the panel
-  // as a sheet whose top edge is at 500.
-  const rect = (l, t, wd, h) => ({ left: l, top: t, width: wd, height: h, right: l + wd,
-                                   bottom: t + h, x: l, y: t });
-  w.HTMLElement.prototype.getBoundingClientRect = function () {
-    if (this.id === 'reader-pages') return rect(0, 100, 800, 600);
-    if (this.id === 'lg-panel') return rect(0, 500, 800, 300);
-    if (this.classList && this.classList.contains('lib-page')) {
-      const top = 100 + (+this.dataset.page - 1) * 1000 - (scrolled.top || 0);
-      return rect(0, top, 800, 1000);
-    }
-    return rect(0, 0, 0, 0);
-  };
-  const scrolled = { top: 0, left: 0 };
-  w.HTMLImageElement.prototype.__defineGetter__('naturalWidth', () => 1240);
-  w.HTMLImageElement.prototype.__defineGetter__('naturalHeight', () => 1754);
-  const json = (o) => Promise.resolve({ ok: true, json: () => Promise.resolve(o) });
-  w.fetch = (u, opts) => {
-    const url = String(u);
-    asked.push({ url: url, body: (opts && opts.body) || '' });
-    if (/library\.json/.test(url)) return json(LIB);
-    if (/library\/stamp/.test(url)) return json({ ok: true, stamp: 's', documents: { [ID]: 'x' } });
-    if (/library\/view\//.test(url)) {
-      return json({ ok: true, n: 2, truncated: false, digest: 'd1',
-                    pages: ['/paper/d1-1.png', '/paper/d1-2.png'], ink: {},
-                    build: { digest: 'd1', at: 1790000000, pages: 2 }, rebuilt: null });
-    }
-    if (/library\/ledger\/preview/.test(url)) {
-      const body = JSON.parse(opts.body || '{}');
-      const one = (body.merge || []).indexOf(2) >= 0;
-      return json({ ok: true, items: (one
-        ? [{ id: 'R3.1', kind: 'ink', page: 2, count: 3, text: '', together: 1, merged: true }]
-        : [{ id: 'R3.1', kind: 'ink', page: 2, count: 2, text: '', together: 2, merged: false },
-           { id: 'R3.2', kind: 'ink', page: 2, count: 1, text: '', together: 2, merged: false }])
-        .concat(body.text ? [{ id: 'R3.' + (one ? 2 : 3), kind: 'text', page: 0, count: 0,
-                               text: body.text, together: 0, merged: false }] : []) });
-    }
-    if (/library\/ledger\/state/.test(url)) {
-      const body = JSON.parse(opts.body || '{}');
-      return json({ ok: true, id: body.id, state: body.state, why: body.why });
-    }
-    if (/library\/ledger\//.test(url)) return json(LEDGER);
-    if (/library\/feedback/.test(url)) {
-      return json({ ok: true, rel: 'writeups/led/feedback/2026-09-30-v2.md', revise: 'board',
-                    asked: true, items: 2, ids: ['R3.1', 'R3.2'], detail: 'Asked.' });
-    }
-    if (/annotate\/save/.test(url)) return json({ ok: true });
-    return new Promise(() => {});
-  };
-  w.addEventListener('error', (e) => fail('uncaught (ledger page): ' + e.message));
-  for (const f of LIB_SCRIPTS) {
-    try { w.eval(fs.readFileSync(path.join(WEB, f), 'utf8')); }
-    catch (e) { fail(f + ': ' + e.message); }
-  }
-  w.STAMP_EVERY = 100000;
-  w.PICTURE_WAIT_MS = 20;
-  w.SPLIT_WAIT = 5;
-  try { w.eval(fs.readFileSync(path.join(WEB, 'library.js'), 'utf8')); }
-  catch (e) { fail('library.js (ledger page): ' + e.message); }
-  const pagesEl = D.getElementById('reader-pages');
-  Object.defineProperty(pagesEl, 'scrollTop', { get: () => scrolled.top,
-                                                set: (v) => { scrolled.top = v; } });
-  Object.defineProperty(pagesEl, 'scrollLeft', { get: () => scrolled.left,
-                                                 set: (v) => { scrolled.left = v; } });
-  await sleep(20);
-  const click = (el) => el.dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
-
-  LIB_SCRIPTS.includes('ledger.js') && LIB_SCRIPTS.includes('reader.js')
-    ? ok('ledger: the library page loads ledger.js beside the one reader')
-    : fail('ledger.js or reader.js is not loaded by the library');
-  const sw = fs.readFileSync(path.join(WEB, 'sw.js'), 'utf8');
-  /"\/static\/ledger\.js"/.test(sw) && /"\/static\/ledger\.css"/.test(sw)
-    && /href="\/static\/ledger\.css"/.test(LIB_HTML)
-    ? ok('ledger: the library loads ledger.css, and the offline shell carries both')
-    : fail('ledger.css is not loaded, or sw.js does not precache ledger.js and ledger.css');
-
-  const rowBtn = D.querySelector('.lib-ledger');
-  rowBtn && /4 of 6 requests open/.test(rowBtn.textContent)
-    ? ok('ledger: a document’s row says how many requests are still open')
-    : fail('the row does not count open requests: ' + (rowBtn && rowBtn.textContent));
-
-  click(rowBtn);
-  await sleep(40);
-  asked.some((r) => r.url === '/library/ledger/' + ID)
-    ? ok('ledger: the round is asked for by the document id')
-    : fail('the ledger was never asked for: ' + asked.map((r) => r.url).join(' '));
-  const chip = D.getElementById('reader-changes');
-  const panel = D.getElementById('lg-panel');
-  /Round 2 · 1 open|Round 2 · 3 open/.test(chip.textContent) && !chip.hidden
-    ? ok('ledger: the chip names the round and how many of its pairs are open')
-    : fail('the chip says ' + chip.textContent);
-  !panel.hidden
-    ? ok('ledger: “see the changes” opens the panel')
-    : fail('the panel did not open from the row');
-
-  // THE PIPS.
-  const pip = (id) => D.querySelector('.lg-pip[data-id="' + id + '"]');
-  const pips = Array.prototype.slice.call(D.querySelectorAll('#reader-pages .lg-pip'));
-  pips.length === 3 && pips.every((p) => p.parentNode.classList.contains('lib-page'))
-    ? ok('ledger: one pip per open placed pair, inside its page box')
-    : fail(pips.length + ' pips: ' + pips.map((p) => p.dataset.id).join(','));
-  pip('R2.1') && pip('R2.1').parentNode.dataset.page === '2' && parseFloat(pip('R2.1').style.top) === 30
-    && pip('R2.2').parentNode.dataset.page === '1' && pip('R2.2').textContent === '1'
-    && pip('R2.1').textContent === '2' && pip('R2.4').textContent === '4'
-    ? ok('ledger: each pip is at its pair’s height in % of the page, numbered in document order')
-    : fail('the pips are in the wrong places or numbered wrong');
-  !pip('R2.3') && !pip('R2.5')
-    ? ok('ledger: a pair said fine has no pip, and nor does one with nowhere to be')
-    : fail('an accepted or unplaced pair has a pip');
-  D.querySelectorAll('#reader-pages .lg-mark').length === 0
-    ? ok('ledger: the revised passages are not boxed until a pair is selected')
-    : fail('boxes are drawn with nothing selected');
-  const fulls = D.querySelectorAll('#reader-pages .lg-ghost.lg-full');
-  fulls.length === 1 && fulls[0].dataset.id === 'R2.4'
-    ? ok('ledger: ink nothing answered stays on the page at full strength, from the archive')
-    : fail(fulls.length + ' full-strength ghosts');
-
-  // THE ROWS.
-  const ids = Array.prototype.map.call(D.querySelectorAll('#lg-panel .lg-row'),
-                                       (r) => r.dataset.id).join(',');
-  ids === 'R2.2,R2.1,R2.3,R2.4,R2.5'
-    ? ok('ledger: the panel lists the pairs in document order, the numbers the pips carry')
-    : fail('the rows are ' + ids);
-  const r21 = D.querySelector('.lg-row[data-id="R2.1"]');
-  r21.querySelector('img.lg-crop') && r21.querySelector('img.lg-crop').loading === 'lazy'
-    && r21.querySelector('.lg-diff ins') && r21.querySelector('.lg-diff ins').textContent === 'considered'
-    ? ok('ledger: a row is the ink as drawn over the revision, insertions marked')
-    : fail('the R2.1 row lacks its crop or its diff');
-  /Pushed back/.test(D.querySelector('.lg-row[data-id="R2.2"] .lg-reply').textContent)
-    && D.querySelector('.lg-row[data-id="R2.2"] .lg-quote').textContent === 'The abstract overclaims.'
-    ? ok('ledger: a typed request shows its words, and a reply rather than an edit says so')
-    : fail('the R2.2 row does not show its reply');
-  /no longer in the document/.test(D.querySelector('.lg-row[data-id="R2.5"]').textContent)
-    ? ok('ledger: a pair whose words vanished says so plainly')
-    : fail('the vanished pair says nothing');
-  /Round 1 done · 1 note/.test(D.querySelector('#lg-panel .lg-rounds').textContent)
-    ? ok('ledger: an earlier finished round is one line, still browsable')
-    : fail('the other rounds read: ' + D.querySelector('#lg-panel .lg-rounds').textContent);
-
-  // A PIP OPENS ITS ROW; A ROW BRINGS ITS PLACE ONTO THE GLASS.
-  click(D.querySelector('#lg-panel .lg-x'));
-  panel.hidden
-    ? ok('ledger: the panel closes')
-    : fail('the panel did not close');
-  w.Annotate.isOn = () => true;
-  click(pip('R2.2'));
-  panel.hidden
-    ? ok('ledger: with the pen out a pip is not a button under the nib')
-    : fail('a pip opened the panel with the pen on');
-  w.Annotate.isOn = () => false;
-  scrolled.top = 0;
-  click(pip('R2.2'));
-  !panel.hidden && D.querySelector('.lg-row.lg-sel').dataset.id === 'R2.2' && scrolled.top === 0
-    ? ok('ledger: a pip opens the panel at its row and leaves the page where it is')
-    : fail('the pip opened ' + (D.querySelector('.lg-row.lg-sel') || {}).dataset);
-  click(D.querySelector('.lg-row[data-id="R2.1"] .lg-hit'));
-  const zoomNow = parseFloat(pagesEl.style.getPropertyValue('--zoom'));
-  zoomNow === 1.25
-    ? ok('ledger: a row tap brings the zoom up to 125%')
-    : fail('the zoom after a jump is ' + zoomNow);
-  // page 2's box from y 0.30 to 0.34 of a page whose top is at 1100: its
-  // middle at 1420, put in the middle of 100..500, what the sheet leaves.
-  scrolled.top === 1420 - 300
-    ? ok('ledger: and scrolls the pair to the middle of what the panel leaves of the glass')
-    : fail('the jump scrolled to ' + scrolled.top);
-  const marks = D.querySelectorAll('#reader-pages .lg-mark');
-  marks.length === 1 && marks[0].classList.contains('lg-flash')
-    && marks[0].parentNode.dataset.page === '2' && parseFloat(marks[0].style.top) === 30
-    ? ok('ledger: the revised passage is boxed and flashed')
-    : fail(marks.length + ' marks after a jump');
-  const faint = D.querySelectorAll('#reader-pages .lg-ghost.lg-faint');
-  const g = faint[0];
-  faint.length === 1 && g.getAttribute('viewBox') === '0 0 1240 1754.0'
-    && g.parentNode.dataset.page === '2'
-    && g.querySelector('g').getAttribute('transform') === 'translate(24.8 17.5)'
-    && g.querySelector('polyline').getAttribute('stroke-width') === '3'
-    ? ok('ledger: and exactly one ghost of the ink, in page units, shifted as its words moved')
-    : fail('the ghost: ' + (g ? g.outerHTML.slice(0, 200) : 'none'));
-  const before = [pip('R2.1').style.top, g.getAttribute('viewBox'),
-                  g.querySelector('g').getAttribute('transform')].join('|');
-  w.zoomer.set(2);
-  w.ledger.redraw();
-  const g2 = D.querySelector('#reader-pages .lg-ghost.lg-faint');
-  [pip('R2.1').style.top, g2.getAttribute('viewBox'),
-   g2.querySelector('g').getAttribute('transform')].join('|') === before
-    ? ok('ledger: at 200% the pip’s top and the ghost’s frame are the same fractions: no pixels')
-    : fail('the zoom moved the pip or the ghost');
-  click(D.querySelector('.lg-row[data-id="R2.1"] .lg-hit'));
-  !D.querySelector('#reader-pages .lg-ghost.lg-faint') && !D.querySelector('#reader-pages .lg-mark')
-    ? ok('ledger: deselecting the pair takes its ghost and its box away')
-    : fail('the ghost outlived its pair');
-
-  // FINE, AND NOT FIXED.
-  click(D.querySelector('.lg-row[data-id="R2.4"] .lg-hit'));
-  asked.length = 0;
-  const backBtn = () => D.querySelector('.lg-row.lg-sel .lg-back-btn');
-  click(backBtn());
-  click(backBtn());
-  !asked.filter((r) => /ledger\/state/.test(r.url)).length
-    && /what is still wrong/i.test(D.querySelector('.lg-row.lg-sel .lg-msg').textContent)
-    ? ok('ledger: not fixed refuses without a line of why')
-    : fail('not fixed was sent with no reason');
-  D.querySelector('.lg-row.lg-sel .lg-reason').value = 'the ring is round the wrong word';
-  click(backBtn());
-  await sleep(20);
-  const st = asked.filter((r) => /ledger\/state/.test(r.url))[0];
-  st && JSON.parse(st.body).id === 'R2.4' && JSON.parse(st.body).state === 'reopened'
-    && JSON.parse(st.body).note === '2026-09-30-v1.md' && /wrong word/.test(JSON.parse(st.body).why)
-    ? ok('ledger: not fixed goes with its round, its id and its why')
-    : fail('not fixed was sent as ' + (st && st.body));
-  D.querySelector('#reader-pages .lg-ghost.lg-full[data-id="R2.4"]')
-    && /lg-back/.test(pip('R2.4').className)
-    ? ok('ledger: and its ink stays at full strength, its pip marked as sent back')
-    : fail('a pair not fixed lost its ink');
-  const send = D.querySelector('#lg-panel .lg-send');
-  send && /1 not fixed — send them/.test(send.textContent)
-    ? ok('ledger: the panel offers to send what is not fixed')
-    : fail('no send offer: ' + D.querySelector('#lg-panel .lg-foot').textContent);
-  click(send);
-  !D.getElementById('note').hidden
-    ? ok('ledger: and sending them opens the filing panel, which carries every reopened pair')
-    : fail('send them opened nothing');
-  for (const id of ['R2.1', 'R2.2', 'R2.4', 'R2.5']) {
-    if (!D.querySelector('.lg-row.lg-sel[data-id="' + id + '"]')) {
-      click(D.querySelector('.lg-row[data-id="' + id + '"] .lg-hit'));
-    }
-    click(D.querySelector('.lg-row.lg-sel .lg-fine-btn'));
-    await sleep(15);
-  }
-  !pip('R2.1') && !pip('R2.2')
-    ? ok('ledger: a pair said fine loses its pip')
-    : fail('fine pairs keep their pips');
-  /Round 2 done/.test(chip.textContent)
-    && /show the 5 notes/.test(D.querySelector('#lg-panel .lg-scroll').textContent)
-    && !D.querySelectorAll('#reader-pages .lg-pip').length
-    ? ok('ledger: a round with every pair fine collapses to “Round 2 done”')
-    : fail('the finished round: chip ' + chip.textContent);
-  click(D.querySelector('#lg-panel .lg-round'));
-  D.querySelector('#lg-panel .lg-title').textContent === 'Round 1 done · 1 note'
-    ? ok('ledger: and the earlier round opens from its line')
-    : fail('the earlier round: ' + D.querySelector('#lg-panel .lg-title').textContent);
-  click(D.querySelector('#lg-panel .lg-x'));
-
-  // THE SPLIT, BEFORE IT GOES.
-  asked.length = 0;
-  click(D.getElementById('reader-say'));
-  await sleep(20);
-  const items = () => Array.prototype.map.call(
-    D.querySelectorAll('#note-items .lg-pre'), (r) => r.dataset.id).join(',');
-  asked.some((r) => /ledger\/preview/.test(r.url)) && items() === 'R3.1,R3.2'
-    ? ok('ledger: the filing panel shows the split before anything is sent')
-    : fail('the panel shows ' + items());
-  const txt = D.getElementById('note-text');
-  txt.value = 'And the title is long.';
-  txt.dispatchEvent(new w.Event('input', { bubbles: true }));
-  await sleep(40);
-  items() === 'R3.1,R3.2,R3.3'
-    ? ok('ledger: and again once the typing pauses, a paragraph a request')
-    : fail('typing did not re-split: ' + items());
-  click(D.querySelector('#note-items .lg-merge'));
-  await sleep(20);
-  items() === 'R3.1,R3.2' && /all of it, as one/.test(D.getElementById('note-items').textContent)
-    ? ok('ledger: "these are one request" is one tap, and the split says so')
-    : fail('merging did not take: ' + items());
-  asked.length = 0;
-  click(D.getElementById('note-send'));
-  await sleep(40);
-  const filed = asked.filter((r) => /library\/feedback/.test(r.url))[0];
-  filed && JSON.stringify(JSON.parse(filed.body).merge) === '[2]'
-    ? ok('ledger: and the round is filed with that page as one request')
-    : fail('the send carried merge ' + (filed && filed.body));
-  /2 requests, R3\.1, R3\.2/.test(D.getElementById('note-said').textContent)
-    ? ok('ledger: the reply names the ids the revision will answer')
-    : fail('the reply says: ' + D.getElementById('note-said').textContent);
-}
-
-/* THE PIPS KEEP APART, AND OWED INK IS DRAWN FROM EVERY ROUND. Two pairs a
-   line apart must not put one disc over the other; ink still owed in a round
-   the panel is not showing is still on the page; and a not-fixed pair riding
-   a round still being revised keeps its ink at full strength. */
-async function pipsAndOwedInk() {
-  const S = { c: '#e8746c', w: 3, pg: 1, p: [0.1, 0.3, 0.3, 0.32] };
-  const ink = (page) => ({ page: page, box: [0.1, 0.3, 0.3, 0.32], strokes: [S], drawn_on: 'd0' });
-  const row = (o) => Object.assign({ kind: 'text', text: '', why: '', previous: '', count: 0,
-    crop: '', marked: '', status: 'answered', problems: [], state: 'open', state_why: '',
-    carried: '', ink: null, ink_at: null, at: null, diff: null, reply: '', gone: false,
-    answer: { disposition: 'done', did: 'Done.', old: 'a', new: 'b', old_from: 'before' } }, o);
-  const at = (page, y) => ({ page: page, y: y, box: [0.1, y, 0.5, y + 0.01], by: 'answer' });
-  const LED = { ok: true, document: 'x', digest: 'd1', rounds: [
-    { note: 'b.md', round: 3, landed: false, open: 1, judged: 0, done: false, items: [
-      row({ id: 'R2.2', n: 1, kind: 'reopened', page: 1, status: 'waiting', answer: null,
-            ink: ink(1), ink_at: { by: 'text', page: 1, box: [0.1, 0.3, 0.3, 0.32], dx: 0, dy: 0.01 } })] },
-    { note: 'a.md', round: 2, landed: true, open: 3, judged: 1, done: false, items: [
-      row({ id: 'R2.1', n: 1, page: 1, at: at(1, 0.300) }),
-      row({ id: 'R2.2', n: 2, page: 1, at: at(1, 0.305), state: 'reopened', carried: 'b.md',
-            ink: ink(1), ink_at: { by: 'same', page: 1, box: [0.1, 0.3, 0.3, 0.32], dx: 0, dy: 0 } }),
-      row({ id: 'R2.3', n: 3, page: 1, at: at(1, 0.310) }),
-      row({ id: 'R2.4', n: 4, page: 2, at: at(2, 0.5), status: 'not answered', answer: null,
-            ink: ink(2), ink_at: { by: 'same', page: 2, box: [0.1, 0.3, 0.3, 0.32], dx: 0, dy: 0 } })] },
-    { note: '0.md', round: 1, landed: true, open: 0, judged: 1, done: true, items: [
-      row({ id: 'R1.1', n: 1, page: 2, at: at(2, 0.1), state: 'accepted' })] }] };
-  const d = new JSDOM('<!doctype html><div id="reader"><div id="reader-pages">'
-    + '<figure class="lib-page" data-page="1"><img></figure>'
-    + '<figure class="lib-page" data-page="2"><img></figure></div></div>'
-    + '<button id="chip"></button>', { runScripts: 'outside-only', pretendToBeVisual: true });
-  const w = d.window;
-  const D = w.document;
-  w.HTMLImageElement.prototype.__defineGetter__('naturalWidth', () => 1240);
-  w.HTMLImageElement.prototype.__defineGetter__('naturalHeight', () => 1754);
-  w.fetch = () => Promise.resolve({ ok: true, json: () => Promise.resolve(LED) });
-  w.eval(fs.readFileSync(path.join(WEB, 'ledger.js'), 'utf8'));
-  const L = w.Ledger.make({ pages: D.getElementById('reader-pages'), button: D.getElementById('chip') });
-  L.open({ id: 'x', ledger: { rounds: 3 } });
-  await sleep(20);
-  const tops = Array.prototype.map.call(D.querySelectorAll('.lib-page[data-page="1"] .lg-pip'),
-                                        (p) => parseFloat(p.style.top));
-  const gap = 100 * 0.036 * 1240 / 1754;
-  tops.length === 2 && Math.abs(tops[0] - 30) < 1e-6 && Math.abs(tops[1] - tops[0] - gap) < 0.01
-    ? ok('ledger: two pairs a line apart get pips a disc apart, in % of the page')
-    : fail('pips on page 1 at ' + tops.join(', ') + '%');
-  const fulls = Array.prototype.map.call(D.querySelectorAll('.lg-ghost.lg-full'),
-    (g) => g.dataset.id + '@' + g.closest('.lib-page').dataset.page).sort().join(' ');
-  fulls === 'R2.2@1 R2.4@2'
-    ? ok('ledger: a not-fixed pair riding a round still being revised keeps its ink at full strength, once')
-    : fail('full-strength ghosts: ' + fulls);
-  L.toggle();
-  const other = Array.prototype.filter.call(D.querySelectorAll('.lg-round'),
-                                            (b) => b.dataset.note === '0.md')[0];
-  if (other) other.dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
-  await sleep(5);
-  D.querySelectorAll('.lg-ghost.lg-full[data-id="R2.4"]').length === 1
-    ? ok('ledger: ink still owed stays on the page while the panel shows another round')
-    : fail('owed ink went when another round was shown');
-}
-
-/* ==========================================================================
-   INK DRAWN ON AN OLDER BUILD IS NOT PICTURED OVER THE NEW ONE. A deck marked
-   on one build and rebuilt since: the send pictures only the pages whose ink
-   was drawn on the build on the glass, because old ink burned over new pages
-   points at words that moved. And a send the board never answers may or may
-   not have been filed: the page says so, asks for the list again, and leaves
-   the button live only while ink is still waiting or words were typed.
-   ========================================================================== */
-async function oldBuildInk() {
-  const ID = 'writeups-kestrel-kestrel';
-  const key = (n) => 'doc/' + ID + '/p' + n;
-  const RING = { c: '#e0b45c', w: 2, pg: 1, p: [0.2, 0.2, 0.5, 0.2], pr: [0.5, 0.5] };
-  const LIB = { workspace: 'research/Lab', writeups: 'writeups', documents: [{
-    id: ID, dir: 'writeups/kestrel', stem: 'kestrel', title: 'Kestrel',
-    kind: 'article', formats: ['pdf', 'tex'], rel: 'writeups/kestrel/kestrel.pdf',
-    pages: 3, pdf: true, stale: false, iso: '2026-10-01', notes: [],
-    marks: { pages: 3, strokes: 3 },
-  }] };
-  const net = { feedback: 'ok' };
-  const log = [];
-  const d = new JSDOM(LIB_HTML, { runScripts: 'outside-only', pretendToBeVisual: true,
-                                 url: 'https://board.test/library' });
-  const w = d.window;
-  const D = w.document;
-  w.HTMLCanvasElement.prototype.getContext = function () {
-    return new Proxy({}, { get: () => () => {}, set: () => true });
-  };
-  w.HTMLCanvasElement.prototype.toDataURL = () => 'data:image/png;base64,AAAA';
-  w.Element.prototype.setPointerCapture = function () {};
-  w.Element.prototype.releasePointerCapture = function () {};
-  w.requestAnimationFrame = (fn) => setTimeout(fn, 0);
-  w.fetch = (u, o) => {
-    const url = String(u);
-    log.push({ url: url, opts: o || {} });
-    const reply = (x) => Promise.resolve({ ok: true, json: () => Promise.resolve(x) });
-    if (/library\.json/.test(url)) return reply(JSON.parse(JSON.stringify(LIB)));
-    if (/library\/stamp/.test(url)) return reply({ ok: true, stamp: 's', documents: { [ID]: 'x' } });
-    if (/library\/view\//.test(url)) {
-      return reply({ ok: true, n: 3, truncated: false, digest: 'new1',
-                     pages: [1, 2, 3].map((n) => '/paper/new1-' + n + '.png'),
-                     ink: { [key(1)]: [RING], [key(2)]: [RING], [key(3)]: [RING] },
-                     wiped: {},
-                     build: { digest: 'new1', at: 1790000000, pages: 12 },
-                     builds: { [key(1)]: '4ed0c5f6ad320390', [key(2)]: 'new1' },
-                     rebuilt: { at: 1789000000, when: '28 Sep 21:40', was: 11,
-                                pages: [1], copy: true, detail: '' } });
-    }
-    if (/annotate\/save/.test(url)) return reply({ ok: true });
-    if (/library\/feedback/.test(url)) {
-      if (net.feedback === 'down') return Promise.reject(new Error('down'));
-      return reply({ ok: true, rel: 'writeups/kestrel/feedback/v1.md', asked: true,
-                     marks: 2, detail: 'The tutor has been asked to revise it.' });
-    }
-    return new Promise(() => {});
-  };
-  w.addEventListener('error', (e) => fail('uncaught (old build): ' + e.message));
-  for (const f of LIB_SCRIPTS) {
-    try { w.eval(fs.readFileSync(path.join(WEB, f), 'utf8')); }
-    catch (e) { fail(f + ': ' + e.message); }
-  }
-  w.INK_RETRY_MS = 100000;
-  w.STAMP_EVERY = 100000;
-  w.PICTURE_WAIT_MS = 60;
-  try { w.eval(fs.readFileSync(path.join(WEB, 'library.js'), 'utf8')); }
-  catch (e) { fail('library.js (old build): ' + e.message); }
-  await sleep(20);
-  const click = (el) => el.dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
-  const byId = (id) => D.getElementById(id);
-  const rect = (l, t, wd, ht) => ({ left: l, top: t, width: wd, height: ht,
-                                    right: l + wd, bottom: t + ht, x: l, y: t });
-  const fig = (n) => D.querySelector('.lib-page[data-page="' + n + '"]');
-  const decodedPage = (n) => {
-    const img = fig(n).querySelector('img');
-    Object.defineProperty(img, 'naturalWidth', { configurable: true, value: 1240 });
-    Object.defineProperty(img, 'naturalHeight', { configurable: true, value: 930 });
-    img.decode = () => Promise.resolve();
-    fig(n).getBoundingClientRect = () => rect(50, 100 + (n - 1) * 700, 800, 600);
-    img.getBoundingClientRect = () => rect(50, 100 + (n - 1) * 700, 800, 600);
-  };
-  click(D.querySelector('.lib-row .lib-name'));
-  await sleep(30);
-  [1, 2, 3].forEach(decodedPage);
-  w.Annotate.redrawAll();
-
-  log.length = 0;
-  click(byId('reader-say'));
-  click(byId('note-send'));
-  await sleep(150);
-  const pics = log.filter((r) => /annotate\/save/.test(r.url))
-    .map((r) => JSON.parse(r.opts.body || '{}'))
-    .filter((b) => /^data:image\/png/.test(b.png || ''))
-    .map((b) => b.card).sort();
-  pics.join('|') === [key(2), key(3)].join('|')
-    ? ok('old build: a page whose ink was drawn on an older build is not pictured '
-         + 'over the new one; this build\'s pages and unstamped ones are')
-    : fail('old build: pictures were saved for ' + pics.join(', '));
-  log.some((r) => /library\/feedback/.test(r.url))
-    ? ok('old build: and the round is still filed, carrying that ink')
-    : fail('old build: the round was never filed');
-  D.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Escape' }));
-
-  // ---- A SEND THE BOARD NEVER ANSWERS ----------------------------------
-  // Twice: first the reloaded list still has ink waiting, then it has none
-  // (the round was filed before the reply was lost).
-  net.feedback = 'down';
-  click(byId('reader-say'));
-  byId('note-text').value = '';
-  byId('note-text').dispatchEvent(new w.Event('input', { bubbles: true }));
-  LIB.documents[0].marks = { pages: 1, strokes: 1 };
-  log.length = 0;
-  click(byId('note-send'));
-  await sleep(150);
-  const said = byId('note-said').textContent;
-  /may or may not have been filed/.test(said) && /did not answer/.test(said)
-    ? ok('no answer: the page says the round may or may not have been filed')
-    : fail('no answer: the panel says ' + JSON.stringify(said));
-  const fbAt = log.findIndex((r) => /library\/feedback/.test(r.url));
-  fbAt >= 0 && log.slice(fbAt + 1).some((r) => /library\.json/.test(r.url))
-    ? ok('no answer: and the list is asked for again')
-    : fail('no answer: the list was not reloaded: ' + log.map((r) => r.url).join(' '));
-  !byId('note-send').disabled
-    ? ok('no answer: with ink still waiting in the reloaded list, send is live again')
-    : fail('no answer: send stayed dead with ink still waiting');
-
-  LIB.documents[0].marks = { pages: 0, strokes: 0 };
-  click(byId('note-send'));
-  await sleep(150);
-  byId('note-send').disabled
-    ? ok('no answer: with nothing waiting in the reloaded list and nothing typed, '
-         + 'send stays dead')
-    : fail('no answer: send is live with nothing waiting and nothing typed');
-  D.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Escape' }));
 }

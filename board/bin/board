@@ -40,10 +40,6 @@ The assistant runs these. The student never does.
                                        code/<session>, checked and pushed.
                                        --end commits them to main, --abandon
                                        drops the ref. `board code --help`
-    board round <document> [--print]   the ink on a course write-up or another
-                                       document, filed as a round of its
-                                       ledger; prints the ledger and the ids to
-                                       answer
     board inbox [--all]                what the student sent; marks it read
     board check [<path>]               run the bound subject's tutorboard.json
                                        `check` from its root (with a path, its
@@ -1297,74 +1293,6 @@ def cmd_memo(live, args):
     return 0
 
 
-def cmd_round(live, args):
-    """File the ink on one document as a round of its ledger, and print it.
-
-        board round <document>          file the marks on it as numbered
-                                        requests and print the ledger and ids
-        board round <document> --print  the same, with every request in full
-
-    Ink on a document is answered in its ledger, because only a round there
-    becomes pairs the owner can tap through and clears the page once answered.
-    A turn asked to act on marks runs this, then answers every id in the
-    ledger's `answers`.
-
-    `<document>` is the library's id or the name in a mark's key
-    (`doc/<name>/p<n>`). Nothing is woken. An unanswered newest round is
-    printed rather than filed twice; no ink files nothing.
-    """
-    from tutorboard.course import ledger, library
-
-    want = [a for a in args if not a.startswith("--")]
-    if not want:
-        print("board round: which document? `board round <document>`; the "
-              "library's ids are on /library and in `board doctor`",
-              file=sys.stderr)
-        return 1
-    root = live.root
-    doc = library.find_any(root, want[0])
-    if not doc:
-        print("board round: this workspace has no document called %r" % want[0],
-              file=sys.stderr)
-        return 1
-    rs = ledger.rounds(root, doc)
-    if rs and not ledger.landed(root, doc, rs[-1][1]):
-        path, filed = rs[-1][1], False
-    else:
-        rec = library.write_note(live, doc["id"], "", hand_over=True)
-        if not rec.get("ok") or not rec.get("ledger"):
-            print("board round: nothing to file on %s: there is no ink on it "
-                  "and no request reopened. %s" % (doc["title"], rec.get("error") or ""),
-                  file=sys.stderr)
-            return 1
-        path, filed = rec["path"], True
-    led = ledger._read(ledger.ledger_path(path), {}) or {}
-    rel = os.path.relpath(ledger.ledger_path(path), root).replace(os.sep, "/")
-    ids = [i.get("id") for i in led.get("items") or [] if isinstance(i, dict)]
-    print(rel)
-    print("round %s of %s, %s: %d request%s, %s" % (
-        led.get("round") or "?", doc["title"],
-        "filed now" if filed else "filed %s and not answered yet" % (led.get("filed") or ""),
-        len(ids), "" if len(ids) == 1 else "s", ", ".join(ids)))
-    print("Answer every id in that file's `answers`: a disposition (done, partly, "
-          "not done, pushed back), `did` -- one sentence, and for not done and "
-          "pushed back the reply the owner reads beside their ink -- and for done "
-          "and partly `new`, the new wording copied exactly from the source.")
-    if "--print" in args:
-        for it in led.get("items") or []:
-            if not isinstance(it, dict):
-                continue
-            line = "%s  %s, page %s" % (it.get("id"), it.get("kind"), it.get("page") or "-")
-            if it.get("crop"):
-                line += "  crop %s" % it["crop"]
-            print(line)
-            if it.get("text"):
-                print("    " + str(it["text"]).replace("\n", "\n    "))
-            if it.get("reopened_because"):
-                print("    reopened because: %s" % it["reopened_because"])
-    return 0
-
-
 def cmd_mode(live, args):
     """Who writes the code in this session: teach or do.
 
@@ -2456,7 +2384,7 @@ COMMANDS = {
     "egress": cmd_egress, "limit": cmd_limit,
     "brief": cmd_brief, "memo": cmd_memo,
     "code": cmd_code,
-    "round": cmd_round, "textbook": cmd_textbook,
+    "textbook": cmd_textbook,
     "session": cmd_session, "bind": cmd_bind, "file": cmd_file,
     "open": cmd_open, "tools": cmd_tools,
 }

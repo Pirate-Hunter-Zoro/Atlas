@@ -54,21 +54,6 @@ handover turn, no canvas transcription, and no `/result/` or `/doc/` card image 
 session's 190 turns. Remove code, routes, UI, tests and docs together; leave the working
 features named in each Done-when alone.
 
-3. **Remove document feedback rounds, the ledger and revision turns.**
-   - Delete `tutorboard/course/ledger.py`, `web/ledger.js`, `web/ledger.css`, all
-     `/library/ledger*`, `/library/feedback`, `/library/note/*`, `/library/evidence/*` and
-     `/library/stamp` routes that exist only for rounds, `board round`, `REVISE_SENSE`,
-     `prompts/revise.md`, the runner's revise routing, `library.py`'s notes/rounds/wiping
-     functions and `sessions` round settling. Remove the library reader's "say what's wrong",
-     "notes", round chips/pips and flight/poll code.
-   - Keep the reader, its pen and document ink (existing `.ink/` files and `reader.js` save and
-     draw paths), and keep the write-up's two PDFs and the library's document rows/delete.
-   - Update `README.md` (drop the `feedback/` row and ledger prose), `board/README.md`,
-     `TEACHING.md`, `.gitignore`, `test/feedback.js`, `test/revising.py`, `test/library.py`,
-     `test/library.js` and `test/link.js` cases.
-   - Done when no feedback/round/ledger route or UI remains, a document still opens and keeps
-     ink, `board round` is gone, and the suite is green.
-
 4. **Remove the lesson screenshot export.**
    - Remove `POST /export/shot`, `tutorboard/course/screenshot.py`, `web/shot.js` (and its
      `sw.js` allowlist entry), the menu's "export this lesson" button and `doExport`, the

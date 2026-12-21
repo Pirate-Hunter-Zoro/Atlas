@@ -3,14 +3,12 @@
 
    The palette, the dark mode and the reading face come from board.css, which
    this page also loads: one set of colours for one room. What is here is only
-   the shape of this page -- a bar, a grouped list, a reader, the panel that
-   takes a note about what is wrong, and the one that reads a round of it back.
+   the shape of this page -- a bar, a grouped list and a reader.
    ========================================================================== */
 
 /* THE GUARD, carried here as well as in board.css. `[hidden]` in the UA sheet
-   loses to any author rule that sets a display, and this page has four elements
-   the script toggles with `hidden` that are laid out with `flex` -- the reader,
-   the note panel and the round panel. `test/hidden.js`
+   loses to any author rule that sets a display, and the reader here is laid
+   out with `flex` while the script toggles it with `hidden`. `test/hidden.js`
    is where that is checked; it once cost two wrong diagnoses on the board. */
 [hidden] { display: none !important; }
 
@@ -91,127 +89,21 @@ body { font-family: var(--ui); color: var(--ink); }
 }
 .lib-name:disabled { cursor: default; color: var(--ink-2); }
 .lib-meta { font-size: .74rem; color: var(--ink-3); }
-/* Four states worth seeing without reading: a PDF that no longer matches its
-   source, a document somebody has drawn on, one somebody has already said
-   something about, and one with a turn running on it. Ink is in the pen's own
-   colour, because that is what it looks like on the page it is on. */
+/* States worth seeing without reading: a PDF that no longer matches its
+   source, one somebody has drawn on, and an artifact's status word. Ink is in
+   the pen's own colour, because that is what it looks like on the page it is
+   on. */
 .lib-stale { font-size: .74rem; color: var(--ask); }
 .lib-marks { font-size: .74rem; color: #e0b45c; }
-/* The rounds are a BUTTON: the turn writes what it changed at the bottom of the
-   feedback file, and a row that says "three rounds" and cannot say what any of
-   them did is a record in a file the iPad cannot open. */
-.lib-rounds {
-  font: inherit; font-size: .74rem; color: var(--note);
-  text-align: left; padding: 0; border: 0; background: none; cursor: pointer;
-  text-decoration: underline; text-decoration-style: dotted;
-  text-underline-offset: .2em;
-}
-/* WHAT IS RUNNING ON IT. A turn was dispatched in the same request that filed
-   the note, and the row is where it is visible without opening anything. */
-.lib-flight { font-size: .74rem; color: var(--ask); }
 
 .lib-acts { display: flex; gap: .4rem; margin-top: .35rem; flex-wrap: wrap; }
-.lib-acts button, #note-acts button {
+.lib-acts button {
   font: inherit; font-size: .82rem; cursor: pointer;
   padding: .35rem .7rem; border-radius: .4rem;
   border: 1px solid var(--rule); background: var(--paper); color: var(--ink);
 }
-.lib-acts button.quiet, #note-acts button.quiet {
+.lib-acts button.quiet {
   border-color: transparent; color: var(--ink-2);
 }
-#note-acts button.primary {
-  background: var(--note); border-color: var(--note); color: #fff; font-weight: 600;
-}
-#note-acts button:disabled { opacity: .45; cursor: default; }
 
 /* ---------- reading one: `reader.css`, the one reader's sheet ---------- */
-
-/* ---------- saying what is wrong ---------- */
-/* THE PANEL NEVER OUTGROWS THE GLASS. Twenty-three requests made it taller
-   than an iPad in landscape, and a centred fixed box that tall spills off the
-   top and the bottom alike: nothing scrolls to a fixed box's top, the page
-   under it is locked (`body.reading`) and the pinch is the board's, so "send
-   it" was unreachable. So the box is capped at the panel, the panel is sized
-   to what is visible (`fitNote`, for the keyboard), and only `#note-body`
-   scrolls -- the answer and the buttons stay put under it. `margin: auto`
-   centres a box that fits and starts one that does not at the top, where
-   `align-items: center` put its top out of reach. */
-#note {
-  position: fixed; inset: 0; z-index: 60;
-  display: flex; justify-content: center;
-  box-sizing: border-box;
-  padding: 1rem;
-  padding: max(1rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right))
-           max(1rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
-  overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
-  background: rgba(0, 0, 0, .45);
-}
-#note-box {
-  width: min(32rem, 100%);
-  max-height: 100%; min-height: 0; margin: auto;
-  box-sizing: border-box;
-  display: flex; flex-direction: column; gap: .5rem;
-  overflow: hidden;
-  padding: 1rem;
-  border-radius: .6rem; border: 1px solid var(--rule);
-  background: var(--paper);
-  box-shadow: 0 10px 40px rgba(0, 0, 0, .35);
-}
-#note-title, #note-where, #note-said, #note-acts { flex: none; }
-#note-where { margin: 0; overflow-wrap: anywhere; }
-#note-body {
-  flex: 1 1 auto; min-height: 0;
-  display: flex; flex-direction: column; gap: .5rem;
-  overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
-}
-#note-body > * { flex: none; }
-#note-body p { margin: 0; }
-#note-text, #deck-ask-text {
-  font: inherit; font-size: .9rem; line-height: 1.5;
-  padding: .6rem; border-radius: .4rem;
-  border: 1px solid var(--rule); background: var(--paper-2); color: var(--ink);
-  resize: vertical;
-}
-/* ---------- reading a round back ---------- */
-#round {
-  position: fixed; inset: 0; z-index: 70;
-  display: flex; align-items: center; justify-content: center;
-  padding: 1rem;
-  background: rgba(0, 0, 0, .45);
-}
-#round-box {
-  width: min(44rem, 100%); max-height: 84vh;
-  display: flex; flex-direction: column; gap: .5rem;
-  padding: 1rem;
-  border-radius: .6rem; border: 1px solid var(--rule);
-  background: var(--paper);
-  box-shadow: 0 10px 40px rgba(0, 0, 0, .35);
-}
-#round-list { display: flex; gap: .4rem; flex-wrap: wrap; }
-#round-list button {
-  font: inherit; font-size: .78rem; cursor: pointer;
-  padding: .25rem .55rem; border-radius: .4rem;
-  border: 1px solid var(--rule); background: var(--paper-2); color: var(--ink-2);
-}
-#round-list button.on {
-  border-color: var(--note); color: var(--ink); font-weight: 600;
-}
-/* The note is Markdown a turn wrote, read as the text it is: rendering it would
-   need the board's renderer on a page that loads none of it, and what a reader
-   wants here is the words. */
-#round-text {
-  flex: 1; overflow: auto; margin: 0;
-  font-family: var(--mono);
-  font-size: .78rem; line-height: 1.55; white-space: pre-wrap;
-  padding: .7rem; border-radius: .4rem;
-  border: 1px solid var(--rule); background: var(--paper-2); color: var(--ink);
-}
-#round-acts { display: flex; justify-content: flex-end; }
-#round-acts button {
-  font: inherit; font-size: .82rem; cursor: pointer;
-  padding: .35rem .7rem; border-radius: .4rem;
-  border: 1px solid transparent; background: var(--paper); color: var(--ink-2);
-}
-#note-acts { display: flex; gap: .5rem; justify-content: flex-end; }
-.note-said { font-size: .8rem; color: var(--ink-2); line-height: 1.45; margin: 0; }
-.note-said.bad { color: var(--bad); }

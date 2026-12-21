@@ -14,7 +14,7 @@ repository and a temp trash.
   * `delete` moves the directory to the trash, takes that document's ink keys
     and no other, and makes one commit.
   * `sessions.end` commits an in-place artifact that lists the session.
-  * The payload and `/library.json` build with `library.stamp` patched to raise.
+  * The payload and `/library.json` build from the same listing.
 """
 
 import json
@@ -235,8 +235,8 @@ check("a new artifact's id is its slug, and it is found by it",
       new_doc and new_doc["own"] and new_doc["artifact"] == "docs/compactness-explained")
 check("an artifact with no files yet is still listed",
       library.find(root, "nothing-came") is not None)
-check("the stamp knows every id the list offers",
-      set(library.stamp(root)["documents"]) == set(d["id"] for d in docs))
+check("a document record carries no feedback rounds or ledger",
+      all("notes" not in d and "ledger" not in d and "wiped" not in d for d in docs))
 check("artifacts.get finds a new one and a placed one",
       artifacts.get(root, "compactness-explained")["own"]
       and artifacts.get(root, hw_doc["id"]) is not None)
@@ -328,25 +328,14 @@ from tutorboard.server import handler, hub, tikz            # noqa: E402
 from tutorboard.runner import service as runner_service  # noqa: E402
 
 repo = course_repo.Repo(root, os.path.join(root, "live"))
-real_stamp = library.stamp
-
-
-def refuse(*_a, **_k):
-    raise RuntimeError("library.stamp was called")
-
-
-library.stamp = refuse
-try:
-    library.forget()
-    status = library.status(repo)
-    check("/library.json builds with library.stamp patched to raise",
-          status["documents"] and status["subject"] == "courses/Topo")
-    worker = tikz.TikzWorker(repo)
-    board = hub.Hub(repo, worker)
-    board.build()
-    check("the payload builds with library.stamp patched to raise", True)
-finally:
-    library.stamp = real_stamp
+library.forget()
+status = library.status(repo)
+check("/library.json builds from the document listing",
+      status["documents"] and status["subject"] == "courses/Topo")
+worker = tikz.TikzWorker(repo)
+board = hub.Hub(repo, worker)
+board.build()
+check("the payload builds", True)
 
 runner_service.wake = lambda r: True
 sock = socket.socket()

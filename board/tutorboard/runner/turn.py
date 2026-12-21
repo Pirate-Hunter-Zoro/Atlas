@@ -112,7 +112,6 @@ def turn_prompt(signal=""):
     fresh process with a fresh conversation, because every session shares the
     Atlas root as its cwd and `--continue` would pick up another session's."""
     return {
-        "revise": prompts.HEADLESS_REVISE_PROMPT,
         "unfinished": prompts.HEADLESS_UNFINISHED_PROMPT,
         "code": prompts.HEADLESS_CODE_PROMPT,
     }.get(signal, prompts.HEADLESS_FIRST_PROMPT)
@@ -120,10 +119,8 @@ def turn_prompt(signal=""):
 
 def context_plan(signal=""):
     """`(brief, recap)`: what a turn woken for `signal` is handed above its
-    prompt. Revisions and `[unfinished]` get the recap only: a document turn
-    runs in the session that asked for it, and that session's lesson is what
-    the document is about."""
-    if signal in ("revise", "unfinished"):
+    prompt. `[unfinished]` gets the recap only, not the brief."""
+    if signal == "unfinished":
         return False, True
     return True, True
 

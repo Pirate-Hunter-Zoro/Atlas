@@ -12,8 +12,6 @@ The constraint: an id, never a path. What arrives from a browser is matched
 against what discovery found.
 """
 
-import hashlib
-import json
 import os
 import re
 import subprocess
@@ -37,7 +35,7 @@ IGNORE = {"live", "node_modules", "__pycache__", "build", "dist", "target",
 
 # Reference libraries of other people's papers.
 NOT_OURS = ("references", "reference", "library", "papers", "reading",
-            "literature", "formats", "feedback")
+            "literature", "formats")
 
 # A project has no write-up, and the library never lists its `docs/`.
 PROJECT_DOCS = re.compile(r"(?:^|/)projects/[^/]+/docs(?:/|$)")
@@ -252,8 +250,8 @@ def _ident(rel, stem, taken):
 
 def _offered(formats, material=False):
     """The source and the PDF of one stem, or None if it is not a document.
-    The one definition `_listing`, and so `stamp`, read. A material is any PDF
-    under `materials/`, whatever its size."""
+    The one definition `_listing` reads. A material is any PDF under
+    `materials/`, whatever its size."""
     src = formats.get(".tex") or formats.get(".md") or ""
     pdf = formats.get(".pdf") or ""
     if material:
@@ -295,8 +293,7 @@ def _record(root, rel, stem, formats, ident, group="legacy", art=None):
         "kind": kind,
         "formats": sorted(e.lstrip(".") for e in formats),
         "rel": os.path.relpath(pdf or src, root).replace(os.sep, "/"),
-        # The source, not `rel` (which is the PDF on the glass): a revision
-        # edits the file the document was built from.
+        # The source, not `rel` (which is the PDF on the glass).
         "source": (os.path.relpath(src, root).replace(os.sep, "/") if src else ""),
         "at": built or max([_mtime(p) for p in formats.values()] or [0]),
         "built": built,
@@ -311,7 +308,7 @@ def _record(root, rel, stem, formats, ident, group="legacy", art=None):
         "turnin_pdf": bool(turnin),
         "turnin_title": ("%s (turn-in)" % title) if turnin else "",
         "turnin_name": (os.path.basename(turnin) if turnin else ""),
-        # A `docs/<slug>/` artifact's feedback needs no stem in its name.
+        # A `docs/<slug>/` artifact owns its directory.
         "own": bool(art and art["own"]),
     }
     if art:
@@ -319,7 +316,6 @@ def _record(root, rel, stem, formats, ident, group="legacy", art=None):
                     "status": artifacts.status(art["dir"]),
                     "asked_at": art["asked_at"], "sessions": art["sessions"]})
     rec["piece"] = group == "legacy" and _piece_of(where) is not None
-    rec["notes"] = notes(root, rec)
     return rec
 
 
@@ -415,36 +411,10 @@ def _documents(root):
 
 def forget():
     """Drop every cache: documents, page counts and the drawer.
-    For a test, and for a job or a note that has just written a file."""
+    For a test, and for a job that has just written a file."""
     _cache.clear()
     _PAGES.clear()
     _shown.clear()
-
-
-# ---------------------------------------------------------------------------
-# HAS ANYTHING MOVED? -- the cheap question, asked often
-# ---------------------------------------------------------------------------
-# A cheap stamp the library page polls, because `/library.json` walks, reads
-# titles and runs pdfinfo. Stats only: no titles or notes, so filing a note
-# never moves it. The source is in it so a failed rebuild still marks the row
-# stale. Per document as well as overall, so only the moved document redraws.
-def stamp(root):
-    """Where every document is and when it last changed. Stats only."""
-    docs, lines = {}, []
-    for group, ident, rel, stem, formats, art in _listing(root):
-        src, pdf = (art["path"], formats.get(".pdf") or "") if art else \
-            _offered(formats, group == "material")
-        held = [p for p in (src, pdf) if p and os.path.exists(p)]
-        if art:
-            held.append(os.path.join(art["dir"], artifacts.DOC_JSON))
-        one = "|".join(
-            "%s@%d:%d" % (os.path.relpath(p, root).replace(os.sep, "/"),
-                          int(_mtime(p) * 1000), _size(p))
-            for p in held)
-        docs[ident] = hashlib.sha1(one.encode("utf-8")).hexdigest()[:12]
-        lines.append(ident + " " + one)
-    whole = hashlib.sha1("\n".join(lines).encode("utf-8")).hexdigest()[:16]
-    return {"ok": True, "stamp": whole, "documents": docs}
 
 
 def find(root, ident_wanted):
@@ -454,21 +424,6 @@ def find(root, ident_wanted):
         return None
     for doc in documents(root):
         if doc["id"] == wanted:
-            return doc
-    return None
-
-
-def find_any(root, ident_wanted):
-    """The document under either of its names (`find`, then `mark_idents`),
-    or None. Matched against discovery, never a path."""
-    doc = find(root, ident_wanted)
-    if doc:
-        return doc
-    wanted = str(ident_wanted or "").strip().lower()
-    if not wanted:
-        return None
-    for doc in documents(root):
-        if wanted in mark_idents(root, doc):
             return doc
     return None
 
@@ -496,21 +451,12 @@ def pages(repo, ident_wanted, width=paper.PAGE_WIDTH):
                            "to draw." % doc["title"])}
     out = paper.pages_of(repo, target, doc["stem"] + ".pdf", "library", width)
     if out.get("ok"):
-        _settle(repo, doc)
-        try:
-            wipe_delivered(repo, doc)
-        except Exception:                                    # noqa: BLE001
-            pass
         out["ink"] = ink(repo, doc)
-        out["wiped"] = wiped(repo, doc)
         # The build on the glass, so a save records what marks were drawn on.
         out["build"] = {"digest": out.get("digest") or "",
                         "at": _mtime(target), "pages": out.get("n") or 0}
         out["rebuilt"] = drawn_on(repo, doc, out["build"]["digest"],
                                   out["ink"])["rebuilt"]
-        # Which build each page's ink was drawn on, so a send pictures only
-        # the ink drawn on the build on the glass.
-        out["builds"] = ink_builds(repo, out["ink"])
     return out
 
 
@@ -554,15 +500,6 @@ def turnin_pages(repo, ident_wanted, width=paper.PAGE_WIDTH):
     return paper.pages_of(repo, target, name, "turn-in", width)
 
 
-def ink_builds(repo, ink_now):
-    """`{key: digest}` for every key in `ink_now` whose build is recorded."""
-    from ..lesson import notes as lesson_notes        # local: avoids a cycle
-
-    builds = lesson_notes.load_notes_builds(repo)
-    return {k: builds[k]["digest"] for k in ink_now
-            if (builds.get(k) or {}).get("digest")}
-
-
 def when_built(at):
     """`28 Sep 21:40`: a build, named the way the reader says it."""
     if not at:
@@ -586,7 +523,7 @@ def drawn_on(repo, doc, current, ink_now=None):
     is burned only from its own cached rendering, because marks drawn on one
     build must not land on another's pages. Marks on two builds are refused.
     Every older build ink points at is touched in the page cache, so its
-    rendering outlives `paper._prune` while that ink is unsent.
+    rendering outlives `paper._prune` while that ink is on the document.
     """
     from ..lesson import notes as lesson_notes        # local: avoids a cycle
     from ..server.routes import writing               # local: avoids a cycle
@@ -653,104 +590,11 @@ def ink(repo, doc):
 
 
 # ---------------------------------------------------------------------------
-# feedback, written where the document is
+# MARKS ON DOCUMENT PAGES
 # ---------------------------------------------------------------------------
-# Feedback files are dated and versioned, and tracked.
-NOTE_RE = re.compile(r"^(?P<stem>.*?)(?P<day>\d{4}-\d{2}-\d{2})-v(?P<n>\d+)\.md$")
-
-
-def _is_writeup(doc):
-    """Is this a document the board made, in its own directory? There a note
-    needs no stem in its name; in flat layouts it does."""
-    if (doc or {}).get("own"):
-        return True
-    where = (doc or {}).get("dir") or ""
-    return where == WRITEUPS or where.startswith(WRITEUPS + "/")
-
-
-def feedback_dir(root, doc):
-    here = os.path.join(root, *([] if not doc["dir"] else doc["dir"].split("/")))
-    return os.path.join(here, "feedback")
-
-
-def notes(root, doc):
-    """The rounds of feedback already written on this document, newest last."""
-    where = feedback_dir(root, doc)
-    prefix = "" if _is_writeup(doc) else doc["stem"] + "-"
-    out = []
-    try:
-        names = sorted(os.listdir(where))
-    except OSError:
-        return out
-    for n in names:
-        m = NOTE_RE.match(n)
-        if not m or m.group("stem") != prefix:
-            continue
-        p = os.path.join(where, n)
-        out.append({"name": n, "at": _mtime(p), "size": _size(p),
-                    "day": m.group("day"), "v": int(m.group("n"))})
-    out.sort(key=lambda x: (x["day"], x["v"]))
-    return out
-
-
-# Bounded, because a looping turn writes a large file.
-NOTE_BYTES = 200000
-
-
-def note_text(root, doc, name_wanted):
-    """One round of feedback on one document, as text, so the page can show
-    what the turn's `## What was changed` said.
-
-    A name out of `notes`, never a path: a browser's name is matched against
-    the names found beside this document.
-    """
-    wanted = str(name_wanted or "").strip()
-    found = None
-    for rec in notes(root, doc):
-        if rec["name"] == wanted:
-            found = rec
-            break
-    if not found:
-        return {"ok": False, "error": "no such round of feedback on this document"}
-    path = os.path.join(feedback_dir(root, doc), found["name"])
-    try:
-        with open(path, "r", encoding="utf-8", errors="replace") as fh:
-            text = fh.read(NOTE_BYTES)
-    except OSError as exc:
-        return {"ok": False, "error": "could not read %s: %s" % (found["name"], exc)}
-    out = dict(found)
-    out.update({"ok": True, "document": doc["id"], "title": doc["title"],
-                "rel": os.path.relpath(path, root).replace(os.sep, "/"),
-                "text": text,
-                "truncated": _size(path) > NOTE_BYTES})
-    return out
-
-
-def next_note(root, doc, day=None):
-    """Where the next round of feedback on this document goes: in its own
-    `feedback/` for a board-made document, else `<dir>/feedback/<stem>-...`
-    where several documents share a directory."""
-    day = day or time.strftime("%Y-%m-%d")
-    prefix = "" if _is_writeup(doc) else doc["stem"] + "-"
-    where = feedback_dir(root, doc)
-    high = 0
-    try:
-        names = os.listdir(where)
-    except OSError:
-        names = []
-    for n in names:
-        m = NOTE_RE.match(n)
-        if m and m.group("stem") == prefix and m.group("day") == day:
-            high = max(high, int(m.group("n")))
-    return os.path.join(where, "%s%s-v%d.md" % (prefix, day, high + 1))
-
-
-# ---------------------------------------------------------------------------
-# feedback made of MARKS
-# ---------------------------------------------------------------------------
-# Ink on a document page is feedback too: strokes saved against
-# `doc/<ident>/p<n>` are read here as a complaint. A document has two idents
-# (the drawer's filename slug and the library's), and both are asked.
+# Strokes saved against `doc/<ident>/p<n>` are the document's own ink. A
+# document has two idents (the drawer's filename slug and the library's), and
+# both are read here.
 
 def marked_pages(repo, strokes_of=None):
     """Every page of every document with ink on it, `{ident: {page: n}}`, `n`
@@ -783,405 +627,6 @@ def mark_idents(root, doc):
         if drawer and drawer not in out:
             out.append(drawer)
     return out
-
-
-def marks(repo, doc, index=None):
-    """Every page of one document with ink on it, in page order:
-    `[{page, ident, key, strokes, png}]`, `png` repository-relative, the
-    picture a revision turn opens. `index` is a precomputed `marked_pages`.
-    """
-    from ..server.routes import writing               # local: avoids a cycle
-
-    index = marked_pages(repo) if index is None else index
-    if not index:
-        return []
-    out = []
-    for ident in mark_idents(repo.root, doc):
-        for page, strokes in (index.get(ident) or {}).items():
-            key = "doc/%s/p%d" % (ident, page)
-            # The filename comes from the one function that derives it, never
-            # rebuilt here: security rests on that rule.
-            png = writing.png_path(repo, key)
-            out.append({"page": page, "ident": ident, "key": key,
-                        "strokes": strokes,
-                        "png": (os.path.relpath(png, repo.root).replace(os.sep, "/")
-                                if os.path.isfile(png) else "")})
-    out.sort(key=lambda m: (m["page"], m["ident"]))
-    return out
-
-
-def last_round_landed(root, doc):
-    """Did the newest round of feedback on this document come back? Yes with
-    no round, answers in its ledger, `## What was changed` under the note, or
-    a PDF rebuilt after the note (`ledger.landed`)."""
-    from . import ledger                              # local: avoids a cycle
-
-    rounds = notes(root, doc)
-    if not rounds:
-        return True
-    path = os.path.join(feedback_dir(root, doc), rounds[-1]["name"])
-    if not os.path.isfile(path):
-        return True
-    return ledger.landed(root, doc, path)
-
-
-def wipe_delivered(repo, doc, sent=None):
-    """Delete the ink a landed round delivered; return the keys that went.
-
-    Spent marks would sit over changed (or renumbered) slides. Only pages a
-    note carried lose their strokes (`strip`); ink drawn since is `sent:
-    false` and stays. A round that has not landed keeps everything. A round's
-    own crops and pictures are never wiped.
-    """
-    if not notes(repo.root, doc) or not last_round_landed(repo.root, doc):
-        return []
-    from . import ledger                              # local: avoids a cycle
-    from ..lesson import notes as lesson_notes        # local: avoids a cycle
-    from ..server.routes import writing               # local: avoids a cycle
-
-    # Every round keeps the pictures its requests point at before ink goes.
-    ledger.keep_evidence(repo, doc)
-
-    sent = lesson_notes.load_notes_sent(repo) if sent is None else sent
-    wanted = set(mark_idents(repo.root, doc))
-    filed = _filed_ink(repo, doc)
-    if filed:
-        sent = dict(sent)
-        strokes_of = lesson_notes.load_notes(repo)
-        builds = lesson_notes.load_notes_builds(repo)
-        for key, (digest, count) in filed.items():
-            # Ink a landed round filed and unchanged since counts as delivered
-            # even without its `sent` flag; a new stroke changes the count.
-            if not sent.get(key) and (builds.get(key) or {}).get("digest") == digest \
-                    and len(strokes_of.get(key) or []) == count:
-                sent[key] = True
-    gone = []
-    for key, was_sent in sent.items():
-        found = writing.ann_doc_page(key)
-        if not was_sent or not found or found[0] not in wanted:
-            continue
-        if strip(repo, key):
-            gone.append(key)
-    return gone
-
-
-def strip(repo, key):
-    """Take the ink off one page, strokes and picture. True if anything went.
-    The strokes are buried (`writing.bury`), so a stale reader cannot save
-    them back."""
-    from ..server.routes import writing               # local: avoids a cycle
-
-    import json as _json
-    path = writing.ann_path(repo, key)
-    changed = False
-    try:
-        with open(path, "r", encoding="utf-8") as fh:
-            rec = _json.load(fh)
-    except (OSError, ValueError):
-        rec = None
-    if isinstance(rec, dict):
-        try:
-            os.remove(path)
-            changed = True
-            writing.bury(repo, key, rec.get("strokes") or [])
-        except OSError:
-            pass
-    try:
-        os.remove(writing.png_path(repo, key))
-        changed = True
-    except OSError:
-        pass
-    return changed
-
-
-def wiped(repo, doc, buried=None):
-    """`{key: strokes}` that `strip` took off this document and a reader may
-    still show; every reply handing ink out carries it, because `Annotate.load`
-    never removes a mark. `buried` is a precomputed `buried_all`."""
-    from ..server.routes import writing               # local: avoids a cycle
-
-    buried = buried_all(repo) if buried is None else buried
-    wanted = set(mark_idents(repo.root, doc))
-    out = {}
-    for key, strokes in buried.items():
-        found = writing.ann_doc_page(key)
-        if found and found[0] in wanted and strokes:
-            out[key] = strokes
-    return out
-
-
-def buried_all(repo):
-    """`{key: strokes}` for every page with buried strokes, one pass."""
-    from ..server.routes import writing               # local: avoids a cycle
-
-    from . import repo as course_repo                  # local: light
-
-    out = {}
-    for where, name in course_repo.ink_records(repo, ".gone"):
-        try:
-            with open(os.path.join(where, name), "r", encoding="utf-8") as fh:
-                rec = json.load(fh)
-        except (OSError, ValueError):
-            continue
-        key = rec.get("card") if isinstance(rec, dict) else None
-        if key and writing.ann_ok(str(key)) and course_repo.ink_dir(repo, key) == where:
-            out[key] = writing.gone_of(repo, key)
-    return out
-
-
-def _filed_ink(repo, doc):
-    """`{key: (drawn_on, strokes)}` for the ink every landed round filed: the
-    page it was on, the build it was drawn on and how many strokes it had."""
-    from . import ledger                              # local: avoids a cycle
-
-    out = {}
-    rs = ledger.rounds(repo.root, doc)
-    for n, (_rec, path) in enumerate(rs):
-        if not ledger.check(repo.root, doc, path, later=n < len(rs) - 1).get("landed"):
-            continue
-        per = {}
-        for it in ledger.items_of(path):
-            if it.get("kind") == "ink" and it.get("ann") and it.get("drawn_on"):
-                was = per.get(it["ann"], (it["drawn_on"], 0))
-                per[it["ann"]] = (was[0], was[1] + int(it.get("count") or 0))
-        out.update(per)
-    return out
-
-
-def _handed_over(repo, found):
-    """Record that these marks were delivered, so autosaved ink can be told
-    apart from sent ink."""
-    from ..server.routes import writing               # local: avoids a cycle
-
-    import json as _json
-    for mark in found:
-        path = writing.ann_path(repo, mark["key"])
-        try:
-            with open(path, "r", encoding="utf-8") as fh:
-                rec = _json.load(fh)
-            if rec.get("sent"):
-                continue
-            rec["sent"] = True
-            with open(path, "w", encoding="utf-8") as fh:
-                _json.dump(rec, fh)
-        except (OSError, ValueError):
-            continue
-
-
-# A correction: it changes what the note points at and keeps the document's
-# structure and claims.
-ASKS = ("revise",)
-
-
-def clean_ask(ask):
-    """The one ask there is. Anything else is a correction."""
-    want = str(ask or "").strip().lower()
-    return want if want in ASKS else "revise"
-
-
-def write_note(repo, ident_wanted, text, page=0, hand_over=True, merge=()):
-    """One round of feedback on one document. Returns a record to paint.
-
-    Marks count as saying something, so an empty textarea with ink is a note,
-    and every marked page goes. A round is a list of requests
-    (`course/ledger.py`): each inked region, each typed paragraph, and each
-    reopened earlier request under its own id; `merge` joins marks on one page
-    into one request. The ledger beside the note is what the turn answers.
-
-    `hand_over` False leaves recording delivery to the caller, once the
-    revision was actually asked, so a failed ask sends the ink again.
-    """
-    from . import ledger                              # local: avoids a cycle
-
-    root = repo.root
-    doc = find(root, ident_wanted)
-    if not doc:
-        return {"ok": False, "error": "no such document"}
-    ask = "revise"
-    said = (text or "").strip()
-    found = marks(repo, doc)
-    reopen = ledger.reopened(root, doc)
-    if ask == "revise" and not said and not found and not reopen:
-        return {"ok": False, "error": "say what is wrong with it, or mark it up"}
-    target = next_note(root, doc)
-    try:
-        os.makedirs(os.path.dirname(target), exist_ok=True)
-    except OSError as exc:
-        return {"ok": False, "error": "could not make %s: %s"
-                                      % (os.path.dirname(target), exc)}
-    name = os.path.basename(target)
-    round_no = ledger.next_round(root, doc)
-    items = ledger.number(ledger.split(repo, found, said, page=page, merge=merge),
-                          round_no, name) + reopen
-    led = None
-    if items:
-        whole = find(root, doc.get("whole") or "") if doc.get("piece") else None
-        try:
-            led = ledger.file_round(repo, doc, whole or doc, target, round_no, items,
-                                    ask, path_of(root, doc, ".pdf"))
-        except OSError:
-            led = None
-    head = ["# Feedback on %s" % doc["title"], "",
-            "- document: `%s`" % (doc["rel"]),
-            "- written: %s" % time.strftime("%Y-%m-%d %H:%M"),
-            "- ask: %s" % ask]
-    if page:
-        head.append("- about page %d" % int(page))
-    if found:
-        head.append("- marked up on %d page%s"
-                    % (len(found), "" if len(found) == 1 else "s"))
-    if led:
-        head.append("- round %d, %d request%s: `%s`"
-                    % (round_no, len(items), "" if len(items) == 1 else "s",
-                       os.path.relpath(ledger.ledger_path(target), root)
-                       .replace(os.sep, "/")))
-    older = _drawn_before(repo, items)
-    for o in older:
-        built = [("built %s" % when_built(o["at"])) if o["at"] else "",
-                 ("%d page%s" % (o["was"], "" if o["was"] == 1 else "s"))
-                 if o["was"] else ""]
-        head.append("- the marks on page%s %s were drawn on an earlier build of "
-                    "the PDF%s; the PDF has been rebuilt since, so their page "
-                    "numbers refer to that build, and their crops show it"
-                    % ("" if len(o["pages"]) == 1 else "s",
-                       ", ".join(str(n) for n in o["pages"]),
-                       " (%s)" % ", ".join(x for x in built if x)
-                       if any(built) else ""))
-    old_keys = set(k for o in older for k in o["keys"])
-    # With a ledger the typed words are the requests below; written once.
-    typed_below = bool(led) and any(i.get("kind") == "text" for i in items)
-    head += ["", ("What they typed is below, under *The requests, by id*: one "
-                  "request to a paragraph.") if typed_below else said or
-             ("They wrote on it rather than typing. The marks are the feedback."
-              if found else
-              "Nothing new was typed or drawn. The requests below were reopened "
-              "on an earlier round, and are why this round exists."),
-             ""]
-    if led:
-        head += _requests(root, target, items)
-    marked_copy = {}
-    for it in items:
-        if it.get("kind") == "ink" and it.get("marked"):
-            marked_copy.setdefault(it["page"], os.path.relpath(
-                os.path.join(ledger.round_dir(target), it["marked"]), root)
-                .replace(os.sep, "/"))
-    if found:
-        head += ["## What they marked", "",
-                 "Each line is one page of this document with their ink on it. "
-                 "OPEN THE IMAGE: the marks are where the complaint is, and the "
-                 "page number alone does not say what they point at.", ""]
-        for mark in found:
-            line = "- page %d, %d stroke%s" % (mark["page"], mark["strokes"],
-                                               "" if mark["strokes"] == 1 else "s")
-            # The round's own copy, because the live picture is wiped once
-            # the round lands.
-            pic = marked_copy.get(mark["page"]) or (
-                "" if mark["key"] in old_keys else mark["png"])
-            if pic:
-                line += " -- `%s`" % pic
-            elif mark["key"] in old_keys:
-                line += (" -- drawn on the earlier build, so this build's page "
-                         "is not under it; the crops above show it")
-            else:
-                line += " -- no image was saved for this page"
-            head.append(line)
-        head.append("")
-    try:
-        with open(target, "w", encoding="utf-8") as fh:
-            fh.write("\n".join(head))
-    except OSError as exc:
-        return {"ok": False, "error": "could not write %s: %s" % (target, exc)}
-    if hand_over:
-        _handed_over(repo, found)
-        ledger.carry(root, doc, reopen, name)
-    forget()
-    return {"ok": True, "document": doc["id"], "path": target,
-            "rel": os.path.relpath(target, root).replace(os.sep, "/"),
-            "title": doc["title"],
-            "ask": ask,
-            "marks": len(found), "keys": [m["key"] for m in found],
-            "items": len(items) if led else 0,
-            "ids": [i["id"] for i in items] if led else [],
-            "ledger": (os.path.relpath(ledger.ledger_path(target), root)
-                       .replace(os.sep, "/") if led else ""),
-            "carry": reopen, "note": name}
-
-
-def _drawn_before(repo, items):
-    """The older builds this round's ink was drawn on, against the build it
-    was filed with: `[{when, was, pages, keys}]`, oldest first."""
-    from ..lesson import notes as lesson_notes        # local: avoids a cycle
-
-    stale = [i for i in items if i.get("kind") == "ink" and i.get("filed_on")
-             and i.get("drawn_on") and i["drawn_on"] != i["filed_on"]]
-    if not stale:
-        return []
-    builds = lesson_notes.load_notes_builds(repo)
-    by = {}
-    for it in stale:
-        b = builds.get(it.get("ann")) or {}
-        o = by.setdefault(it["drawn_on"], {"at": b.get("at") or 0,
-                                           "was": b.get("pages") or 0,
-                                           "pages": [], "keys": []})
-        if it["page"] not in o["pages"]:
-            o["pages"].append(it["page"])
-        if it.get("ann") and it["ann"] not in o["keys"]:
-            o["keys"].append(it["ann"])
-    for o in by.values():
-        o["pages"].sort()
-    return sorted(by.values(), key=lambda o: o["at"])
-
-
-def _requests(root, note_path, items):
-    """The note's list of this round's requests, by id, as the ledger holds
-    them."""
-    from . import ledger                              # local: avoids a cycle
-
-    out = ["## The requests, by id", "",
-           "Every request below has an id. The revision answers each one in the "
-           "ledger named above, and the board writes the account of what was "
-           "changed from those answers.", ""]
-    for it in items:
-        if it["kind"] == "ink":
-            head = "### %s -- ink on page %d (%d stroke%s)" % (
-                it["id"], it["page"], it.get("count") or 0,
-                "" if it.get("count") == 1 else "s")
-        elif it["kind"] == "reopened":
-            head = "### %s -- REOPENED from %s" % (it["id"], it.get("from") or "")
-        else:
-            head = "### %s -- %s" % (it["id"], ("about page %d" % it["page"])
-                                     if it.get("page") else "in words")
-        out += [head, ""]
-        crop = ledger._crop_path(note_path, it)
-        if crop:
-            out += ["The ink, cropped: `%s`" % os.path.relpath(crop, root)
-                    .replace(os.sep, "/"), ""]
-        if it["kind"] == "reopened":
-            out += ["Not done yet, because: %s" % (it.get("why") or ""), ""]
-            if it.get("previous"):
-                out += ["Last answered: %s" % it["previous"], ""]
-        if it.get("text"):
-            out += [it["text"], ""]
-    return out
-
-
-def hand_over(repo, keys):
-    """Record the marks under these keys as delivered. `write_note`'s `keys`,
-    once the round they went with has been asked for."""
-    _handed_over(repo, [{"key": k} for k in keys or [] if isinstance(k, str)])
-
-
-def _settle(repo, doc):
-    """Validate the rounds' answers where the wipe runs; a failure goes to the
-    board's log, because an unheard failure is a silent round."""
-    from . import ledger                              # local: avoids a cycle
-
-    try:
-        ledger.settle(repo, doc)
-    except Exception as exc:                                 # noqa: BLE001
-        import sys
-        print("ledger: could not settle %s: %s" % (doc.get("id"), exc),
-              file=sys.stderr)
 
 
 def _current_writeup(repo, subject):
@@ -1247,8 +692,6 @@ def _current_writeup(repo, subject):
 
 def status(repo):
     """What the library page draws, and nothing more."""
-    from . import ledger                              # local: avoids a cycle
-
     root = repo.root
     base = getattr(repo, "atlas", None) or subjects.root()
     try:
@@ -1272,52 +715,24 @@ def status(repo):
             if same:
                 current_id = doc["id"]
                 break
-    from ..lesson import notes as lesson_notes        # local: avoids a cycle
-    from ..server.routes import writing               # local: avoids a cycle
     try:
         index = marked_pages(repo)
     except Exception:                                        # noqa: BLE001
         index = {}
-    try:
-        sent = lesson_notes.load_notes_sent(repo)
-    except Exception:                                        # noqa: BLE001
-        sent = {}
-    buried = None
     for doc in found:
         doc["current"] = bool(current_id) and doc["id"] == current_id
         doc["iso"] = (time.strftime("%Y-%m-%d", time.localtime(doc["at"]))
                       if doc["at"] else "")
-        _settle(repo, doc)
-        # What the rounds asked, and how much is still open.
+        # How much ink is on it, so the row can say it has been marked up.
+        pages = strokes = 0
         try:
-            doc["ledger"] = ledger.summary(root, doc)
+            for ident in mark_idents(root, doc):
+                for _page, n in (index.get(ident) or {}).items():
+                    pages += 1
+                    strokes += n
         except Exception:                                    # noqa: BLE001
-            doc["ledger"] = None
-        # Spent ink goes first, so the counts below are of what remains.
-        went = []
-        try:
-            went = wipe_delivered(repo, doc, sent)
-            for key in went:
-                sent.pop(key, None)
-                got = writing.ann_doc_page(key)
-                if got and got[0] in index:
-                    index[got[0]].pop(got[1], None)
-        except Exception:                                    # noqa: BLE001
-            pass
-        # Ink on it, so the page can say marks go with the note.
-        try:
-            ink = marks(repo, doc, index=index)
-        except Exception:                                    # noqa: BLE001
-            ink = []
-        doc["marks"] = {"pages": len(ink),
-                        "strokes": sum(m["strokes"] for m in ink)}
-        # What was taken off, read after the wipe, so an open reader drops it.
-        try:
-            if buried is None or went:
-                buried = buried_all(repo)
-            doc["wiped"] = wiped(repo, doc, buried)
-        except Exception:                                    # noqa: BLE001
-            doc["wiped"] = {}
+            pages = strokes = 0
+        doc["marks"] = {"pages": pages, "strokes": strokes}
     # The current write-up sorts first, so the page's own card is the top row.
     if current_id:
         found = ([d for d in found if d["id"] == current_id]

@@ -2880,10 +2880,9 @@ function act(label, cls, fn) {
 /* ------------------------------------------------------ reading it, in place */
 /* THE ONE READER, `reader.js`, built over everything by this page. The pages
    are pictures from `/view/<kind>` (`tutorboard/course/paper.py` says why).
-   The board's own tools on its bar: save a copy, and the last round. The pen,
-   the pinch, the marked copy and every ink save are the reader's: each save
-   goes through `inkkeep.js`, owed and retried. A send (`sendNotes`) is not a
-   save. */
+   The board's own tool on its bar: save a copy. The pen, the pinch, the
+   marked copy and every ink save are the reader's: each save goes through
+   `inkkeep.js`, owed and retried. A send (`sendNotes`) is not a save. */
 var paperOpen = null;          /* the kind on the glass, or null */
 var paperName = "";
 /* THE SUBJECT THE DOCUMENT ON THE GLASS IS IN, when it is not this board's:
@@ -2929,12 +2928,8 @@ function readerTool(id, label, title, cls) {
 }
 
 var paperTools = {
-  /* ITS LAST ROUND OF FEEDBACK, read as pairs in the library reader. */
-  round: readerTool("reader-round", "",
-                    "the last round's notes beside what was done, in the library"),
   get: readerTool("reader-get", "save a copy", "this PDF, to keep", "pushed-get")
 };
-paperTools.round.hidden = true;
 
 var reader = window.Reader ? window.Reader.mount({
   keeper: keeper,
@@ -2943,7 +2938,7 @@ var reader = window.Reader ? window.Reader.mount({
     var doc = path === "/annotate/burn" || path.indexOf("/marked/doc/") === 0;
     return BASE + (doc ? inSubject(path, paperSubject) : path);
   },
-  tools: [paperTools.round, paperTools.get]
+  tools: [paperTools.get]
 }) : null;
 
 /* A DOCUMENT THIS COURSE POINTS AT, rather than one it built: `readKind` with
@@ -2964,7 +2959,6 @@ function readKind(kind, label, then) {
   paperTools.get.hidden = !have;
   paperTools.get.textContent = "save a copy";
   paperTools.get.disabled = false;
-  paperTools.round.hidden = true;
   /* The document is on the glass before `/view` answers: say so now, so a
      resume has it even if the pictures never arrive. */
   markSeen(true);
@@ -3008,7 +3002,6 @@ function readKind(kind, label, then) {
       }
     },
     drawn: function (got) {
-      paintPaperRound(kind);
       if (!paperName) paperName = (got && got.name) || "";
       /* The address bar now names this document, so a link to it can be
          copied off the glass. */
@@ -3040,7 +3033,6 @@ function readKind(kind, label, then) {
       paperOpen = null;
       paperName = "";
       paperSubject = "";
-      paperTools.round.hidden = true;
       remember();                  /* and the address stops naming the document */
       markSeen(true);
     }
@@ -3087,31 +3079,6 @@ function paperFailed(kind, got) {
       window.open(paperUrl(kind), "_blank", "noopener");
     }));
   }
-}
-
-/* ITS ROUND, ONE TAP AWAY IN THE LIBRARY. The pairs -- what was written beside
-   what was done -- live in the library reader (`ledger.js`); a second panel of
-   them here would be a second ledger on the glass. So a document with rounds
-   says where its last one stands, and the chip opens it there. */
-function paintPaperRound(kind) {
-  var b = paperTools.round;
-  b.hidden = true;
-  /* A document in another subject has its rounds in that one's library. */
-  if (kind.indexOf("doc/") !== 0 || paperSubject) return;
-  api("/library/ledger/" + encodeURIComponent(paperIdent(kind)),
-        { credentials: "same-origin" })
-    .then(function (r) { return r.json(); })
-    .then(function (got) {
-      var r = got && got.ok && got.rounds && got.rounds[0];
-      if (!r || paperOpen !== kind) return;
-      b.textContent = "Round " + r.round + (!r.landed ? " · revising"
-        : r.done ? " done" : " · " + r.open + " open") + " → read in the library";
-      b.onclick = function () {
-        window.location.href = BASE + "/library?doc=" + encodeURIComponent(got.document);
-      };
-      b.hidden = false;
-    })
-    .catch(function () { /* no rounds to point at */ });
 }
 
 /* Shut. The reader saves what is owed first and lets the pictures go. */

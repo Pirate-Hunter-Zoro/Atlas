@@ -229,29 +229,6 @@ def _kept(base, subject, sid):
     return kept
 
 
-def _settle(base, subject, sid):
-    """Write out every feedback round on the artifacts listing this session
-    -- the note's `## What was changed`, the round's `after` copy -- which
-    the library otherwise writes only when it is next read. The rounds stay
-    on disk, out of End's commit. A failure costs that round's account,
-    never End."""
-    from . import artifacts                              # local: artifacts imports this
-    from .course import library
-    root = os.path.join(base, subject)
-    repo = course_repo.sessionless(root, base)
-    try:
-        # By directory, not id: a `docs/<slug>/` artifact whose slug a walked
-        # document already took has another id in the library.
-        rels = set(a["rel"] for a in artifacts.for_session(root, sid))
-        # Uncached: End must not leave the library a stale listing to serve.
-        docs = [d for d in library._documents(os.path.realpath(root))
-                if d.get("artifact") in rels] if rels else []
-    except Exception:                                        # noqa: BLE001
-        return
-    for doc in docs:
-        library._settle(repo, doc)
-
-
 def _remember_push(where, ok, workspace, said):
     """Write `<session>/push.json`, the record the board's banner paints, even
     when End committed nothing: a stale success must never outlive a failure."""
@@ -272,13 +249,13 @@ def _remember_push(where, ok, workspace, said):
 
 def end(sid, base=None, now=None):
     """End session `sid`: set `ended`, then commit the bound subject's
-    TUTOR.md and every artifact listing the session (`_kept`), its feedback
-    settled on disk first (`_settle`), and push (`gitops.push(board=True)`: main
-    only, and not past a commit of the owner's), recording the outcome in the
-    session's `push.json` for the board's banner. `(record, ok,
-    said)`: `ok` is the commit's; a push that failed is in `said`. Ending
-    again keeps the time and retries the commit and the push. Every path writes
-    `push.json`, so a failed End never leaves the last success to paint."""
+    TUTOR.md and every artifact listing the session (`_kept`), and push
+    (`gitops.push(board=True)`: main only, and not past a commit of the
+    owner's), recording the outcome in the session's `push.json` for the
+    board's banner. `(record, ok, said)`: `ok` is the commit's; a push that
+    failed is in `said`. Ending again keeps the time and retries the commit
+    and the push. Every path writes `push.json`, so a failed End never leaves
+    the last success to paint."""
     base = base or subjects.root()
     where = _need(sid, base)
     rec = get(sid, base)
@@ -297,7 +274,6 @@ def end(sid, base=None, now=None):
     keep = []
     if os.path.isfile(os.path.join(base, subject, "TUTOR.md")):
         keep.append("%s/TUTOR.md" % subject)
-    _settle(base, subject, rec["id"])
     keep += _kept(base, subject, rec["id"])
     if not keep:
         said = "ended; nothing of %s to commit" % subject

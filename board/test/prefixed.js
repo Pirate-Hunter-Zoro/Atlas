@@ -197,12 +197,10 @@ function strays(asked, prefix) {
   const LIB = { ok: true, subject: 'courses/Galois-Theory', workspace: 'Galois-Theory',
                 documents: [{ id: 'hw1', dir: 'homework', stem: 'hw1', title: 'Homework 1',
                               kind: 'paper', formats: ['pdf', 'tex'], pages: 1, pdf: true,
-                              iso: '2026-10-01', notes: [] }] };
+                              iso: '2026-10-01' }] };
   const libAnswer = (url) => {
     if (/library\.json/.test(url)) return json(LIB);
-    if (/library\/stamp/.test(url)) return json({ ok: true, documents: {} });
     if (/library\/view\//.test(url)) return json({ ok: true, pages: ['/paper/hw1-1.png'], ink: {} });
-    if (/library\/ledger\//.test(url)) return json({ ok: false });
     return null;
   };
   const lib = page('library.html', 'https://board.test/s/A/library', libAnswer);
@@ -243,7 +241,7 @@ function strays(asked, prefix) {
   // is allowed only for the cross-subject routes the server answers unprefixed.
   const CROSS = /^\/(atlas\.json|sw\.js|subjects\.json|subjects\/new|subject\/delete|session\/delete|sessions\.json|client-error)\b/;
   for (const f of ['board.js', 'slate.js', 'slate-core.js', 'inkkeep.js', 'shot.js',
-                   'library.js', 'ledger.js']) {
+                   'library.js']) {
     const src = fs.readFileSync(path.join(WEB, f), 'utf8');
     const bare = [];
     const re = /(?:[^.\w]|^)(?:fetch|EventSource)\(\s*"(\/[^"]*)"/g;

@@ -315,24 +315,11 @@ DRIVE = {
     ("POST", "/export/shot", "saving"): ("session", [("/export/shot", {"pages": ["AA=="]}, OK)]),
     # library
     ("GET", "/library.json", "library"): ("subject", [("/library.json", None, OK)]),
-    ("GET", "/library/stamp", "library"): ("subject", [("/library/stamp", None, OK)]),
     ("GET", "/library/view/", "library"): ("subject", [("/library/view/{doc}", None, OK)]),
     ("GET", "/library/turnin/", "library"): ("subject", [
         ("/library/turnin/{doc}", None, OK)]),
     ("GET", "/library/download/", "library"): ("subject", [
         ("/library/download/nope", None, (404,))]),
-    ("GET", "/library/note/", "library"): ("subject", [
-        ("/library/note/{doc}/nope", None, (404,))]),
-    ("GET", "/library/ledger/", "library"): ("subject", [("/library/ledger/{doc}", None, OK)]),
-    ("GET", "/library/evidence/", "library"): ("subject", [
-        ("/library/evidence/{doc}/a/b", None, (404,))]),
-    ("POST", "/library/ledger/preview", "library"): ("subject", [
-        ("/library/ledger/preview", {"document": "{doc}", "text": "fix {mark}"}, OK)]),
-    ("POST", "/library/ledger/state", "library"): ("subject", [
-        ("/library/ledger/state", {"document": "{doc}", "note": "n", "id": "1",
-                                   "state": "done"}, None)]),
-    ("POST", "/library/feedback", "library"): ("subject", [
-        ("/library/feedback", {"document": "{doc}", "text": "fix {mark}"}, OK)]),
     ("POST", "/doc/delete", "library"): ("subject", [
         ("/doc/delete", {"id": "nope"}, (404,))]),
     ("GET", "/materials.json", "library"): ("subject", [("/materials.json", None, OK)]),
@@ -680,40 +667,6 @@ check("and reads that subject's document ink, which comes with the pages",
 # ---------------------------------------------------------------------------
 # 2b. an ask of a subject's tutor lands in that subject's newest open session
 # ---------------------------------------------------------------------------
-def inbox(where):
-    try:
-        with open(os.path.join(where, "inbox", "messages.jsonl"), encoding="utf-8") as fh:
-            return fh.read()
-    except OSError:
-        return ""
-
-
-def landed(method, path, body):
-    """`(status, reply, {session dir: inbox lines it gained})`."""
-    every = [sessions.path(r["id"], atlas) for r in sessions.all(atlas)]
-    before = dict((d, inbox(d)) for d in every)
-    status, reply = ask(method, path, body)
-    grew = {}
-    for r in sessions.all(atlas):
-        d = sessions.path(r["id"], atlas)
-        new = inbox(d)[len(before.get(d, "")):]
-        if new:
-            grew[d] = new
-    return status, reply, grew
-
-
-def only(grew, where, word):
-    return list(grew) == [where] and word in grew[where]
-
-
-status, _, grew = landed("POST", "/library/feedback?subject=" + SUBJECT["A"],
-                         {"document": DOC["A"], "text": "a library note"})
-check("library feedback from the library page lands in the newest open session on "
-      "its subject, and nowhere else", status == 200 and only(grew, SECOND, "[revise]"))
-status, _, grew = landed("POST", "/s/%s/library/feedback" % SID["B"],
-                         {"document": DOC["B"], "text": "a note from B's board"})
-check("library feedback from a session's own board lands in that session",
-      status == 200 and only(grew, DIR["B"], "[revise]"))
 # An unbound session keeps document ink in its own annotations.
 loose = sessions.new("unbound", base=atlas, now=1.7e9 + 6)
 before = snapshot()
@@ -730,7 +683,7 @@ check("an unbound session's document ink stays in the session",
 for path in ("/", "/sw.js", "/manifest.webmanifest", "/static/board.js", "/health",
              "/sessions.json", "/subjects.json", "/notices.json", "/library",
              "/library.json?subject=courses/Alpha",
-             "/library/stamp?subject=courses/Beta", "/paper/abcdef12-1.png"):
+             "/paper/abcdef12-1.png"):
     named = path.split("subject=", 1)[1] + os.sep if "subject=" in path else None
     before = snapshot()
     status, reply = ask("GET", path)
@@ -776,10 +729,15 @@ check("a session that does not exist is 404",
       ask("GET", "/s/20990101-000000/board.json")[0] == 404
       and ask("GET", "/s/../board.json")[0] == 404)
 for path in ("/library/results.json", "/library/table/x", "/result/x",
-             "/doc/stage2-walk/1.png"):
+             "/doc/stage2-walk/1.png", "/library/stamp", "/library/note/x/y",
+             "/library/ledger/x", "/library/evidence/x/a/b", "/library/feedback"):
     check("removed GET %s is 404 unprefixed and in a session" % path,
           ask("GET", path)[0] == 404
           and ask("GET", "/s/%s%s" % (SID["A"], path))[0] == 404)
+for path in ("/library/feedback", "/library/ledger/preview", "/library/ledger/state"):
+    check("removed POST %s is 404 unprefixed and in a session" % path,
+          ask("POST", path, {})[0] == 404
+          and ask("POST", "/s/%s%s" % (SID["A"], path), {})[0] == 404)
 check("nothing is written into a sessionless Repo's session",
       not [w for w in snapshot() if w.startswith(NONE)])
 

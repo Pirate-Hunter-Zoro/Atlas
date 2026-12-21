@@ -695,52 +695,6 @@ function png(id) {
   try { return out.toDataURL("image/png"); } catch (e) { return ""; }
 }
 
-/* The ink OVER WHAT IT WAS DRAWN ON, for a page of a document.
-
-   `png` is the ink alone, cropped, because on a card the tutor already has the
-   words. A slide is a picture the tutor does not have in front of it, and a
-   ring with nothing under it says nothing about what it rings. So this draws
-   the page image first, at its native resolution, and the ink over it in the
-   colours it was drawn in -- the whole page, widened to take in any mark that
-   strays past its edge. `img` is the page's own <img>, already loaded. */
-function pictureOver(id, img) {
-  var src = nodeFor(id);
-  if (!src || !img || !img.naturalWidth) return "";
-  var live = src.querySelector("canvas." + LAYER);
-  if (!live || !live._w) return "";
-  var strokes = (store[id] || []).filter(function (s) {
-    return s.p && s.p.length >= 2;
-  });
-  if (!strokes.length) return "";
-  var r = src.getBoundingClientRect(), ir = img.getBoundingClientRect();
-  if (!ir.width || !ir.height) return "";
-  /* The image in the layer's own coordinates: the layer's origin is the
-     node's, pushed out by its padding. */
-  var ix = (live._pl || 0) + ir.left - r.left, iy = (live._pt || 0) + ir.top - r.top;
-  var box = { x0: ix, y0: iy, x1: ix + ir.width, y1: iy + ir.height };
-  strokes.forEach(function (s) { box = grow(box, bboxOf(s, live)); });
-  var all = boxOf(live);
-  var x0 = Math.max(all.x0, Math.floor(box.x0 - 6)), y0 = Math.max(all.y0, Math.floor(box.y0 - 6));
-  var x1 = Math.min(all.x1, Math.ceil(box.x1 + 6)), y1 = Math.min(all.y1, Math.ceil(box.y1 + 6));
-  if (x1 <= x0 || y1 <= y0) return "";
-  var k = Math.min(2.5, Math.max(1, img.naturalWidth / ir.width));
-  var out = document.createElement("canvas");
-  out.width = Math.round((x1 - x0) * k);
-  out.height = Math.round((y1 - y0) * k);
-  var ctx = out.getContext("2d");
-  if (!ctx) return "";
-  ctx.fillStyle = "#ffffff";
-  ctx.fillRect(0, 0, out.width, out.height);
-  ctx.setTransform(k, 0, 0, k, -x0 * k, -y0 * k);
-  try { ctx.drawImage(img, ix, iy, ir.width, ir.height); } catch (e) { return ""; }
-  ctx.lineCap = "round";
-  ctx.lineJoin = "round";
-  strokes.forEach(function (s) {
-    paint(ctx, s, pathOf(s, live), s.c || pen.colour, 1.4, live);
-  });
-  try { return out.toDataURL("image/png"); } catch (e) { return ""; }
-}
-
 /* Undo has to cover erasing and clearing too, not just strokes, or the eraser is
    a one-way door over the tutor's own words.
 
@@ -1194,9 +1148,9 @@ function follow() {
    `user-select: none`, and iOS is happy to keep extending it. So refuse the
    gesture outright while annotating, and drop anything already selected as the
    pen goes down. A text field is the exception: placing the caret in a note
-   typed with the pen still on is a selection too, and refusing it left the
-   library's note box with no way to fix a word. So is a panel marked
-   `data-no-ink`, which is never drawn on. */
+   typed with the pen still on is a selection too, and refusing it left a
+   text box with no way to fix a word. So is a panel marked `data-no-ink`,
+   which is never drawn on. */
 var FIELD = "input, textarea, select, [contenteditable], [data-no-ink]";
 function noSelect(ev) {
   var t = ev.target && ev.target.nodeType === 1 ? ev.target
@@ -1633,12 +1587,11 @@ function penWatch() {
 }
 
 /* A control is not a place to draw, and the pen has to be able to press one.
-   Nor is a panel marked `data-no-ink` (the library's note and round panels):
-   the Pencil has to scroll its list and select in it while the pen is on.
-   This listener is on the document, and a `preventDefault` on `touchstart`
-   also suppresses the synthetic click, so the refusal stops at the edge of
-   any control (the board's and the slate's tools alike). A button has no
-   scroll of its own to refuse. */
+   Nor is a panel marked `data-no-ink`: the Pencil has to scroll it and
+   select in it while the pen is on. This listener is on the document, and a
+   `preventDefault` on `touchstart` also suppresses the synthetic click, so
+   the refusal stops at the edge of any control (the board's and the slate's
+   tools alike). A button has no scroll of its own to refuse. */
 function onControl(ev) {
   var t = ev && ev.target;
   if (!t || !t.closest) return false;
@@ -2308,30 +2261,6 @@ window.Annotate = {
     handed[id] = false;
     draw(nodeFor(id));
     onChange();
-  },
-  /* One page's ink over the page itself, for a note about a document. */
-  picture: function (id, img) { return pictureOver(id, img); },
-  /* Take off one key's strokes that `gone` says the server already took off
-     (`library.wiped`), keeping the rest, and save what is left. Out of the
-     undo history too, as `drop` does. Returns how many went. */
-  shed: function (id, gone) {
-    var list = store[id];
-    if (!list || !list.length || typeof gone !== "function") return 0;
-    var left = list.filter(function (s) { return !gone(saved(s)); });
-    if (left.length === list.length) return 0;
-    if (pick && pick.id === id) pick = null;
-    store[id] = left;
-    delete asLoaded[id];
-    dirty[id] = true;
-    handed[id] = false;
-    var keep = function (snap) { return snap.id !== id; };
-    var p = past.filter(keep), f = future.filter(keep);
-    past.length = 0; Array.prototype.push.apply(past, p);
-    future.length = 0; Array.prototype.push.apply(future, f);
-    var node = nodeFor(id);
-    if (node) draw(node);
-    onChange();
-    return list.length - left.length;
   },
   payload: function (id, send) {
     /* The picture only when it is actually going to the tutor: encoding a PNG

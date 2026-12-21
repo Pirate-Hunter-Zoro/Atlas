@@ -41,8 +41,7 @@ body.annotating .lib-page img {
   -webkit-user-select: none; user-select: none;
   -webkit-user-drag: none; -webkit-touch-callout: none;
 }
-/* The one line in the reader that is owed to a reader: a turn running on this
-   document, and ink that was drawn on a version with a different page count. */
+/* The line in the reader that says ink was drawn on another build. */
 .reader-said {
   margin: 0; padding: .45rem 1rem;
   font-size: .78rem; line-height: 1.45; color: var(--ink-2);

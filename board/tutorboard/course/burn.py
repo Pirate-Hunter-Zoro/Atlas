@@ -761,8 +761,7 @@ def burn_library(repo, ident, mode="new", dpi=BURN_DPI):
             "pages": len(built), "marks": n_marks - lost,
             "dropped": past,
             "drawn": older["when"] if older else "",
-            "detail": ("Kept as %s%s.%s The ink stays on the page and still "
-                       "goes with the next note."
+            "detail": ("Kept as %s%s.%s The ink stays on the page."
                        % (name, (", on the %s build it was drawn on"
                                  % older["when"]) if older else "", said))}
 

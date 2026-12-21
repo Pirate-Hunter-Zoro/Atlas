@@ -796,8 +796,8 @@ function gesture(target, name) {
 
   /* ---- the library reader, which the map's documents region opens ------- */
   {
-    /* The library's own markup, so the bar and its buttons and the note
-       panel above the reader are the real ones; only the pinch is loaded. */
+    /* The library's own markup, so the bar and its buttons are the real
+       ones; only the pinch is loaded. */
     const lib = new JSDOM(fs.readFileSync(path.join(WEB, 'library.html'), 'utf8'),
       { runScripts: 'outside-only', pretendToBeVisual: true, virtualConsole: vc });
     const w = lib.window;
@@ -858,33 +858,22 @@ function gesture(target, name) {
     /* The bar is nearly all buttons: a second finger on one is refused like
        any other, and a tap there still clicks it, once. */
     z.set(1);
-    const say = ld.getElementById('reader-say');
+    const penBtn = ld.getElementById('reader-pen');
     let clicks = 0;
-    w.addEventListener('click', (e) => { if (e.target === say) clicks++; }, true);
+    w.addEventListener('click', (e) => { if (e.target === penBtn) clicks++; }, true);
     t('touchstart', [[100, 300, 1]], undefined, sc, { changed: [1] });
-    const c2 = t('touchstart', [[100, 300, 1], [400, 40, 2]], undefined, say, { changed: [2] });
-    t('touchend', [[100, 300, 1]], undefined, say, { changed: [2] });
+    const c2 = t('touchstart', [[100, 300, 1], [400, 40, 2]], undefined, penBtn, { changed: [2] });
+    t('touchend', [[100, 300, 1]], undefined, penBtn, { changed: [2] });
     t('touchend', [], undefined, sc, { changed: [1] });
     t('touchstart', [[100, 300, 1]], undefined, sc, { changed: [1] });
-    const c3 = t('touchstart', [[100, 300, 1], [400, 40, 2]], undefined, say, { changed: [2] });
-    t('touchmove', [[175, 235, 1], [325, 105, 2]], undefined, say);
-    t('touchend', [], undefined, say, { changed: [1, 2] });
+    const c3 = t('touchstart', [[100, 300, 1], [400, 40, 2]], undefined, penBtn, { changed: [2] });
+    t('touchmove', [[175, 235, 1], [325, 105, 2]], undefined, penBtn);
+    t('touchend', [], undefined, penBtn, { changed: [1, 2] });
     c2.defaultPrevented && c3.defaultPrevented && clicks === 1 && Number(lz()) < 0.6
       ? ok('a second finger on a #reader-bar button is refused; a tap there clicks once, a pinch from it does not')
       : fail('a #reader-bar button beside a thumb: refused ' + c2.defaultPrevented + '/'
              + c3.defaultPrevented + ', clicks ' + clicks + ', --zoom=' + lz());
 
-    /* The note panel sits over the reader: two fingers in its box scroll it. */
-    z.set(1);
-    const note = ld.getElementById('note-text');
-    const n1 = t('touchstart', [[100, 300], [160, 300]], undefined, note);
-    const n2 = t('touchmove', [[100, 240], [160, 240]], undefined, note);
-    const n3 = t('touchmove', [[40, 240], [220, 240]], 3, note);
-    t('touchend', [], undefined, note);
-    !n1.defaultPrevented && !n2.defaultPrevented && n3.defaultPrevented && lz() === '1'
-      ? ok('two fingers in the note panel over the reader scroll it and zoom nothing, theirs or Safari\'s')
-      : fail('the note panel over the reader: start ' + n1.defaultPrevented + ', scroll '
-             + n2.defaultPrevented + ', spread ' + n3.defaultPrevented + ', --zoom=' + lz());
   }
 
   /* ---- the library page: its strips, a page zoom, and the record ------- */
@@ -973,20 +962,20 @@ function gesture(target, name) {
         : fail('a pinch back out wrote ' + said + ' more page-zoom entries');
     }
     obliged();
-    const note = ld.getElementById('note-text');
-    ld.getElementById('note').hidden = false;
-    note.focus();
+    const field = ld.createElement('input');
+    ld.body.appendChild(field);
+    field.focus();
     vv.scale = 1.4;
     vv.dispatchEvent(new w.Event('resize'));
-    const typing = !clamped() && ld.activeElement === note;
-    note.blur();
+    const typing = !clamped() && ld.activeElement === field;
+    field.blur();
     await sleep(5);
     typing && clamped()
       ? ok('a field being typed in keeps Safari\'s zoom until it lets go, and then the page is reset')
       : fail('a focused field: kept its zoom and focus ' + typing + ', reset after the blur '
              + clamped());
     obliged();
-    ld.getElementById('note').hidden = true;
+    field.remove();
 
     /* WHERE SAFARI IGNORES THE CLAMP, a gesture on the magnified page is
        Safari's own, so its pinch out is a way back; at 100% it is the reader's. */
@@ -1025,7 +1014,7 @@ function gesture(target, name) {
 
     /* THE STRIPS UNDER THE BAR ARE THE READER'S: a second finger on one is
        cancelled at its touchstart and pinches the document. */
-    for (const id of ['reader-said', 'reader-copy', 'reader-rebuilt']) {
+    for (const id of ['reader-copy', 'reader-rebuilt']) {
       const strip = ld.getElementById(id);
       strip.hidden = false;
       z.set(1);
@@ -1045,7 +1034,7 @@ function gesture(target, name) {
     z.set(1);
     redraws = 0;
     commits = 0;
-    const btn = ld.getElementById('reader-say');
+    const btn = ld.getElementById('reader-pen');
     let clicks = 0;
     w.addEventListener('click', (e) => { if (e.target === btn) clicks++; }, true);
     t('touchstart', [[100, 300, 1]], sc, { changed: [1] });
