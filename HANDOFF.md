@@ -44,9 +44,121 @@ Rules that hold throughout:
 - **Python is standard library only. The web client is plain JavaScript.** External tools arrive
   through Homebrew or a subject's declared toolchain, never at board run time.
 
+## The purge (do these first)
+
+Each item is one workflow chain: re-inventory against the tree, implement in
+`~/Developer/Atlas-wt/<item>`, run `python3 board/test/run.py`, review adversarially, merge, and
+delete the item in the same commit. Done-when is the owner's check. The audit found these
+features built but unused: no `feedback/` round exists, no `*-marked.pdf`, no `export.json`, no
+handover turn, no canvas transcription, and no `/result/` or `/doc/` card image in the only
+session's 190 turns. Remove code, routes, UI, tests and docs together; leave the working
+features named in each Done-when alone.
+
+1. **Remove the results gallery ("What it has produced").**
+   - Delete `projects/Go-Algorithms/docs/` (the ignored `writeup-.../writeup.pdf` left after
+     commit 9272f66d removed the tracked project write-up). Keep
+     `courses/Probability/results/hw06/rpt.png`: `hw06.tex` and `hw06-formal.tex` include it.
+   - Remove the whole results feature: `#res` and `#shown` in `web/library.html`, their JS and
+     CSS, `GET /library/results.json`, `GET /library/table/*`, `GET /result/*`, `library.py`'s
+     results walk and functions, `state.load_results`, the `results` keys in `hub.subject_info`
+     and the hub payload, `sense.results_sense`, `cards.embed_result_ids` / card `/result/`
+     rewriting, and the results tests. Delete `test/showing.py` where it only covers this.
+   - Update `README.md`, `board/README.md`, `TEACHING.md` and `.gitignore` wording about
+     `results/` (a course's tracked figure asset stays; there is no results viewer).
+   - Done when opening `projects/Go-Algorithms` shows no results section, `/library/results.json`
+     and `/result/...` answer 404, `courses/Probability/homework/hw06` still builds, and the
+     suite is green.
+
+2. **Remove slides and pages in cards, and the library's project oddities.**
+   - Remove `sense.reading_sense`, `state.load_reading`, `library.drawer_status`, the
+     `/doc/<id>/<page>.png` route and card image handling for `/doc/`; keep `library.readable`,
+     `drawer_pages` and `/view/doc/` working so the reader still opens uploads, materials and
+     write-ups. Remove `library.drawer` only if nothing still needs it.
+   - Remove the `(top level)` directory heading in `library.js`: root documents list first
+     with no heading. A project has no write-up: the library never lists anything under
+     `projects/*/docs`.
+   - Remove `TEACHING.md`'s "Showing a page or a figure" section and the matching brief text;
+     update documentation and tests (trim `test/showing.py`, `library.*` cases).
+   - Done when a card can embed neither `/result/` nor `/doc/` pages, the Go-Algorithms library
+     shows no write-up and no `(top level)` heading, the reader still opens a material, an
+     upload and a write-up, and the suite is green.
+
+3. **Remove document feedback rounds, the ledger and revision turns.**
+   - Delete `tutorboard/course/ledger.py`, `web/ledger.js`, `web/ledger.css`, all
+     `/library/ledger*`, `/library/feedback`, `/library/note/*`, `/library/evidence/*` and
+     `/library/stamp` routes that exist only for rounds, `board round`, `REVISE_SENSE`,
+     `prompts/revise.md`, the runner's revise routing, `library.py`'s notes/rounds/wiping
+     functions and `sessions` round settling. Remove the library reader's "say what's wrong",
+     "notes", round chips/pips and flight/poll code.
+   - Keep the reader, its pen and document ink (existing `.ink/` files and `reader.js` save and
+     draw paths), and keep the write-up's two PDFs and the library's document rows/delete.
+   - Update `README.md` (drop the `feedback/` row and ledger prose), `board/README.md`,
+     `TEACHING.md`, `.gitignore`, `test/feedback.js`, `test/revising.py`, `test/library.py`,
+     `test/library.js` and `test/link.js` cases.
+   - Done when no feedback/round/ledger route or UI remains, a document still opens and keeps
+     ink, `board round` is gone, and the suite is green.
+
+4. **Remove the lesson screenshot export.**
+   - Remove `POST /export/shot`, `tutorboard/course/screenshot.py`, `web/shot.js` (and its
+     `sw.js` allowlist entry), the menu's "export this lesson" button and `doExport`, the
+     banner's export branch, `state.load_export`, the hub's `export`, and `export.json` from
+     `paths.py`; delete `test/shot.js` and `test/shot.py`.
+   - Keep `#btn-export-hw` / `POST /hw/build` and `doExportHomework` (that compiles the
+     write-up), and keep `Slate.forPaper` / `test/export.js` where sent PNGs still use it.
+   - Update `board/README.md` and `test/chrome.js` / `link.js` expectations.
+   - Done when no lesson-export route, button or state remains, the write-up compile still
+     works from the menu, and the suite is green.
+
+5. **Remove marked-copy PDF burning.**
+   - Remove `POST /annotate/burn`, `/library/marked/*`, `/marked/*`, the reader's "keep a
+     marked copy" button and its burn plumbing in `reader.js`, `board.js`, `inkkeep.js`
+     (`POST /annotate/burn` URLs), and the marked-copy half of `burn.py`; keep `burn.canvas_pdf`
+     for a canvas's PDF.
+   - Remove the `-marked` ignore rules if nothing writes them, and update `README.md`,
+     `TEACHING.md`, `board/README.md`, `test/burn.py` (trim to canvas PDF) and the routing
+     tests.
+   - Done when the reader still opens a document and keeps its ink, a canvas PDF still saves,
+     and no marked-copy route or button exists.
+
+6. **Remove canvas transcription.**
+   - Remove "End and transcribe" from `slate.html`/`slate.js`, the `transcribe` option from
+     `POST /end` and `session.json`, the `notes.md` prompt and `runner` notes-up path, and
+     `board writeup new --md` if nothing else uses it. Keep the canvas itself: pages filed on
+     bind, `notes.md` with image lines, Save to, Give to the tutor, and End's keep/unfiled
+     choices.
+   - Update `README.md`, `board/README.md`, `TEACHING.md`, `test/canvas.py`, the suites that
+     assert canvas End/transcribe behavior, and `bin/board` help.
+   - Done when a canvas ends by keeping its pages or staying unfiled, a tutor turn on a given
+     canvas still works, existing canvas docs still open, and the suite is green.
+
+7. **Remove the handover tap.**
+   - Remove `POST /handover` and `_handover`, the "you do this step" control in `board.js`,
+     `handover_sense` / the `handover` signal / `SIGNAL_SENSE` entry and the runner/turn
+     handling. Keep the Done tab, mode switching and doing turns.
+   - Update `TEACHING.md` (the one-step-handed-over paragraph and doing-turn mention),
+     `board/README.md`, `test/asking.py`, `test/handover.js`, `test/link.js`, `test/mode.py`
+     and `test/teaching.py`.
+   - Done when no handover route, UI or signal exists and the suite is green.
+
+8. **Sweep stale references and finish the cull.**
+   - Grep the tracked tree for `What it has produced`, `top level`, `library/results`,
+     `/result/`, `feedback`, `ledger`, `Say what's wrong`, `marked`, `/annotate/burn`,
+     `export/shot`, `TutorShot`, `export.json`, `transcribe`, `notes.md`, `handover`, and
+     `Showing a page`; remove every leftover in code, tests and docs.
+   - Confirm `README.md`'s layout table, `board/README.md`'s Artifacts/documents, Reader,
+     Canvas and Export sections, and `TEACHING.md` describe only what remains.
+   - Done when `python3 board/test/run.py` is green, `truthful.py` and `teaching.py` pass, and
+     no removed feature is still promised in the docs.
+
 ## Owner decisions
 
 - **Atlas stays public.**
+- **A write-up is a course's.** Projects carry no write-up, no LaTeX and no PDF, and the
+  library shows no write-up for a project.
+- **No research displays.** Results galleries, slides or figures in cards, document feedback
+  rounds, lesson screenshot exports, marked-copy PDFs, canvas transcription and the handover
+  tap are gone. Only the lesson board, course write-ups, the reader's ink, the canvas, the
+  textbook index, coding sessions and the machine upkeep stay.
 - **Git and sync.**
   - TUTOR.md stays tracked; it commits with End, with real work, or on the
     board's own save, never by a tutor turn alone.
@@ -61,8 +173,8 @@ Rules that hold throughout:
   product is offline first and iPad first, uses SRD 5.1 plus the owner's homebrew, and replaces
   the physical materials of a D&D table.
 - **A blank canvas.** Home opens a canvas to write on with no tutor, for notes at a lecture. It
-  saves to Random lessons, any subject or nowhere, and goes to a tutor at any time (item 12).
-  Handing it over wakes one tutor turn.
+  saves to Random lessons, any subject or nowhere, and goes to a tutor at any time. Handing it
+  over wakes one tutor turn.
 - **Defaults:**
   - Home's "Annotate a PDF" preselects Random lessons.
   - A finished textbook ingest wakes one tutor turn.
@@ -112,20 +224,17 @@ These are built but not yet used for real. Strike each one after an evening on t
   - The session header: subject chip, teach and do, Make, End.
   - Teach and do persist until switched, and a do turn runs `board check`.
 - **Documents:**
-  - One course write-up all the way round: build, read, ink, "Say what's wrong", revise.
-  - A round as pairs: tap the chip, a row and a pip, and mark pairs fine or not fixed.
+  - One course write-up all the way round: build, read, ink.
   - Pinch-zoom on a write-up in the reader. Safari's page zoom never starts, ink stays on its
     words, and one finger scrolls a zoomed page sideways.
-  - A canvas's "End and transcribe": each page's text lands under its image in the filed
-    notes.md, as plain Markdown.
   - A canvas shows no Send and no Live, and the menu's "this page as PNG" and "PDF" each save.
   - "Give to the tutor" from a canvas's Continue row and from its Past row.
   - A canvas at a lecture: "New canvas" in one tap, three pages with the tutor still
     listening, "Save to" Random lessons mid-canvas, "Give to the tutor" days later bringing one
     card that reads all three pages, the PDF in the share sheet, and "End, keep the pages"
     leaving them in the library with no turn.
-  - Annotate from Files, from a URL and from `board open`; "Keep a marked copy"; and the copy
-    following the PDF into the chosen subject.
+  - Annotate from Files, from a URL and from `board open`; and the copy following the PDF into
+    the chosen subject.
   - Sending selected annotations.
   - A code excerpt with `path#L`, opening the read-only source viewer.
   - The ink clipboard across pages: copy on the board, then in annotate, then paste on the
@@ -162,7 +271,7 @@ These are built but not yet used for real. Strike each one after an evening on t
 
 Each item's open tasks live in its subject's TUTOR.md.
 
-1. **Probability and Math Explorations homework**, with items 10 and 11 taking the friction out.
-2. **The Colibri course** (`courses/Colibri`): the lesson from card 0048, and its write-up
-   rounds.
-3. **Longtable:** First roll in Rust, then The sheet and The table.
+1. **Probability:** final-exam review across queueing and reliability, then past homeworks.
+2. **Math Explorations:** finish chapter 08 (24(e), 25, then Problems 26–31).
+3. **Go-Algorithms:** dynamic-array tests, then the next topic.
+4. **Longtable:** First roll in Rust, then The sheet and The table.
