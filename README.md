@@ -56,12 +56,12 @@ Inside a subject:
 | `docs/<slug>/` | an artifact: `doc.json` plus its source | yes |
 | `**/feedback/<stem>-<date>-v<n>*` | a document's feedback rounds, read from disk by `ledger.py` | no |
 | `materials/`, `.ink/` | uploaded and third-party files, and ink on documents | no |
-| `results/`, `.env` | job output, and a machine's secrets | no |
+| `projects/*/results/`, `.env` | a project's job output, and a machine's secrets | no |
 
 Textbooks, lecture slides, assignment handouts, `materials/` and session uploads are ignored.
-Worked solutions, write-ups and the owner's handwritten answers are tracked. A course write-up
-builds two PDFs -- an accessible reading copy and a formal turn-in copy -- and the board serves
-both.
+Worked solutions, write-ups and the owner's handwritten answers are tracked. A course's tracked
+figure assets under `results/` stay tracked. A course write-up builds two PDFs -- an accessible
+reading copy and a formal turn-in copy -- and the board serves both.
 
 ## The one Mac
 

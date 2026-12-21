@@ -5,11 +5,6 @@ correction to a course write-up never interrupts somebody mid-proof. A note
 lands beside its document and wakes a turn that is not the lesson's.
 
     GET  /library.json              everything `course/library.py` found
-    GET  /library/results.json      everything this workspace PRODUCED, grouped
-                                    by the directory it came out of -- or a
-                                    sentence saying why there is nothing
-    GET  /library/table/<id>        one table, read back as rows or as text,
-                                    because a page cannot open a file
     GET  /library/stamp             one hash of where every document is and
                                     when it last changed, cheap enough to ask
                                     every few seconds
@@ -95,20 +90,6 @@ def get(h, repo, path):
         except Exception as exc:                             # noqa: BLE001
             # A 500 would paint "the board is not answering" over a walk fault.
             return h.send_json({"ok": False, "error": str(exc)})
-
-    # Its own fetch: a different tree and walk from `/library.json`.
-    if path == "/library/results.json":
-        try:
-            return h.send_json(library.browse_results(repo))
-        except Exception as exc:                             # noqa: BLE001
-            # As for `/library/stamp`.
-            return h.send_json({"ok": False, "error": str(exc)})
-
-    # One table read back as rows, because a downloaded CSV is lost on an iPad.
-    # An id, never a path (`library.result_table`).
-    if path.startswith("/library/table/"):
-        got = library.result_table(repo.root, unquote(path[len("/library/table/"):]))
-        return h.send_json(got, status=200 if got.get("ok") else 404)
 
     # A marked copy as an attachment for Files; id and name matched on disk
     # (`burn.marked_file`).

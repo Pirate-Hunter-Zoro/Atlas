@@ -426,35 +426,6 @@ def _holds_heard(live):
         return False
 
 
-def results_sense(repo):
-    """The figures this workspace made, named, with how to put one on a card."""
-    try:
-        found = library.figures(repo.root)
-    except Exception:                                        # noqa: BLE001
-        return ""
-    if not found:
-        return ""
-    named = "; ".join(
-        "%s%s (%s)" % (f["name"], " in " + f["where"] if f["where"] else "",
-                       f["id"])
-        for f in found[:6])
-    return (
-        "THIS WORKSPACE'S OWN FIGURES CAN GO ON THE BOARD, and you may put one "
-        "in a card: write a markdown image whose source is /result/<id> -- for "
-        "example ![the overlap](/result/%s) -- and that figure appears in the "
-        "lesson. The most recently written ones are: %s. ANY OTHER FIGURE "
-        "under this workspace's results can go in a card by its path relative "
-        "to the workspace root instead of an id -- for example "
-        "![the sweep](/result/results/some_dir/some_figure.png) -- and the board "
-        "turns the path into the id. When you are asked to display a figure, "
-        "find it, open it, and put it in the card; show it again in a later "
-        "card whenever the question is about it. These are the "
-        "pipeline's output, not yours: show one to ask about what it shows, "
-        "and say what you are looking at UNDER it. Never show a figure you "
-        "have not opened and read yourself, and never let one stand in place of "
-        "the question. One figure per card at most. " % (found[0]["id"], named))
-
-
 def skip_sense(repo):
     """What a skip means, by kind of sitting.
 
@@ -613,7 +584,6 @@ def _session_sense(repo):
     how += doing
     how += TRACE_SENSE
     how += reading_sense(repo)
-    how += results_sense(repo)
     how += speech_sense(repo)
 
     if hw_set:

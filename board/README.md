@@ -321,8 +321,8 @@ existing tree gets a `doc.json` written in place, so its ids hold.
   line, and what breaks is posted to `/client-error`.
 - **Board** (`/s/<id>/board`): the session header (subject chip, mode, End), the cards, the
   answer box, the slate. **Slate** (`/s/<id>/slate`) is the full-page writing surface.
-- **Library** (`/library?subject=<id>`): every document and result of a subject, the reader,
-  feedback and delete.
+- **Library** (`/library?subject=<id>`): every document of a subject, the reader, feedback
+  and delete.
 - **Addresses** (`web/address.js`) have one grammar: `#/s/<session>`, then `/card/<nnnn>`,
   `/doc/<ident>[/p<n>]` or `/slate/<nnnn>`. Nothing else parses as an address.
 - **`sw.js`** caches an allowlist of shell files, fonts and KaTeX, and nothing else, because

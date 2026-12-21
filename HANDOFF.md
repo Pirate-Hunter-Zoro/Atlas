@@ -54,21 +54,6 @@ handover turn, no canvas transcription, and no `/result/` or `/doc/` card image 
 session's 190 turns. Remove code, routes, UI, tests and docs together; leave the working
 features named in each Done-when alone.
 
-1. **Remove the results gallery ("What it has produced").**
-   - Delete `projects/Go-Algorithms/docs/` (the ignored `writeup-.../writeup.pdf` left after
-     commit 9272f66d removed the tracked project write-up). Keep
-     `courses/Probability/results/hw06/rpt.png`: `hw06.tex` and `hw06-formal.tex` include it.
-   - Remove the whole results feature: `#res` and `#shown` in `web/library.html`, their JS and
-     CSS, `GET /library/results.json`, `GET /library/table/*`, `GET /result/*`, `library.py`'s
-     results walk and functions, `state.load_results`, the `results` keys in `hub.subject_info`
-     and the hub payload, `sense.results_sense`, `cards.embed_result_ids` / card `/result/`
-     rewriting, and the results tests. Delete `test/showing.py` where it only covers this.
-   - Update `README.md`, `board/README.md`, `TEACHING.md` and `.gitignore` wording about
-     `results/` (a course's tracked figure asset stays; there is no results viewer).
-   - Done when opening `projects/Go-Algorithms` shows no results section, `/library/results.json`
-     and `/result/...` answer 404, `courses/Probability/homework/hw06` still builds, and the
-     suite is green.
-
 2. **Remove slides and pages in cards, and the library's project oddities.**
    - Remove `sense.reading_sense`, `state.load_reading`, `library.drawer_status`, the
      `/doc/<id>/<page>.png` route and card image handling for `/doc/`; keep `library.readable`,

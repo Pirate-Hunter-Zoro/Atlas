@@ -62,8 +62,6 @@ UNPREFIXED = (
     # library
     ("GET", "/library.json", "subject"),
     ("GET", "/library/stamp", "subject"),
-    ("GET", "/library/results.json", "subject"),
-    ("GET", "/library/table/*", "subject"),
     ("GET", "/library/view/*", "subject"),
     ("GET", "/library/turnin/*", "subject"),
     ("GET", "/library/download/*", "subject"),
@@ -79,7 +77,6 @@ UNPREFIXED = (
     ("GET", "/textbook.json", "subject"),
     ("POST", "/material/delete", "subject"),
     # pages
-    ("GET", "/result/*", "subject"),
     ("GET", "/source/*", "subject?"),
     # machines
     ("GET", "/sync.json", "atlas"),

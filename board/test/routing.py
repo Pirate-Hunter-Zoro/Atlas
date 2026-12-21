@@ -123,11 +123,6 @@ for who, rel in list(SUBJECT.items()) + [("G", LONE)] + [("P", PROJECT)]:
             {"title": "notes " + MARK[who], "source": DOC[who] + ".md",
              "sessions": [], "asked_at": "2026-10-01 10:00:00"}))
         write(os.path.join(d, DOC[who] + ".md"), "# Notes\n\n%s\n" % MARK[who])
-        # One figure and one table at the same path in each, so one id names
-        # both and only the session decides which is served.
-        write(os.path.join(atlas, rel, "figures", "plot.png"),
-              "\x89PNG" + MARK[who] * 100)
-        write(os.path.join(atlas, rel, "figures", "t.csv"), "a,b\n1,%s\n" % MARK[who])
         # One tracked source file at the same path in each, for /source/.
         write(os.path.join(atlas, rel, "src", "tool.py"),
               "# %s\n" % MARK[who] + "def tool(x):\n    return x\n" * 12)
@@ -138,12 +133,6 @@ write(os.path.join(atlas, ".gitignore"), "/sessions/\n**/.ink/\n")
 subprocess.run(GIT + ["-C", atlas, "add", "-A"], check=True)
 subprocess.run(GIT + ["-C", atlas, "commit", "-q", "-m", "projects/Beta: the fixture"],
                check=True)
-
-# The figure's and the table's ids, the same in both subjects.
-from tutorboard.course import library                         # noqa: E402
-_found = library.result_index(os.path.join(atlas, SUBJECT["A"]))
-FIG = [k for k, v in _found.items() if v["rel"] == "figures/plot.png"][0]
-TABLE = [k for k, v in _found.items() if v["rel"] == "figures/t.csv"][0]
 
 SID = {}
 DIR = {}
@@ -327,10 +316,6 @@ DRIVE = {
     # library
     ("GET", "/library.json", "library"): ("subject", [("/library.json", None, OK)]),
     ("GET", "/library/stamp", "library"): ("subject", [("/library/stamp", None, OK)]),
-    ("GET", "/library/results.json", "library"): ("subject", [
-        ("/library/results.json", None, OK)]),
-    ("GET", "/library/table/", "library"): ("subject", [("/library/table/{table}", None, OK),
-                                                        ("/library/table/nope", None, (404,))]),
     ("GET", "/library/view/", "library"): ("subject", [("/library/view/{doc}", None, OK)]),
     ("GET", "/library/turnin/", "library"): ("subject", [
         ("/library/turnin/{doc}", None, OK)]),
@@ -369,8 +354,6 @@ DRIVE = {
     ("GET", "/answers/", "pages"): ("session", [("/answers/own.png", None, OK)]),
     ("GET", "/uploads/", "pages"): ("session", [("/uploads/own.png", None, OK)]),
     ("GET", "/figure/", "pages"): ("session", [("/figure/abc123.svg", None, OK)]),
-    ("GET", "/result/", "pages"): ("subject", [("/result/{fig}", None, OK),
-                                              ("/result/nope", None, (404,))]),
     # The Atlas root has no `src/tool.py` of its own, so with no subject it is 404.
     ("GET", "/source/", "pages"): ("subject?", [("/source/src/tool.py", None, OK, OK, (404,)),
                                                ("/source/nope.py", None, (404,))]),
@@ -430,12 +413,11 @@ DRIVE = {
 
 
 def fill(value, who):
-    """`value` with `{mark}`, `{doc}`, `{fig}` and `{table}` made `who`'s."""
+    """`value` with `{mark}` and `{doc}` made `who`'s."""
     if callable(value):
         return value(who)
     if isinstance(value, str):
-        return (value.replace("{mark}", MARK[who]).replace("{doc}", DOC[who])
-                .replace("{fig}", FIG).replace("{table}", TABLE))
+        return value.replace("{mark}", MARK[who]).replace("{doc}", DOC[who])
     if isinstance(value, list):
         return [fill(v, who) for v in value]
     if isinstance(value, dict):
@@ -663,15 +645,6 @@ for who in ("A", "B"):
     check("an upload in %s lands in its uploads/" % who,
           any(n.endswith("hand-in.txt") for n in os.listdir(os.path.join(sdir, "uploads"))))
 
-# One id, two subjects: the session, or ?subject=, decides whose file it is.
-for who in ("A", "B"):
-    _, own = ask("GET", "/s/%s/result/%s" % (SID[who], FIG))
-    _, named = ask("GET", "/result/%s?subject=%s" % (FIG, SUBJECT[who]))
-    _, table = ask("GET", "/library/table/%s?subject=%s" % (TABLE, SUBJECT[who]))
-    check("/result/<id> in %s serves %s's figure, and ?subject= names it too"
-          % (who, who), MARK[who].encode("utf-8") in own
-          and MARK[who].encode("utf-8") in named and MARK[who].encode("utf-8") in table)
-
 # Document ink saved outside a session: the named subject's .ink/, or the
 # Atlas root's with none named.
 before = snapshot()
@@ -803,6 +776,10 @@ check("POST /sessions/new opens an unbound session in teach, and touches no othe
 check("a session that does not exist is 404",
       ask("GET", "/s/20990101-000000/board.json")[0] == 404
       and ask("GET", "/s/../board.json")[0] == 404)
+for path in ("/library/results.json", "/library/table/x", "/result/x"):
+    check("removed GET %s is 404 unprefixed and in a session" % path,
+          ask("GET", path)[0] == 404
+          and ask("GET", "/s/%s%s" % (SID["A"], path))[0] == 404)
 check("nothing is written into a sessionless Repo's session",
       not [w for w in snapshot() if w.startswith(NONE)])
 

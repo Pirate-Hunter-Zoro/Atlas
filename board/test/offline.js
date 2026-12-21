@@ -132,7 +132,7 @@ function ask(handlers, url, init) {
 
   //    Only pages: a session's data is the network's, untouched.
   for (const p of ['/s/X/board.json', '/s/X/events', '/s/X/slate/state',
-                   '/s/X/result/r1', '/s/X/board']) {
+                   '/s/X/board']) {
     ({ handlers } = scope({ '/static/board.html': new Response('stale') }));
     res = ask(handlers, base + p);
     res === undefined

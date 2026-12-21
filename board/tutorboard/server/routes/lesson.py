@@ -7,7 +7,7 @@ session's Repo and nothing else (`handler.UNPREFIXED` lists none of them).
     GET  /events              session   the payload stream
     GET  /board.json          session   the payload, once
     GET  /cards?before=<n>    session   the 40 cards below card n, and their ink
-    GET  /subject.json        session   the subject's sets and results
+    GET  /subject.json        session   the subject's sets
     POST /mode                session   teach or do, from now on
     POST /bind                session   bind the session to a subject, from its chip
     POST /problem             session   the write-up's problem on their screen

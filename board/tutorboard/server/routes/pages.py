@@ -1,4 +1,4 @@
-"""Files: the app shell, the fonts, a compiled figure, a result, a photograph.
+"""Files: the app shell, the fonts, a compiled figure, a photograph.
 
 Everything here is bytes off disk, and everything a person handed in is
 served with the headers that stop a browser executing it.
@@ -7,8 +7,6 @@ WHERE EACH IS SERVED (`handler.UNPREFIXED` is the table that serves them):
 
     shell     unprefixed, the same for everybody, and under `/s/<id>/` too:
               GET /manifest.webmanifest  /sw.js  /static/*
-    subject   under `/s/<id>/` for the session's subject, or unprefixed with
-              `?subject=<id>` (the library page): GET /result/<id>
     session   under `/s/<id>/` only: GET /figure/<digest>.svg|.png  /uploads/<name>
               /answers/<name>
     subject?  under `/s/<id>/`, or unprefixed with `?subject=<id>` or over the
@@ -26,7 +24,7 @@ import urllib.parse
 from . import NOT_MINE
 from .. import multipart
 from ... import gitops, paths
-from ...course import library, walk
+from ...course import walk
 
 
 # The service worker's VERSION is a hash of its shell (every SHELL file plus
@@ -120,18 +118,6 @@ def get(h, repo, path):
         ext = ".png" if name.endswith(".png") else ".svg"
         digest = name[:-len(ext)] if name.endswith(ext) else name
         return h.send_file(os.path.join(repo.tikz, digest + ext), cache=True)
-
-    if path.startswith("/result/"):
-        # A pipeline's figure, by id: `library.find_result` is the whole check,
-        # since a browser's name is never joined onto a directory.
-        ident = path[len("/result/"):]
-        if not re.match(r"^[a-z0-9-]{1,80}$", ident):
-            return h.send_bytes(b"not found", "text/plain", status=404)
-        target, _name = library.find_result(repo.root, ident)
-        if not target:
-            return h.send_bytes(b"not found", "text/plain", status=404)
-        # Not cached: jobs rewrite figures under the same name (sw.js agrees).
-        return h.send_file(target)
 
     if path.startswith("/uploads/"):
         name = multipart.safe_filename(path[len("/uploads/"):])

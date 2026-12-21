@@ -4,7 +4,7 @@
 // the library each find their prefix in the address and send every session
 // request under it: `api()` in board.js, the slate's URLs as options, the
 // library's `libUrl`. Static assets stay absolute, and a URL the server or the
-// tutor wrote (`![x](/result/r1)`, `/answers/...`, a document's pages) is put
+// tutor wrote (`![x](/answers/r1)`, `/answers/...`, a document's pages) is put
 // under the prefix where it is shown.
 //
 // jsdom loads each page at a session URL and records every request it makes.
@@ -108,7 +108,7 @@ function strays(asked, prefix) {
     : fail('the stream is ' + JSON.stringify(board.asked.filter((r) => r.init.stream)));
 
   const now = Date.now() / 1000;
-  const BODY = 'Here is the figure.\n\n![x](/result/r1)\n\n'
+  const BODY = 'Here is the figure.\n\n![x](/answers/r1)\n\n'
     + 'The [deck](/doc/d1/1.png), the [paper](https://example.org/p), '
     + 'a [page](/slate/page-0001.png) and ![icon](/static/icon-192.png).';
   if (es && es.onmessage) {
@@ -127,9 +127,9 @@ function strays(asked, prefix) {
 
   const card = bdoc.querySelector('[data-card="0001"]');
   const img = card && card.querySelector('img.card-img[alt="x"]');
-  img && img.getAttribute('src') === '/s/A/result/r1'
-    ? ok('![x](/result/r1) renders /s/A/result/r1')
-    : fail('the result image is ' + (img ? img.getAttribute('src') : 'missing'));
+  img && img.getAttribute('src') === '/s/A/answers/r1'
+    ? ok('![x](/answers/r1) renders /s/A/answers/r1')
+    : fail('the answers image is ' + (img ? img.getAttribute('src') : 'missing'));
   const link = (text) => Array.prototype.find.call(card ? card.querySelectorAll('a') : [],
                                                    (a) => a.textContent === text);
   (link('deck') || {}).getAttribute && link('deck').getAttribute('href') === '/s/A/doc/d1/1.png'
@@ -201,7 +201,6 @@ function strays(asked, prefix) {
   const libAnswer = (url) => {
     if (/library\.json/.test(url)) return json(LIB);
     if (/library\/stamp/.test(url)) return json({ ok: true, documents: {} });
-    if (/library\/results\.json/.test(url)) return json({ ok: true, results: [] });
     if (/library\/view\//.test(url)) return json({ ok: true, pages: ['/doc/hw1/1.png'], ink: {} });
     if (/library\/ledger\//.test(url)) return json({ ok: false });
     return null;

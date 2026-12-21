@@ -6,8 +6,9 @@ WINDOW cards and their ink, the turns, the unread count, the slate, the
 drafts, the agent, the write-up's status, the problem on their screen and
 the subject's macros; and one
 shared key, `sync`, the Mac's sync health. What the subject holds -- its
-problem sets and results -- is `GET /subject.json`
-(`subject_info`), fetched when the board opens and when the drawer does. Older cards are `GET /cards?before=<n>` (`older_cards`).
+problem sets -- is `GET /subject.json` (`subject_info`), fetched when the
+board opens and when the drawer does. Older cards are
+`GET /cards?before=<n>` (`older_cards`).
 
 A push after the first payload is a delta:
 
@@ -26,7 +27,7 @@ import time
 
 from .. import coursemacros, paths
 from .. import sync
-from ..course import config, homework, library
+from ..course import config, homework
 from ..lesson import cards, git, notes, slate, state, turns, uploads
 
 # The payload is rebuilt only when something says it changed: a route's dirty
@@ -270,8 +271,8 @@ def older_cards(repo, worker, before, limit=WINDOW):
 
 def subject_info(repo):
     """`GET /subject.json`: what the subject holds that a board shows, read
-    when asked rather than on every tick. Problem sets and results; and the
-    subject's uncommitted count, which the save badge paints."""
+    when asked rather than on every tick. Problem sets, and the subject's
+    uncommitted count, which the save badge paints."""
     root = repo.root
     try:
         sets = [{"name": x["name"], "rel": x["rel"]} for x in homework.sets(root)][:60]
@@ -280,7 +281,6 @@ def subject_info(repo):
     return {
         "ok": True,
         "sets": sets,
-        "results": _safe(library.figures_status, repo),
         "unsaved": _safe(git.repo_dirty, repo),
     }
 

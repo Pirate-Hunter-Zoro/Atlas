@@ -12,7 +12,6 @@ import re
 import time
 
 from .. import reasoning
-from ..course import library
 from ..server import tikz
 
 
@@ -233,10 +232,6 @@ def _parse(repo, files, jobs, every=None):
             continue
         # An interactive tutor's own file has no `board write` gate.
         rawbody = reasoning.card_body(rawbody)
-        # Path-named figures become ids once, before caching.
-        root = getattr(repo, "root", None)
-        if root:
-            rawbody = library.embed_result_ids(root, rawbody)
         body = extract_tikz(rawbody, jobs, repo)
         cards.append({
             "id": ident,

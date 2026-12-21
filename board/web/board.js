@@ -102,7 +102,7 @@ function atSession(url) {
 
 /* What markdown may link to inside the session: the rest is the web, or a
    static asset, and stays as written. */
-var SESSION_URL = /^\/(result|doc|figure|answers|slate|source)\//;
+var SESSION_URL = /^\/(doc|figure|answers|slate|source)\//;
 function mdUrl(url) { return BASE && SESSION_URL.test(url) ? BASE + url : url; }
 
 /* WHERE A CARD MAY LINK: the web (http, https, mailto), or a path in this
@@ -1007,7 +1007,7 @@ function attrValue(s) {
 
 function inline(s) {
   return s
-    /* `card-img` is what fits it to the card. A result figure is a 300-dpi PNG
+    /* `card-img` is what fits it to the card. A card's picture is a 300-dpi PNG
        two thousand pixels wide, and an <img> with no rule on it is drawn at that
        size, so a graph put on the board ran off the glass. */
     .replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, function (all, alt, src) {
@@ -2143,9 +2143,9 @@ function render(data) {
   seedTextDrafts(data);
   paintNotesSend();
   paintSent();
-  /* The save count and results are the subject's, and arrive from
-     `/subject.json` rather than on this frame; a frame that still carries
-     one (a test) is honoured. */
+  /* The save count is the subject's, and arrives from `/subject.json`
+     rather than on this frame; a frame that still carries one (a test) is
+     honoured. */
   if (data.unsaved !== undefined) paintSave(data.unsaved);
   paintOlder();
   land();

@@ -287,8 +287,8 @@ check('table with math cells', '| root | value |\n|---|---|\n| $\\alpha$ | $\\om
 check('hr', 'a\n\n---\n\nb', ['<hr>']);
 check('blockquote', '> quoted line', ['<blockquote>', 'quoted line']);
 check('a markdown image is fitted to the card',
-  '![the sweep](/result/abc123)',
-  ['<img class="card-img" alt="the sweep" src="/result/abc123">']);
+  '![the sweep](/answers/abc123.png)',
+  ['<img class="card-img" alt="the sweep" src="/answers/abc123.png">']);
 {
   const css = fs.readFileSync(path.replace('board.js', 'board.css'), 'utf8');
   const rule = /\.card-img\s*{([^}]*)}/.exec(css);

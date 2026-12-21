@@ -251,14 +251,6 @@ def load_reading(repo):
         return None
 
 
-def load_results(repo):
-    """The figures this workspace's pipeline made (`course/library.py`)."""
-    try:
-        return library.figures_status(repo)
-    except Exception:                                        # noqa: BLE001
-        return None
-
-
 def load_papers(repo):
     """Which of the two documents exist on disk now, and their names
     (`course/paper.py`): answered from the files on every payload, so the
