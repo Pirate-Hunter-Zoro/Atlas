@@ -50,9 +50,9 @@ def state_of(where):
 
 def doing_now(where, signal=""):
     """Is this turn's product a change rather than a card? True in do mode,
-    and for a handover or unfinished turn whatever the mode, because those need
-    the doing clock."""
-    if signal in ("handover", "unfinished"):
+    and for an unfinished turn whatever the mode, because that needs the doing
+    clock."""
+    if signal == "unfinished":
         return True
     try:
         return config.mode_of(state_of(where)) == "do"

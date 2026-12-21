@@ -103,7 +103,7 @@ for (const f of ['typeface.js', 'macros.js', 'plane-core.js', 'ink-core.js', 'sl
   catch (e) { fail(f + ': ' + e.message); }
 }
 try {
-  // The handover is deliberately not reachable through the DOM any more -- that
+  // The download is deliberately not reachable through the DOM any more -- that
   // was the defect -- so which document it is aimed at and how it names the file
   // have to be asked of the code rather than read off an attribute.
   let src = fs.readFileSync(path.join(WEB, 'board.js'), 'utf8');
@@ -306,6 +306,18 @@ if (es) {
   if (String(order()) === String(['card:0001', 'turn:t0001', 'card:0002']))
     ok('and correcting a card leaves it exactly where it was');
   else fail('a corrected card jumped down the transcript: ' + order());
+
+  // An old card may still carry the control line a proposed thread left. It is
+  // text now: no button, and never a line the renderer loops on.
+  var oldThread = { id: '0004', slug: 'd', kind: 'lesson', title: 'Old thread',
+                    mtime: s0 + 180,
+                    body: 'Rewrote the tasks.\n\n@@THREAD:dims-table:new@@\n\n@@FIGURE:zz@@' };
+  es.onmessage({ data: JSON.stringify(Object.assign({}, b2, { cards: [oldThread] })) });
+  var oldNode = doc.querySelector('.card[data-card="0004"]');
+  if (oldNode && !oldNode.querySelector('.thread-propose, .thread-accept')
+      && /Rewrote the tasks/.test(oldNode.textContent))
+    ok('a card with an old thread line renders, with no button on it');
+  else fail('the old thread line was not rendered as text');
 }
 
 // --- writing on the lesson itself --------------------------------------------
@@ -1498,7 +1510,7 @@ if (es) {
   // READING IT IS PICTURES, BECAUSE A PDF IN A FRAME IS ONE PAGE ON iOS.
   //
   // And because navigating to one in a standalone app is the trap the whole
-  // handover was rewritten to escape. The pages are drawn by the machine that
+  // reader was rewritten to escape. The pages are drawn by the machine that
   // holds the PDF and shown in the one reader (`reader.js`), which this page
   // mounts and can close.
   var boardHtml = fs.readFileSync(path.join(WEB, 'board.html'), 'utf8');
@@ -1537,7 +1549,7 @@ if (es) {
     ? ok('and it is held against the moment that PDF was written')
     : fail('the fetched copy is not tied to a version of the document');
 
-  // AND NOTHING IN THE HANDOVER MAY NAVIGATE THIS WINDOW, at any point in it.
+  // AND NOTHING IN THE DOWNLOAD MAY NAVIGATE THIS WINDOW, at any point in it.
   //
   // This is the defect itself, stated as a rule. Reported from the iPad: "when
   // I try to do the local export on the iPad, it just opens the document up,

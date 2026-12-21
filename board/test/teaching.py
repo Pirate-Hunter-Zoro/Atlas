@@ -288,11 +288,13 @@ try:
               and said.count(MEASURE) == 1)
 
     # The turns that never run `board brief`: their inbox line is the whole of
-    # what they read, so the rule and the measure ride in it, once.
-    line = (sense.handover_sense("0004")
-            + sense.session_sense(repo, doing=True))
-    check("a handed-over step carries the rule and the measure, once each",
-          line.count(RULE) == 1 and line.count(MEASURE) == 1)
+    # what they read, so a do-mode one carries the doing order, the rule and
+    # the measure, once each.
+    state(mode="do")
+    line = sense.session_sense(repo)
+    check("a do-mode inbox line carries the rule and the measure, once each",
+          sense.DOING_SENSE in line and line.count(RULE) == 1
+          and line.count(MEASURE) == 1)
 
     # A teaching session is briefed as a lesson, and a leftover mission
     # record from before the overhaul changes nothing: missions are gone.

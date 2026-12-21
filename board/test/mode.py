@@ -14,16 +14,13 @@ the real `sessions/`.
     nothing, wakes no turn, and appends one transcript turn and one inbox
     line. The next brief carries DO. A second tap writes nothing; a word that
     is not a mode is a 400.
-  * `doing_now` is true in do mode and for a handover signal, and a do turn
-    gets the doing timeout.
+  * `doing_now` is true in do mode, and a do turn gets the doing timeout.
   * `board mode` prints and sets it; `board aim`, `board review`, `board walk`
     and `open --review/--walk/--make/--aim/--kind/--stance` are gone.
-  * /session takes a lecture or a homework sitting only, and /handover is
-    refused in do mode.
+  * /session takes a lecture or a homework sitting only.
   * A chapter still opens as a labelled lecture.
 
-test/asking.py keeps the handover, writeup and map-box checks, and
-test/onthread.py the thread checks, that once sat beside the aim's.
+test/asking.py keeps the map-box checks that once sat beside the aim's.
 """
 
 import json
@@ -172,9 +169,6 @@ try:
     check("doing_now is false in teach, and a teach turn gets the teaching clock",
           not runturn.doing_now(live.root)
           and runturn.turn_timeout(cfg, live.root) == 900)
-    check("doing_now is true for the handover signal in teach",
-          runturn.doing_now(live.root, "handover")
-          and runturn.turn_timeout(cfg, live.root, signal="handover") == 3600)
 
     # ---- POST /mode, over real HTTP ----------------------------------------
     for n in (1, 2, 3):
@@ -249,8 +243,6 @@ try:
     check("a word that is not a mode is refused",
           status == 400 and json.load(open(os.path.join(where, "session.json")))
           .get("mode") == "do")
-    status, body = post("/handover", {"card": "0001"})
-    check("a step cannot be handed over in do mode", status == 400, body)
     status, _ = post("/aim", {"aim": "build"})
     check("POST /aim is gone", status == 404)
     for kind in ("review", "walk", "make"):
@@ -261,9 +253,6 @@ try:
     check("POST /mode teach puts it back",
           status == 200 and body.get("changed") is True
           and config.mode_of(sessions.get(rec["id"], base)) == "teach")
-    status, body = post("/handover", {"card": "0001"})
-    check("and a step can be handed over again in teach",
-          status == 200 and body.get("card") == "0001", body)
 
     # ---- the CLI -----------------------------------------------------------
     code, out = board(["mode"], session=where)

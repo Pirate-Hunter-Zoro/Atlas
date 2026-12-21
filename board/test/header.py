@@ -222,8 +222,7 @@ check("End ends it (%d)" % status, status == 200 and record(SID).get("ended"))
 check("and the stream says ended", until(lambda: any(s.get("ended") for s in stream.states)))
 for path, body in (("/say", {"text": "hello"}), ("/mode", {"mode": "do"}),
                    ("/bind", {"subject": "courses/Linear-Algebra"}),
-                   ("/slate/save", {"page": 1, "w": 10, "h": 10, "strokes": []}),
-                   ("/handover", {"card": "0001"})):
+                   ("/slate/save", {"page": 1, "w": 10, "h": 10, "strokes": []})):
     status, got = ask("POST", "/s/%s%s" % (SID, path), body)
     check("an ended session refuses %s (%d)" % (path, status),
           status == 409 and "read-only" in (got.get("error") or ""))

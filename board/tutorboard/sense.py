@@ -22,11 +22,6 @@ SIGNAL_SENSE = {
             "them on it; carry on with the lesson. If it was a hand-check, treat "
             "that idea as known and go to the next one -- or, if it was the last "
             "one, straight to the exercise, restated in full.",
-    # One step handed over; the session stays in teach (`handover_sense`).
-    "handover": "they do not want to type this one. You write it -- this step "
-                "and no more -- and then carry on coaching. The mode has not "
-                "changed, nothing has been filed away, and you are not a new "
-                "tutor.",
     "done": "their work is ready for you to check.",
     "help": "they are stuck and want help.",
     "confused": "something is not making sense to them.",
@@ -303,30 +298,6 @@ RULE_SENSE = (
 )
 
 
-# A handed-over step is a doing turn inside a teach session. Its one card is
-# a short report with the next step posed under it, never a coach card
-# explaining how the step was done.
-HANDOVER_SENSE = (
-    "THE STEP IS CARD %s, AND IT IS THE ONLY ONE YOU WRITE. Do what that card "
-    "told them to do: write it, run what needs running, and leave the "
-    "repository as that card described. Do not take the step after it, do not "
-    "widen it into the rest of the job, and do not change the mode of this "
-    "session -- they asked for one step, not for the wheel.\n"
-    "THEN ONE CARD, AND IT IS NOT A COACH CARD ABOUT THE STEP YOU JUST DID. A "
-    "card explaining how you did it is a lecture nobody asked for. That card "
-    "is, in this order: three or four lines of REPORT -- what you changed, "
-    "which files, what you ran and what came back -- and then THE NEXT STEP, "
-    "posed the way you were posing them before, naming the calls, the "
-    "arguments and the order in English for them to type. If the step you were "
-    "handed was the last one, say what is left instead of inventing another. "
-)
-
-
-def handover_sense(card):
-    """The inbox line for one step handed over, naming the card it is about."""
-    return HANDOVER_SENSE % card
-
-
 def _sheet_refs(root, sheet):
     """The homework line's ask to resolve a sheet's references through the
     book's index, where the course has one; else ""."""
@@ -441,19 +412,17 @@ def skip_sense(repo):
     return line
 
 
-def session_sense(repo, doing=None):
+def session_sense(repo):
     """What this sitting is, wrapped in the two rules that hold for all.
 
     How it reads comes first, because it governs every card. The work order
-    comes last, because it overrides TEACHING.md's card-first rule. `doing`
-    is the caller's override; pass True or nothing.
+    comes last, because it overrides TEACHING.md's card-first rule.
     """
     st = repo.state()
     said = PLAIN_SENSE + MEASURE_SENSE + _session_sense(repo)
     # Product is a change rather than a card.
-    if doing is None:
-        doing = config.mode_of(st) == "do"
-    return said + (DOING_SENSE + RULE_SENSE if doing else "")
+    return said + (DOING_SENSE + RULE_SENSE
+                   if config.mode_of(st) == "do" else "")
 
 
 def _session_sense(repo):

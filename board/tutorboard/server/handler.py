@@ -84,7 +84,7 @@ UNPREFIXED = (
 # change it is 409; End (a retried commit), /send (sending a lecture ended
 # unbound to its subject, which is filing), /poke, /seen and reads still
 # answer. A coding step reopens it (`sessions.reopen`).
-ENDED_REFUSES = ("/say", "/slate/save", "/text/save", "/handover", "/session",
+ENDED_REFUSES = ("/say", "/slate/save", "/text/save", "/session",
                  "/mode", "/bind", "/problem", "/upload", "/fetch", "/file",
                  "/annotate/save", "/textbook", "/speech/say")
 

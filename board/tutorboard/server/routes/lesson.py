@@ -11,7 +11,6 @@ session's Repo and nothing else (`handler.UNPREFIXED` lists none of them).
     POST /mode                session   teach or do, from now on
     POST /bind                session   bind the session to a subject, from its chip
     POST /problem             session   the write-up's problem on their screen
-    POST /handover            session   one step written for them
     POST /dismiss-finish      session   the end-of-session offer waved off
     POST /session             session   label the sitting: a lecture on a
                                         chapter, or a homework set
@@ -44,7 +43,6 @@ from ... import sessions
 from ... import subjects
 from ... import mode as session_mode
 from ... import sense
-from ...course import config
 from ...lesson import cards
 from ...lesson import inbox
 from ...lesson import state
@@ -223,63 +221,6 @@ def _problem(h, repo):
     return h.send_json({"ok": True, "problem": label, "changed": True})
 
 
-def _card_here(repo, card):
-    """Is `card` the id of a card on this board? Matched against the cards
-    that exist, never made into a path."""
-    if not re.match(r"^\d{4}$", str(card or "")):
-        return False
-    try:
-        names = os.listdir(repo.cards)
-    except OSError:
-        return False
-    for name in names:
-        m = cards.CARD_RE.match(name)
-        if m and m.group(1) == card:
-            return True
-    return False
-
-
-def _handover(h, repo):
-    """`POST /handover`: one step written for them; the session stays in teach.
-
-    A transcript turn naming the card, an inbox line stating a doing turn's
-    sense (the session still says teach), and a queued turn. The card rides
-    in `card`, not `answers`. Refused in do mode.
-    """
-    try:
-        payload = json.loads(h.read_body().decode("utf-8") or "{}")
-    except Exception:
-        return h.send_json({"ok": False, "error": "bad json"}, status=400)
-    card = str(payload.get("card") or "").strip()
-    if not _card_here(repo, card):
-        return h.send_json({"ok": False, "error": "no such card"}, status=404)
-
-    if config.mode_of(repo.state()) != "teach":
-        return h.send_json({"ok": False,
-                            "error": "nothing to hand over; the tutor is "
-                                     "already writing the code"}, status=400)
-
-    tid = turns.next_turn_id(repo)
-    record = {
-        "id": tid, "rev": turns.turn_revision(repo, tid), "kind": "text",
-        "answers": None, "card": card,
-        "t": time.time(),
-        "iso": time.strftime("%Y-%m-%d %H:%M:%S"),
-        "from": "student", "text": "You write this step.",
-        "signal": "handover", "read": False,
-    }
-    turns.write_turn(repo, record)
-    line = ("[handover] " + sense.SIGNAL_SENSE.get("handover", "") + " "
-            + sense.handover_sense(card) + "\n\n"
-            + sense.session_sense(repo, doing=True))
-    with open(repo.messages_path, "a", encoding="utf-8") as fh:
-        fh.write(json.dumps(dict(record, text=line)) + "\n")
-
-    runner.wake(repo)
-    h.hub.worker.dirty.set()
-    return h.send_json({"ok": True, "card": card})
-
-
 def _session(h, repo):
     """`POST /session {session, chapter?, hw?, begin?}`: label the sitting, a
     lecture (optionally on a chapter) or a homework set, both looked up in
@@ -330,9 +271,6 @@ def post(h, repo, path):
 
     if path == "/problem":
         return _problem(h, repo)
-
-    if path == "/handover":
-        return _handover(h, repo)
 
     if path == "/dismiss-finish":
         st = repo.state()

@@ -1741,17 +1741,6 @@ function render(data) {
      that first send is exactly the moment there is nothing to go on. */
   if (reopenedFor && at[reopenedFor] !== undefined) isQuestion[reopenedFor] = true;
 
-  /* ------------------------------------------- one step, handed over */
-  /* THE WAY OUT OF ONE STEP OF COACHING, WITHOUT LEAVING IT: "you do this step".
-     On the newest card only, because that is the step. Offered while the
-     session is in teach, where the student writes the code; in do the tutor
-     already does, and `/handover` refuses it. The session's mode is read as
-     the payload repeats it, `stance_now`, as `doingTurn` reads it. `/handover`
-     names the card and leaves the session as it is (`_handover` in
-     `routes/lesson.py`). */
-  var coaching = (state.stance_now || "teach") !== "do";
-  var thisStep = ordered.length ? ordered[ordered.length - 1].id : "";
-
   /* Whether a written answer already has a board carrying the same ink. Every
      question owns a page and nothing is wiped, so the frozen picture and the
      board are two copies of the same ink, and the board is the answer. The
@@ -2097,7 +2086,6 @@ function render(data) {
   reconcile(els.cards, wanted);
   try {
     paintSuperseded(superseded);
-    paintHandover(coaching ? thisStep : "");
   } finally {
     /* KaTeX walks the DOM it is handed. Handing it the whole lesson every
        frame re-renders mathematics that was already rendered; hand it only
@@ -4127,7 +4115,6 @@ els.home.addEventListener("click", function (e) {
 els.finishLeave.onclick = goLeave;
 
 
-/* ------------------------------------------------- one step, written for them */
 /* The health strip under the bar: the worst line first, all of them in its
    tooltip. Hidden while the sync is well. */
 function paintHealth(h) {
@@ -4139,42 +4126,6 @@ function paintHealth(h) {
     : "";
   els.healthbar.title = lines.join("\n");
   els.healthbar.classList.toggle("down", !!(h && h.down));
-}
-
-/* The tap on the step on offer, the newest card, and on no other. Added to
-   and taken from the card's node as it stands, never part of its key, so the
-   card a new one lands under keeps its typesetting. A tap already made stays
-   as it was painted until the step moves on. */
-function paintHandover(step) {
-  Array.prototype.forEach.call(els.cards.querySelectorAll(".card"), function (node) {
-    var over = node.querySelector(":scope > .hand-over");
-    if (step && node.dataset.card === step) {
-      if (over) return;
-      over = document.createElement("button");
-      over.type = "button";
-      over.className = "hand-over";
-      over.textContent = "you do this step";
-      over.addEventListener("click", function () { handOver(step, over); });
-      node.appendChild(over);
-    } else if (over) {
-      node.removeChild(over);
-    }
-  });
-}
-
-/* One step, written for them, and the session stays in teach. Painted before
-   the answer comes back: the payload that carries it is a poll away, and a
-   control that does nothing for a second is a control somebody taps again. */
-function handOver(card, button) {
-  if (button) {
-    button.disabled = true;
-    button.textContent = "handed over";
-  }
-  api("/handover", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ card: card })
-  }).catch(function () { /* the payload will say what actually happened */ });
 }
 
 /* ------------------------------------------------- where the board is now */
@@ -6102,8 +6053,7 @@ function paintBoards(qids, liveKey) {
    May is still read on this board, and a turn whose whole content was a tap has
    nothing else to render, so the labels stay. */
 var SIGNAL_LABEL = { done: "ready to check", help: "needs help", confused: "confused",
-                     begin: "asked the tutor to begin", skip: "skipped this one",
-                     handover: "handed this step over" };
+                     begin: "asked the tutor to begin", skip: "skipped this one" };
 
 /* The answer block, in every course: write on the card itself (to answer
    about a place in it) or type (to answer in sentences). Both come back as an

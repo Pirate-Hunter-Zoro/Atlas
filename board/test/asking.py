@@ -1,38 +1,20 @@
 #!/usr/bin/env python3
-"""What a session takes without changing its mode.
+"""No sitting is about a box: the map and its boxes are gone.
 
-  * A STEP HANDED OVER (`POST /handover`) is a doing turn inside a teach
-    session: the session is unchanged, the turn is told it is doing, and it
-    gets the doing clock. Refused in do mode.
-  * NO SITTING IS ABOUT A BOX: the map is gone, and a MISSION replaces the
-    sitting rather than wearing it.
-
-The routes are driven over real HTTP: what is guarded is the whole round trip
-and the two things that must NOT happen in it -- the lesson filed away, or the
-tutor replaced.
+  * NO SITTING IS ABOUT A BOX: no sitting is asked which part of the repository
+    it is about, and none is told a boundary.
 """
 
 import json
 import os
-import re
-import socket
 import sys
 import tempfile
-import threading
-import time
-import urllib.error
-import urllib.request
-from http.server import ThreadingHTTPServer
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
-from tutorboard import sense, sessions
+from tutorboard import sense
 from tutorboard.course import repo as course_repo
-from tutorboard.lesson import turns
-from tutorboard.runner import turn as runturn
-from tutorboard.server import handler, hub, tikz
-from tutorboard.runner import service as runner_service  # noqa: E402
 
 fails = []
 
@@ -48,39 +30,11 @@ def check(name, cond):
 fake = tempfile.mkdtemp(prefix="tutor-asking-tree-")
 
 
-def workspace(family, name, cfg=None):
-    where = os.path.join(fake, family, name)
-    os.makedirs(where, exist_ok=True)
-    with open(os.path.join(where, "tutorboard.json"), "w", encoding="utf-8") as fh:
-        json.dump(dict({"name": name}, **(cfg or {})), fh)
-    return where
-
-
-os.environ["TUTORBOARD_COURSES"] = fake
-
-course = workspace("courses", "Probability")
-
-
 def sitting(where, **kw):
     os.makedirs(os.path.join(where, "live"), exist_ok=True)
     with open(os.path.join(where, "live", "state.json"), "w", encoding="utf-8") as fh:
         json.dump(kw, fh)
 
-
-# A STEP HANDED OVER IS A DOING TURN INSIDE A TEACH SESSION, and the session is
-# left in teach on purpose. Only the signal the turn was woken with can say so,
-# and it has to reach the clock as well as the prompt.
-sitting(course, session="lecture")
-check("a teach session's turn is a teaching turn",
-      not runturn.doing_now(course))
-check("but the step it hands over is a doing turn",
-      runturn.doing_now(course, "handover"))
-CLOCK = {"headless_timeout": 900, "doing_timeout": 3600}
-check("so the handed-over step gets a doing turn's clock",
-      runturn.turn_timeout(CLOCK, course) == 900
-      and runturn.turn_timeout(CLOCK, course, signal="handover") == 3600)
-check("and every other signal leaves the clock where it was",
-      runturn.turn_timeout(CLOCK, course, signal="help") == 900)
 
 # ---------------------------------------------------------------------------
 # A MISSION REPLACES THE SITTING; NO SITTING IS ABOUT A BOX
@@ -110,131 +64,8 @@ check("and a legacy state naming a box changes nothing",
       "COMPONENT BOUNDARY" not in sense.session_sense(course_repo.Repo(made, os.path.join(made, "live"))))
 sitting(made, session="lecture")
 
-# ---------------------------------------------------------------------------
-# the route, over real HTTP
-# ---------------------------------------------------------------------------
-tmp = tempfile.mkdtemp(prefix="tutor-asking-")
-with open(os.path.join(tmp, "tutorboard.json"), "w", encoding="utf-8") as fh:
-    json.dump({"name": "Test Course"}, fh)
-repo = course_repo.Repo(tmp, os.path.join(tmp, "live"))
-
-# The two things that must not happen. What is checked is that neither is ASKED
-# for -- a test does not start a daemon, and it must not archive a lesson either.
-replaced = []
-woken = []
-runner_service.wake = lambda r: woken.append(r) or True
-
-worker = tikz.TikzWorker(repo)
-worker.start()
-board = hub.Hub(repo, worker)
-board.payload = json.dumps(board.build())
-
-sock = socket.socket()
-sock.bind(("127.0.0.1", 0))
-port = sock.getsockname()[1]
-sock.close()
-
-httpd = ThreadingHTTPServer(("127.0.0.1", port), handler.Handler)
-httpd.daemon_threads = True
-httpd.repo = repo
-httpd.hub = board
-threading.Thread(target=httpd.serve_forever, daemon=True).start()
-
-BASE = "http://127.0.0.1:%d" % port
-
-
-def post(path, body):
-    req = urllib.request.Request(BASE + path, method="POST",
-                                 data=json.dumps(body).encode("utf-8"),
-                                 headers={"Content-Type": "application/json"})
-    try:
-        with urllib.request.urlopen(req, timeout=30) as r:
-            return r.status, json.loads(r.read().decode("utf-8"))
-    except urllib.error.HTTPError as exc:
-        return exc.code, json.loads(exc.read().decode("utf-8"))
-
-
-try:
-    # Three hours into a teach session, with cards on the board.
-    for n, title in ((1, "lesson"), (2, "lesson"), (3, "lesson")):
-        with open(os.path.join(repo.cards, "000%d-%s.md" % (n, title)), "w",
-                  encoding="utf-8") as fh:
-            fh.write("---\nkind: lesson\n---\nCard %d.\n" % n)
-    with open(repo.state_path, "w", encoding="utf-8") as fh:
-        json.dump({"course": "Test Course", "session": "lecture",
-                   "chapter": "The serve harness", "mode": "teach"}, fh)
-
-    # ----------------------------------------------------------------- one step
-    # THE WAY OUT OF ONE STEP OF COACHING, WITHOUT LEAVING IT: the session
-    # must still be in teach afterwards.
-    turns_before = len(turns.load_turns(repo))
-    woke_before = len(woken)
-
-    status, body = post("/handover", {"card": "0009"})
-    check("a card that is not on the board is a miss, not a path",
-          status == 404 and not body.get("ok"))
-    status, body = post("/handover", {"card": "../../etc/passwd"})
-    check("and neither is anything shaped like a path", status == 404)
-    check("nothing was said to the tutor about either",
-          len(turns.load_turns(repo)) == turns_before)
-
-    status, body = post("/handover", {"card": "0003"})
-    check("the board takes the step",
-          status == 200 and body.get("ok") is True and body.get("card") == "0003")
-    check("THE SESSION IS STILL IN TEACH MODE",
-          repo.state().get("mode") == "teach")
-    check("the lesson is not filed away",
-          not (os.path.isdir(repo.archive) and os.listdir(repo.archive)))
-    check("the cards are all still on the board",
-          len([n for n in os.listdir(repo.cards) if n.endswith(".md")]) == 3)
-    check("the tutor is not replaced", not replaced)
-    check("and nothing else about the sitting moved",
-          repo.state().get("chapter") == "The serve harness"
-          and repo.state().get("session") == "lecture")
-
-    sent = turns.load_turns(repo)[-1]
-    check("their tap is in the transcript as a turn of theirs",
-          sent.get("from") == "student" and sent.get("signal") == "handover")
-    check("and it names the card it handed over", sent.get("card") == "0003")
-    # `answers` means "the student answered that card", which is what gives a
-    # card a writing surface of its own. A step handed over is not an answer.
-    check("without claiming to be an answer to it", not sent.get("answers"))
-
-    with open(repo.messages_path, "r", encoding="utf-8") as fh:
-        lines = [json.loads(l) for l in fh if l.strip()]
-    line = lines[-1].get("text", "")
-    check("the line says what happened", line.startswith("[handover]"))
-    check("it says the step is theirs to write and no more",
-          "CARD 0003" in line and "ONLY ONE YOU WRITE" in line)
-    check("it says the sitting has not changed",
-          "carry on coaching" in line and "not a new tutor" in line)
-    check("it refuses the card that explains how the step was done",
-          "NOT A COACH CARD ABOUT THE STEP YOU JUST DID" in line)
-    check("and asks for the next step under the report", "THE NEXT STEP" in line)
-    # The session says teach, so nothing about the STATE would produce this.
-    check("THE TURN IS TOLD IT IS A DOING TURN, which the sitting does not say",
-          "THIS IS A DOING TURN" in line
-          and "DOING TURN" not in sense.session_sense(repo))
-    check("it still says what this session is",
-          sense.TEACH_SENSE in line)
-    check("it arrives unread, or nothing wakes on it",
-          lines[-1].get("read") is False)
-    check("a turn is woken on it", len(woken) == woke_before + 1)
-
-    # Where the tutor is already writing the code there is nothing to hand over,
-    # and waking a turn to be told so is a model call somebody pays for.
-    post("/mode", {"mode": "do"})
-    status, body = post("/handover", {"card": "0003"})
-    check("a session that already writes the code has nothing to hand over",
-          status == 400 and "already writing" in (body.get("error") or ""))
-    post("/mode", {"mode": "teach"})
-
-finally:
-    httpd.shutdown()
-
-
 print()
 if fails:
     print("%d FAILURES" % len(fails))
     sys.exit(1)
-print("a handed-over step leaves the session's mode alone")
+print("no sitting is about a box")

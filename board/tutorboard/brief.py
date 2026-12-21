@@ -291,10 +291,9 @@ def beside_sense(repo):
     return "\n".join(out)
 
 
-def briefing(repo, sense, chapter=None, doing=None):
+def briefing(repo, sense, chapter=None):
     """The whole cold briefing as one string. `sense` is passed in, not
-    imported (it reaches into the course package). `doing` goes to
-    `sense.session_sense`.
+    imported (it reaches into the course package).
     """
     root = repo.root
     st = repo.state()
@@ -373,7 +372,7 @@ def briefing(repo, sense, chapter=None, doing=None):
                    "whether it passed)" % cfg["check_line"])
 
     out.append("\n--- the method, and what this sitting is ---\n"
-               + sense.session_sense(repo, doing=doing))
+               + sense.session_sense(repo))
 
     if not _unbound(repo):
         said = rules_sense(root)

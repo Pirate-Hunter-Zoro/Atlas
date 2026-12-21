@@ -410,12 +410,6 @@ different function or a toy case, filled in, never their task or the
 snippet a project's `RULES.md` withholds -- one line on what it shows, then
 the one step. Never restate the exercise, narrate the route, or list terms.
 
-**One step can be handed to you.** The tap *you do this step* on a step's card
-wakes a turn carrying `[handover]` and the card's number. It is a doing turn.
-**Do that step and no more**, and leave the mode alone. The card is three or four
-lines of report — what changed, which files, what ran, what it said — and then
-**the next step**, posed as before. Never a card explaining how you did it.
-
 ### A coding session
 
 The owner may write the code in a terminal on this Mac while you
@@ -537,8 +531,8 @@ pass.
 
 ### The order of a doing turn
 
-A **doing turn** is one whose product is a change: do mode, a handed-over step, a
-document. **Its order is the opposite of a teaching turn's**: a card written
+A **doing turn** is one whose product is a change: do mode, a document.
+**Its order is the opposite of a teaching turn's**: a card written
 before the work can only describe an intention.
 
 1. **One sentence, first.** `board write pending` one plain line saying what you

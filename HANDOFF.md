@@ -54,15 +54,6 @@ handover turn, no canvas transcription, and no `/result/` or `/doc/` card image 
 session's 190 turns. Remove code, routes, UI, tests and docs together; leave the working
 features named in each Done-when alone.
 
-7. **Remove the handover tap.**
-   - Remove `POST /handover` and `_handover`, the "you do this step" control in `board.js`,
-     `handover_sense` / the `handover` signal / `SIGNAL_SENSE` entry and the runner/turn
-     handling. Keep the Done tab, mode switching and doing turns.
-   - Update `TEACHING.md` (the one-step-handed-over paragraph and doing-turn mention),
-     `board/README.md`, `test/asking.py`, `test/handover.js`, `test/link.js`, `test/mode.py`
-     and `test/teaching.py`.
-   - Done when no handover route, UI or signal exists and the suite is green.
-
 8. **Sweep stale references and finish the cull.**
    - Grep the tracked tree for `What it has produced`, `top level`, `library/results`,
      `/result/`, `feedback`, `ledger`, `Say what's wrong`, `marked`, `/annotate/burn`,
