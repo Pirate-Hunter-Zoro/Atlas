@@ -100,7 +100,7 @@ try:
     # the difference. Marks autosaved and never handed over went on demanding a
     # decision every time anything else was sent, for ever.
     check("a saved-only mark is recorded as not sent",
-          notes.load_notes_sent(repo).get("0003") is False)
+          notes.card_ink(repo, ["0003"])[1].get("0003") is False)
     check("coordinates are the card's own, not the page's — so a reflow moves "
           "the ink with the words",
           all(0.0 <= v <= 1.0 for v in seen["0003"][0]["p"]))
@@ -141,7 +141,7 @@ try:
     check("frozen, like every other answer — the card can be marked again later",
           "/answers/" in t["png"])
     check("and the card is now recorded as delivered",
-          notes.load_notes_sent(repo).get("0003") is True)
+          notes.card_ink(repo, ["0003"])[1].get("0003") is True)
     check("which the board is told about on the payload",
           board.build().get("notes_sent", {}).get("0003") is True)
 
@@ -149,7 +149,7 @@ try:
     # plain save only ever arrives for a card that has just been drawn on.
     post("/annotate/save", {"card": "0003", "strokes": strokes + strokes, "png": PNG})
     check("marking it again makes it undelivered once more",
-          notes.load_notes_sent(repo).get("0003") is False)
+          notes.card_ink(repo, ["0003"])[1].get("0003") is False)
 
     with open(repo.messages_path, encoding="utf-8") as fh:
         line = json.loads([l for l in fh if l.strip()][-1])

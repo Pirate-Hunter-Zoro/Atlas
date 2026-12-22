@@ -125,7 +125,7 @@ try:
         fh.write("elsewhere\n")
     check("uncommitted lists this workspace's changes, relative to it",
           sorted(lesson_git.uncommitted(ws) or []) == ["fit.py", "kept.py"])
-    check("and can be narrowed to a thread's paths",
+    check("and can be narrowed to given paths",
           lesson_git.uncommitted(ws, ["fit.py"]) == ["fit.py"])
     again = runloop.report_owed(ws, "unfinished", line)
     check("nothing more is woken", again is None)
@@ -150,8 +150,8 @@ try:
     code, path3 = board_write(ws, "Fitting again.\n", "pending", "again")
     runloop.report_owed(ws, "unfinished", line)
     tmeta, tbody = cards.parse_front_matter(open(path3, encoding="utf-8").read())
-    check("the placeholder is replaced by a stopped card naming no thread",
-          tmeta.get("kind") == cards.STOPPED and not tmeta.get("thread"))
+    check("the placeholder is replaced by a stopped card",
+          tmeta.get("kind") == cards.STOPPED)
     check("which lists what is uncommitted in the workspace",
           "`fit.py`" in tbody and "`kept.py`" in tbody)
 finally:

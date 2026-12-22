@@ -301,8 +301,8 @@ existing tree gets a `doc.json` written in place, so its ids hold.
 
 ## The web client
 
-- **Home** (`/`, `web/home.js`): open sessions, New session with New canvas beside it, the
-  Tutor chooser, notices, a search, courses and projects most recently used first (each row
+- **Home** (`/`, `web/home.js`): open sessions, New session with New canvas beside it,
+  notices, a search, courses and projects most recently used first (each row
   can be deleted), the newest ten past sessions (an unbound one can be sent to a subject, a
   canvas given to the tutor), the Annotate a PDF action,
   the sync health, settings. An open session can be hidden from Continue, and shown

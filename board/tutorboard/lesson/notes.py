@@ -85,16 +85,6 @@ def ink_records(repo):
     return out
 
 
-def load_notes_sent(repo):
-    """Which cards' marks have already been handed to the tutor; separate from
-    `load_notes`, whose shape is a contract with `Annotate.load`."""
-    out = {}
-    for rec in ink_records(repo):
-        if rec.get("card"):
-            out[rec["card"]] = bool(rec.get("sent"))
-    return out
-
-
 def load_notes_builds(repo):
     """`{key: {digest, at, pages}}`: the build each library-drawn page's marks
     were drawn on."""

@@ -44,35 +44,13 @@ Rules that hold throughout:
 - **Python is standard library only. The web client is plain JavaScript.** External tools arrive
   through Homebrew or a subject's declared toolchain, never at board run time.
 
-## The purge (do these first)
-
-Each item is one workflow chain: re-inventory against the tree, implement in
-`~/Developer/Atlas-wt/<item>`, run `python3 board/test/run.py`, review adversarially, merge, and
-delete the item in the same commit. Done-when is the owner's check. The audit found these
-features built but unused: no `feedback/` round exists, no `*-marked.pdf`, no `export.json`, no
-handover turn, no canvas transcription, and no `/result/` or `/doc/` card image in the only
-session's 190 turns. Remove code, routes, UI, tests and docs together; leave the working
-features named in each Done-when alone.
-
-8. **Sweep stale references and finish the cull.**
-   - Grep the tracked tree for `What it has produced`, `top level`, `library/results`,
-     `/result/`, `feedback`, `ledger`, `Say what's wrong`, `marked`, `/annotate/burn`,
-     `export/shot`, `TutorShot`, `export.json`, `transcribe`, `notes.md`, `handover`, and
-     `Showing a page`; remove every leftover in code, tests and docs.
-   - Confirm `README.md`'s layout table, `board/README.md`'s Artifacts/documents, Reader,
-     Canvas and Export sections, and `TEACHING.md` describe only what remains.
-   - Done when `python3 board/test/run.py` is green, `truthful.py` and `teaching.py` pass, and
-     no removed feature is still promised in the docs.
-
 ## Owner decisions
 
 - **Atlas stays public.**
 - **A write-up is a course's.** Projects carry no write-up, no LaTeX and no PDF, and the
   library shows no write-up for a project.
-- **No research displays.** Results galleries, slides or figures in cards, document feedback
-  rounds, lesson screenshot exports, marked-copy PDFs, canvas transcription and the handover
-  tap are gone. Only the lesson board, course write-ups, the reader's ink, the canvas, the
-  textbook index, coding sessions and the machine upkeep stay.
+- **No research displays.** Only the lesson board, course write-ups, the reader's ink, the
+  canvas, the textbook index, coding sessions and the machine upkeep stay.
 - **Git and sync.**
   - TUTOR.md stays tracked; it commits with End, with real work, or on the
     board's own save, never by a tutor turn alone.
@@ -87,8 +65,8 @@ features named in each Done-when alone.
   product is offline first and iPad first, uses SRD 5.1 plus the owner's homebrew, and replaces
   the physical materials of a D&D table.
 - **A blank canvas.** Home opens a canvas to write on with no tutor, for notes at a lecture. It
-  saves to Random lessons, any subject or nowhere, and goes to a tutor at any time. Handing it
-  over wakes one tutor turn.
+  saves to Random lessons, any subject or nowhere, and goes to a tutor at any time. Giving it
+  to the tutor wakes one tutor turn.
 - **Defaults:**
   - Home's "Annotate a PDF" preselects Random lessons.
   - A finished textbook ingest wakes one tutor turn.

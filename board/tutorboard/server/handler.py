@@ -173,8 +173,8 @@ class Handler(BaseHTTPRequestHandler):
     QUIET_GET = re.compile(
         r"^/(events|board\.json|courses\.json|health|static/|figure/|"
         r"icon-\d+\.png|apple-touch-icon\.png|manifest\.webmanifest|sw\.js|"
-        r"slate/(page-|state)|answers/|uploads/|notes/|favicon|"
-        r"library/(view/|stamp))")
+        r"slate/(page-|state)|answers/|uploads/|favicon|"
+        r"library/view/)")
 
     def log_request(self, code="-", size="-"):
         try:

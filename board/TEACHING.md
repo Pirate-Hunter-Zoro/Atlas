@@ -85,7 +85,7 @@ the code for somebody who wanted to learn it is the one mistake the next card
 cannot undo. When they say to teach instead, run `board mode teach`.
 
 **In teach mode the method is yours to pick**: a lesson, homework, a test
-review, a walkthrough, coaching, a document, each with a section under [The
+review, a walkthrough, coaching, each with a section under [The
 methods](#the-methods). Say in your card when it changes; **in do mode** the
 work is yours ([Do mode](#do-mode-the-work-is-yours)). **Computation is not
 the exercise**: arithmetic, a product or a number they ask for is yours too,
@@ -531,7 +531,7 @@ pass.
 
 ### The order of a doing turn
 
-A **doing turn** is one whose product is a change: do mode, a document.
+A **doing turn** is one whose product is a change: do mode.
 **Its order is the opposite of a teaching turn's**: a card written
 before the work can only describe an intention.
 

@@ -288,19 +288,16 @@ def is_pending(meta):
     return ((meta or {}).get("kind") or "").lower() == PENDING
 
 
-def stopped_body(changed, thread="", elsewhere=0):
+def stopped_body(changed, elsewhere=0):
     """The card that replaces a placeholder whose turn never reported.
     `changed` is `git status` under the work's paths; `elsewhere` counts other
     uncommitted paths in the workspace."""
     lines = ["The turn stopped without reporting. Here is what changed on disk.", ""]
-    under = (" on `%s`" % thread) if thread else ""
     if changed:
-        lines += ["Uncommitted%s:" % under, ""]
+        lines += ["Uncommitted:", ""]
         lines += ["- `%s`" % name for name in changed[:STOPPED_NAMES]]
         if len(changed) > STOPPED_NAMES:
             lines.append("- and %d more" % (len(changed) - STOPPED_NAMES))
-    elif thread:
-        lines.append("Nothing under `%s`'s paths is uncommitted." % thread)
     else:
         lines.append("Nothing under this work is uncommitted.")
     if elsewhere:
@@ -309,18 +306,15 @@ def stopped_body(changed, thread="", elsewhere=0):
     return "\n".join(lines)
 
 
-def write_stopped(path, changed, thread="", elsewhere=0):
-    """Replace the placeholder at `path` with a `stopped` card (naming
-    `thread` as `stopped_thread`), via `os.replace` so a poll never sees an
-    empty file. True if written."""
-    head = "---\nkind: %s\n%s---\n" % (
-        STOPPED, ("thread: %s\n" % thread) if thread else "")
+def write_stopped(path, changed, elsewhere=0):
+    """Replace the placeholder at `path` with a `stopped` card, via
+    `os.replace` so a poll never sees an empty file. True if written."""
+    head = "---\nkind: %s\n---\n" % STOPPED
     tmp = os.path.join(os.path.dirname(path),
                        ".%s.%d.part" % (os.path.basename(path), os.getpid()))
     try:
         with open(tmp, "w", encoding="utf-8") as fh:
-            fh.write(head + stopped_body(changed, thread,
-                                         elsewhere).rstrip() + "\n")
+            fh.write(head + stopped_body(changed, elsewhere).rstrip() + "\n")
             fh.flush()
             os.fsync(fh.fileno())
         os.replace(tmp, path)
@@ -331,12 +325,3 @@ def write_stopped(path, changed, thread="", elsewhere=0):
             pass
         return False
     return True
-
-
-def stopped_thread(cards_dir):
-    """The thread whose turn stopped without a report, or "", while that card
-    is the newest."""
-    _path, meta = newest(cards_dir)
-    if ((meta or {}).get("kind") or "").lower() != STOPPED:
-        return ""
-    return str(meta.get("thread") or "").strip()

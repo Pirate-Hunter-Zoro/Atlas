@@ -41,7 +41,7 @@
        `PAIR_MS` of the first or the first has not begun a native scroll: a
        thumb landing during a scroll is refused, not turned into a zoom.
      * Anything else with two contacts -- a palm beside a finger, a finger on
-       an overlay (the note panel, `#steer`, `#calc`, the annotation bar) --
+       an overlay (`#calc`, the annotation bar) --
        keeps its touchstart, because a palm resting while one finger scrolls
        is a scroll, and two fingers scrolling a textarea are a scroll. Its
        moves are cancelled once the pair is PINCHING: the gap between the two
@@ -112,7 +112,7 @@ var PINCH_SLOP = 10;
 var PAIR_MS = 200;
 var CONTROL = "button, a, input, select, textarea, label, summary";
 /* Above the reader and not of it: two fingers here are not the reader's. */
-var OVERLAY = "#note, #steer, #calc, .annbar";
+var OVERLAY = "#calc, .annbar";
 /* Safari's page magnification past this is a page zoom to put back. */
 var PAGE_ZOOMED = 1.01;
 

@@ -38,7 +38,7 @@ const fail = (m) => { errors.push(m); console.log('FAIL ' + m); };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const LIBRARY = {
-  workspace: 'research/Speech-Lab',
+  workspace: 'projects/Speech-Lab',
   writeups: 'writeups',
   documents: [
     {
@@ -152,7 +152,7 @@ const named = (title) => rows().filter(
   sent.filter((r) => /library\.json/.test(r.url)).length === 1
     ? ok('the page asks the board what this workspace has written')
     : fail('the list was not fetched once: ' + JSON.stringify(sent.map((r) => r.url)));
-  doc.getElementById('lib-where').textContent === 'research/Speech-Lab'
+  doc.getElementById('lib-where').textContent === 'projects/Speech-Lab'
     ? ok('and says which workspace it is showing')
     : fail('the workspace is not named');
 
@@ -171,8 +171,7 @@ const named = (title) => rows().filter(
   /source has changed/.test(named('Did the Computer Hear It Right?').textContent)
     ? ok('a PDF older than its source is marked stale')
     : fail('nothing says the stale document is stale');
-  !named('Did the Computer Hear It Right?').querySelector('.lib-rounds')
-    && !/round of feedback/.test(named('Did the Computer Hear It Right?').textContent)
+  !/round of feedback/.test(named('Did the Computer Hear It Right?').textContent)
     ? ok('a document shows no round of feedback on its row')
     : fail('the rows of feedback are still shown');
 
@@ -648,7 +647,7 @@ const named = (title) => rows().filter(
    ========================================================================== */
 async function inkFollowsZoom() {
   const ID = 'writeups-zoom-zoom';
-  const LIB = { workspace: 'research/Cohort-Study', writeups: 'writeups', documents: [{
+  const LIB = { workspace: 'projects/Cohort-Study', writeups: 'writeups', documents: [{
     id: ID, dir: 'writeups/zoom', stem: 'zoom', title: 'A paper to zoom',
     kind: 'markdown', formats: ['pdf'], rel: 'writeups/zoom/zoom.pdf',
     pages: 2, pdf: true, stale: false, iso: '2026-09-29',
@@ -707,7 +706,7 @@ async function inkIsKept() {
   const ID = 'writeups-notes-notes';
   const P1 = 'doc/' + ID + '/p1';
   const P2 = 'doc/' + ID + '/p2';
-  const LIB = { workspace: 'research/Cohort-Study', writeups: 'writeups', documents: [{
+  const LIB = { workspace: 'projects/Cohort-Study', writeups: 'writeups', documents: [{
     id: ID, dir: 'writeups/notes', stem: 'notes', title: 'Notes on the cohort',
     kind: 'markdown', formats: ['pdf', 'tex'], rel: 'writeups/notes/notes.pdf',
     pages: 2, pdf: true, stale: false, iso: '2026-09-28',
@@ -945,7 +944,7 @@ async function oldInkLoadsInPlace() {
   const OLD = JSON.parse('{"c":"' + OLD_C + '","w":2,"pg":1,"dir":1,'
                          + '"p":[0.2,0.6,0.5,0.6],"pr":[0.5,0.5]}');
   const HALO = 'rgba(47,125,79,0.22)';
-  const LIB = { workspace: 'research/Cohort-Study', writeups: 'writeups', documents: [{
+  const LIB = { workspace: 'projects/Cohort-Study', writeups: 'writeups', documents: [{
     id: ID, dir: 'writeups/lazy', stem: 'lazy', title: 'A long deck',
     kind: 'article', formats: ['pdf', 'tex'], rel: 'writeups/lazy/lazy.pdf',
     pages: 4, pdf: true, stale: false, iso: '2026-10-01',
