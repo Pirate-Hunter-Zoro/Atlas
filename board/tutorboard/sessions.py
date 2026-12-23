@@ -273,6 +273,14 @@ def end(sid, base=None, now=None):
     if os.path.isfile(os.path.join(base, subject, "TUTOR.md")):
         keep.append("%s/TUTOR.md" % subject)
     keep += _kept(base, subject, rec["id"])
+    if found.get("kind") == "media":
+        # A media subject's tracked store travels with TUTOR.md: its guide and
+        # its progress positions, when either exists in the working tree.
+        for name in ("guide.json", "progress.json"):
+            rel = "%s/%s" % (subject, name)
+            if rel not in keep and os.path.isfile(
+                    os.path.join(base, subject, name)):
+                keep.append(rel)
     if not keep:
         said = "ended; nothing of %s to commit" % subject
         _remember_push(where, True, subject, said)
@@ -405,8 +413,9 @@ def bind(sid, subject, base=None, now=None, force=False):
     where = _need(sid, base)
     found = subjects.find(subject, base) if subject else None
     if not found:
-        raise Refused("no subject %r: name one of courses/<name> or "
-                      "projects/<name>, or make it with --create" % subject)
+        raise Refused("no subject %r: name one of courses/<name>, "
+                      "projects/<name> or media/<name>, or make it with "
+                      "--create" % subject)
     rec = get(sid, base)
     if subjects.canonical(rec.get("subject"), base) == found["id"]:
         return _filed(sid, base, rec), False
@@ -513,8 +522,8 @@ def _send(sid, subject, base, now, late):
     where = _need(sid, base)
     found = subjects.find(subject, base) if subject else None
     if not found:
-        raise Refused("no subject %r: name one of courses/<name> or "
-                      "projects/<name>" % subject)
+        raise Refused("no subject %r: name one of courses/<name>, "
+                      "projects/<name> or media/<name>" % subject)
     rec = get(sid, base)
     was = rec.get("subject")
     if was and was != found["id"]:
@@ -782,8 +791,9 @@ def url(rec, base=None, resume=True):
 
 def subject_dir(subject, base=None):
     """The subject record `subject` names when it is exactly an existing
-    `courses/<X>` or `projects/<X>` directory of the Atlas at `base`; else
-    None. What a document's `subject` must be before anything reads there."""
+    `courses/<X>`, `projects/<X>` or `media/<X>` directory of the Atlas at
+    `base`; else None. What a document's `subject` must be before anything
+    reads there."""
     if not isinstance(subject, str) or "\\" in subject or "\0" in subject:
         return None
     subject = subjects.canonical(subject, base)

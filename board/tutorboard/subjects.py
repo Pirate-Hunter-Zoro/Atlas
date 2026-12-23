@@ -1,8 +1,9 @@
-"""Subjects: every directory directly under `courses/` or `projects/`.
+"""Subjects: every directory directly under `courses/`, `projects/` or `media/`.
 
-The kind is the parent directory. `create(ident)` makes the directory,
-tutorboard.json and a TUTOR.md skeleton in one gitops commit; `delete` moves
-one to the trash.
+The kind is the parent directory. `create(ident, medium=None)` makes the
+directory, tutorboard.json and a TUTOR.md skeleton in one gitops commit;
+`delete` moves one to the trash. A media subject declares its medium in
+tutorboard.json (one of MEDIA_MEDIUMS) and names it on its record.
 
 The constraint: no registry and no marker file, so `mkdir projects/X` is a
 project; a file that must be edited when a directory is made is the registry
@@ -21,11 +22,45 @@ from . import paths
 DIRS = (
     ("courses", "course"),
     ("projects", "project"),
+    ("media", "media"),
 )
-KINDS = ("course", "project")
+KINDS = ("course", "project", "media")
+
+# A media subject's medium, exactly these and nothing else (`tutorboard.json`
+# `medium`). An adaptation is its own subject in its own medium.
+MEDIA_MEDIUMS = ("manga", "anime", "book", "film", "show", "game", "other")
 
 # Where `create` makes a subject.
 CREATE = DIRS
+
+
+def clean_medium(medium):
+    """A valid media medium from a request, or None. Strict: one of
+    MEDIA_MEDIUMS exactly, with surrounding whitespace allowed. Never raises."""
+    if not isinstance(medium, str):
+        return None
+    said = medium.strip()
+    return said if said in MEDIA_MEDIUMS else None
+
+
+def medium_of(where):
+    """The validated medium of the subject directory `where`, or "" when it is
+    not a de facto media subject with a valid medium. Never raises."""
+    from .course import config                               # local: a cycle
+    try:
+        said = config.read_config(where)
+    except Exception:                                        # noqa: BLE001
+        return ""
+    return said.get("medium") or ""
+
+
+def kind_at(where):
+    """`course`, `project` or `media` for a subject directory, reading its own
+    parent family rather than the process's Atlas root; else ""."""
+    real = os.path.realpath(where).rstrip(os.sep)
+    base = os.path.dirname(os.path.dirname(real))
+    return kind_of(real, base)
+
 
 # The catch-all, "Random lessons": where a free lesson, a canvas or a PDF goes
 # when it belongs to no other subject. Every picker offers it first. Never
@@ -104,15 +139,27 @@ def walk(base=None):
 def all(base=None):                                          # noqa: A001
     """Every subject, as `{id, kind, slug, name, root}`.
 
-    `id` is `<parent>/<slug>`, `kind` is `course` or `project`, `slug` is the
-    directory name, `root` its path. Ordered by `DIRS`, then by name.
+    `id` is `<parent>/<slug>`, `kind` is `course`, `project` or `media`, `slug`
+    is the directory name, `root` its path. A media subject also carries its
+    validated `medium` (and `medium_problem` when a hand edit left it invalid
+    or missing). Ordered by `DIRS`, then by name.
     """
     return [_record(*one) for one in walk(base)]
 
 
 def _record(parent, kind, slug, where):
-    return {"id": "%s/%s" % (parent, slug), "kind": kind, "slug": slug,
-            "name": _name(where, slug), "root": where}
+    rec = {"id": "%s/%s" % (parent, slug), "kind": kind, "slug": slug,
+           "name": _name(where, slug), "root": where}
+    if kind == "media":
+        from .course import config                           # local: a cycle
+        cfg = config.read_config(where)
+        rec["medium"] = cfg.get("medium") or ""
+        if not rec["medium"]:
+            rec["medium_problem"] = (
+                "; ".join(cfg.get("medium_problems") or [])
+                or "tutorboard.json names no medium; expected one of %s"
+                % ", ".join(MEDIA_MEDIUMS))
+    return rec
 
 
 def _exists(ident, base):
@@ -183,8 +230,8 @@ def roots(base=None):
 
 
 def identify(path, base=None):
-    """`<parent>/<slug>` for a directory directly under `courses/` or
-    `projects/`, whether or not it still exists; else its bare name."""
+    """`<parent>/<slug>` for a directory directly under `courses/`, `projects/`
+    or `media/`, whether or not it still exists; else its bare name."""
     real = os.path.realpath(path).rstrip(os.sep)
     parent = os.path.dirname(real)
     name = os.path.basename(real)
@@ -202,7 +249,7 @@ def prefix(path, base=None):
 
 
 def kind_of(path, base=None):
-    """`course` or `project` for a path inside a subject, else ""."""
+    """`course`, `project` or `media` for a path inside a subject, else ""."""
     base = _base(base)
     try:
         rel = os.path.relpath(os.path.realpath(path), base)
@@ -228,32 +275,45 @@ def _tutor_md(name):
     return "\n".join(out)
 
 
-def create(ident, base=None):
-    """Make the subject `ident` (`courses/<name>` or `projects/<name>`) and
-    commit it. `(record, ok, said)`, `record` as `all()` gives it.
+def create(ident, base=None, medium=None):
+    """Make the subject `ident` (`courses/<name>`, `projects/<name>` or
+    `media/<name>`) and commit it. `(record, ok, said)`, `record` as `all()`
+    gives it.
 
     Refused: an absolute path, `.` or `..`, anything but exactly
-    `<courses|projects>/<name>`, or a taken slug. tutorboard.json holds
-    {name}. A failed commit removes the directory, so asking twice is safe.
+    `<courses|projects|media>/<name>`, a taken slug, or a media subject whose
+    `medium` is missing or not one of MEDIA_MEDIUMS. tutorboard.json holds
+    {name}, and for a media subject also {"medium": medium}. A failed commit
+    removes the directory, so asking twice is safe.
     """
     from . import gitops                                     # local: light here
     base = _base(base)
     raw = str(ident or "").strip()
     if not raw:
-        raise Refused("name the subject: courses/<name> or projects/<name>")
+        raise Refused("name the subject: courses/<name>, projects/<name> or "
+                      "media/<name>")
     if os.path.isabs(raw) or raw.startswith("~"):
-        raise Refused("%s: a subject is courses/<name> or projects/<name>, "
-                      "never an absolute path" % raw)
+        raise Refused("%s: a subject is courses/<name>, projects/<name> or "
+                      "media/<name>, never an absolute path" % raw)
     parts = raw.replace("\\", "/").rstrip("/").split("/")
     if any(p in ("..", ".") for p in parts):
         raise Refused("%s: no `..` or `.` in a subject's name" % raw)
     if len(parts) != 2 or not parts[1].strip():
-        raise Refused("%s: a subject is courses/<name> or projects/<name>" % raw)
+        raise Refused("%s: a subject is courses/<name>, projects/<name> or "
+                      "media/<name>" % raw)
     kinds = dict(CREATE)
     if parts[0] not in kinds:
-        raise Refused("%s: subjects are made only under courses/ or projects/"
-                      % raw)
+        raise Refused("%s: subjects are made only under courses/, projects/ "
+                      "or media/" % raw)
     kind = kinds[parts[0]]
+    if kind == "media":
+        clean = clean_medium(medium)
+        if not clean:
+            raise Refused("a media subject needs a medium from: %s"
+                          % ", ".join(MEDIA_MEDIUMS))
+        medium = clean
+    elif medium is not None:
+        raise Refused("a medium belongs to a media subject, not a %s" % kind)
     name = parts[1].strip()
     slug = slugify(name)
     if not slug:
@@ -278,7 +338,10 @@ def create(ident, base=None):
         made.append("%s/%s" % (rel, fname))
 
     try:
-        put("tutorboard.json", json.dumps({"name": name}, indent=2) + "\n")
+        card = {"name": name}
+        if kind == "media":
+            card["medium"] = medium
+        put("tutorboard.json", json.dumps(card, indent=2) + "\n")
         put("TUTOR.md", _tutor_md(name))
     except OSError:
         shutil.rmtree(where, ignore_errors=True)
@@ -369,8 +432,8 @@ def delete(ident, typed, base=None, now=None):
     raw = str(ident or "").strip()
     found = deletable(raw, base)
     if not found:
-        raise Refused("no subject %r: name it as courses/<name> or "
-                      "projects/<name>" % raw)
+        raise Refused("no subject %r: name it as courses/<name>, "
+                      "projects/<name> or media/<name>" % raw)
     if str(typed or "") != found["slug"]:
         raise Refused("type %s exactly to delete it" % found["slug"])
     why = delete_blocker(found, base)

@@ -6,7 +6,8 @@ the subject wrote, as artifacts, then legacy documents, then materials) and
 in however many formats it has; title, kind and staleness are read from the
 files, never declared.
 
-A project has no write-up: nothing under `projects/*/docs` is ever listed.
+A project or media subject has no write-up: nothing under `projects/*/docs`
+or `media/*/docs` is ever listed.
 
 The constraint: an id, never a path. What arrives from a browser is matched
 against what discovery found.
@@ -37,8 +38,9 @@ IGNORE = {"live", "node_modules", "__pycache__", "build", "dist", "target",
 NOT_OURS = ("references", "reference", "library", "papers", "reading",
             "literature", "formats")
 
-# A project has no write-up, and the library never lists its `docs/`.
-PROJECT_DOCS = re.compile(r"(?:^|/)projects/[^/]+/docs(?:/|$)")
+# A project or media subject has no write-up, and the library never lists its
+# `docs/`.
+PROJECT_DOCS = re.compile(r"(?:^|/)(?:projects|media)/[^/]+/docs(?:/|$)")
 
 # Bounded, because the walk is the one thing here that costs more than a stat.
 MAX_DEPTH = 4
@@ -170,8 +172,9 @@ def _depth(rel):
 
 
 def _project_doc(path):
-    """Is `path` under a project's `docs/` (`projects/<name>/docs`)? Never
-    listed: projects carry no write-up."""
+    """Is `path` under a project's or media subject's `docs/`
+    (`projects/<name>/docs`, `media/<name>/docs`)? Never listed: neither
+    carries a write-up."""
     return bool(PROJECT_DOCS.search(str(path).replace(os.sep, "/")))
 
 

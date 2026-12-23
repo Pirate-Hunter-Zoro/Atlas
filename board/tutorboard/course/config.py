@@ -6,6 +6,8 @@ import os
 import re
 import shlex
 
+from .. import subjects
+
 
 # A session's MODE, in `session.json`: who writes the code. `teach` withholds
 # it; `do` writes it. A session opens in teach and changes only by `board mode`,
@@ -25,11 +27,15 @@ def mode_of(state):
 
 
 def read_config(root):
-    """What a subject's `tutorboard.json` says: `name`, `check`, `speech`.
+    """What a subject's `tutorboard.json` says: `name`, `check`, `speech`,
+    and a media subject's `medium`.
 
     All optional; other keys (`stance`, `aim`, `subtitle`, `mode`, `agent`)
-    are ignored. `name` defaults to the directory with dashes as spaces.
-    `check` goes through `clean_check`, `speech` through `clean_speech`.
+    are ignored, and the raw file never reaches `check` or a shell. `name`
+    defaults to the directory with dashes as spaces. `check` goes through
+    `clean_check`, `speech` through `clean_speech`, and `medium` through
+    `subjects.clean_medium` (invalid or missing is None, with the reason in
+    `medium_problems`).
     """
     try:
         with open(os.path.join(root, "tutorboard.json"), "r", encoding="utf-8") as fh:
@@ -45,6 +51,15 @@ def read_config(root):
     cfg["check"], cfg["check_problems"] = clean_check(said.get("check"))
     cfg["check_line"] = check_line(cfg["check"])
     cfg["speech"] = clean_speech(said.get("speech"))
+    raw_medium = said.get("medium")
+    medium = subjects.clean_medium(raw_medium)
+    cfg["medium"] = medium
+    medium_problems = []
+    if raw_medium is not None and medium is None:
+        medium_problems.append(
+            "`medium` must be one of %s, not %r"
+            % (", ".join(subjects.MEDIA_MEDIUMS), raw_medium))
+    cfg["medium_problems"] = medium_problems
     return cfg
 
 

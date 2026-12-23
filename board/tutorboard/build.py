@@ -6,7 +6,8 @@
 Output lands beside the source. Nothing else in board/ runs a compiler.
 
 Only a course homework write-up and a chapter's own `.tex` are built here;
-project documentation is Markdown, and Markdown is never built.
+project documentation is Markdown, and Markdown is never built. A media
+subject holds no LaTeX and no PDF either: its guide is its own Story page.
 """
 
 import os
@@ -93,7 +94,7 @@ def document_class(path):
 
 
 def subject_kind(path):
-    """`course` or `project` for the subject `path` sits in, else ""."""
+    """`course`, `project` or `media` for the subject `path` sits in, else ""."""
     subject = subject_of(path)
     return subjects.kind_of(subject, base=os.path.dirname(os.path.dirname(subject)))
 
@@ -217,9 +218,13 @@ def build(source, keep_aux=False, engine=None, texinputs=()):
         return _result(False, [], "no such file: %s" % source, None)
     ext = os.path.splitext(source)[1].lower()
     if ext == ".tex":
-        if subject_kind(source) == "project":
+        kind = subject_kind(source)
+        if kind == "project":
             return _result(False, [], "a project holds no LaTeX; its "
                            "documentation is Markdown: %s" % source, None)
+        if kind == "media":
+            return _result(False, [], "a media subject holds no LaTeX; its "
+                           "guide is its own Story page: %s" % source, None)
         if document_class(source) == "beamer":
             return _result(False, [], "board build does not build slides: %s "
                            "is a beamer deck" % os.path.basename(source), None)

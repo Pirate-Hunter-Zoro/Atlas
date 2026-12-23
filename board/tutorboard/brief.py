@@ -26,8 +26,10 @@ from .lesson import inbox
 
 
 # The method in full, for the one section a rule needs. Turns run from the
-# Atlas root, so the relative name is the one to open.
+# Atlas root, so the relative name is the one to open. Courses and projects
+# read TEACHING.md; a media subject reads the companion method instead.
 METHOD = "board/TEACHING.md"
+COMPANION_METHOD = "board/COMPANION.md"
 
 # What a fixture brief may cost, in characters (`test/tokens.py`).
 BUDGET = 14000
@@ -84,9 +86,10 @@ def tutor_sense(repo):
     """The TUTOR.md section of the brief."""
     if _unbound(repo):
         return ("\n--- TUTOR.md ---\nThis session is bound to no subject, so "
-                "there is no TUTOR.md. Once the owner names the course or "
-                "project, `board bind courses/<Name>` or `board bind "
-                "projects/<Name>` (`--create` for a new one) binds it.")
+                "there is no TUTOR.md. Once the owner names the course, "
+                "project or media subject, `board bind courses/<Name>`, "
+                "`board bind projects/<Name>` or `board bind media/<Name> "
+                "--medium <medium>` (`--create` for a new one) binds it.")
     text = memo.tutor(repo.root)
     if not text:
         return ("\n--- TUTOR.md ---\nNone yet. Start it with `board memo "
@@ -156,6 +159,74 @@ def pins_sense(root, state_dir=None):
          "files. Nothing else moves a pin."])
 
 
+def _kind(repo, st=None):
+    """The bound subject's kind: from state.subject's parent, else the
+    subject directory's own family, else discovery. "" when unbound."""
+    st = st if isinstance(st, dict) else (getattr(repo, "state", lambda: {})() or {})
+    subject = str(st.get("subject") or "").replace("\\", "/").strip("/")
+    for parent, kind in subjects.DIRS:
+        if subject.startswith(parent + "/"):
+            return kind
+    root = getattr(repo, "root", None)
+    base = getattr(repo, "atlas", None)
+    if root:
+        kind = subjects.kind_of(root, base) if base else subjects.kind_of(root)
+        if kind:
+            return kind
+        derived = os.path.dirname(os.path.dirname(os.path.realpath(root)))
+        kind = subjects.kind_of(root, derived)
+        if kind:
+            return kind
+        found = subjects.find(root, base) if base else subjects.find(root)
+        if found:
+            return found.get("kind") or ""
+    return ""
+
+
+def media_sense(repo, st):
+    """A media subject's brief: kind, medium, the ordered positions and the
+    current one, and the guide's path and read command. Every value is read
+    live from the working tree (never from git), so an advance just recorded
+    shows at once."""
+    from . import media                                       # local: light
+    root = repo.root
+    subject = str((st or {}).get("subject") or "").strip().strip("/")
+    if not subject:
+        found = subjects.find(root, getattr(repo, "atlas", None))
+        subject = (found or {}).get("id") or subjects.identify(root)
+    cfg = config.read_config(root)
+    medium = cfg.get("medium") or "INVALID OR MISSING (%s)" % (
+        "; ".join(cfg.get("medium_problems") or []) or "no medium")
+    progress_note = ""
+    try:
+        positions = media.read_progress(root)
+    except Exception as exc:                                 # noqa: BLE001
+        positions = []
+        progress_note = str(exc)
+    guide_note = ""
+    try:
+        count = len(media.list_guide(root))
+    except Exception as exc:                                 # noqa: BLE001
+        count = 0
+        guide_note = "unreadable: %s" % exc
+    if not guide_note:
+        guide_note = "%d entr%s" % (count, "y" if count == 1 else "ies")
+    out = ["", "--- the media companion: kind media ---", "kind: media",
+           "medium: %s" % medium,
+           "positions: %s" % (" -> ".join(positions) if positions
+                               else "none recorded yet"),
+           "current: %s" % (positions[-1] if positions else "none")]
+    if progress_note:
+        out.append("progress problem: %s" % progress_note)
+    out.append("guide: %s/guide.json (%s; read live from the working tree)"
+               % (subject, guide_note))
+    out.append("read the guide before answering: `board guide list %s`"
+               % subject)
+    out.append("method: %s -- the companion method for media"
+               % COMPANION_METHOD)
+    return "\n".join(out)
+
+
 def subjects_sense(repo):
     """The existing subjects, as one line of `id (name)`, at most SUBJECTS
     of them, or ""."""
@@ -165,8 +236,13 @@ def subjects_sense(repo):
         return ""
     if not every:
         return ""
-    said = ["%s (%s)" % (s["id"], s["name"]) if s["name"] != s["slug"]
-            else s["id"] for s in every[:SUBJECTS]]
+    def _label(s):
+        if s.get("kind") == "media":
+            return "%s (%s — %s)" % (s["id"], s["name"],
+                                     s.get("medium") or "unknown medium")
+        return ("%s (%s)" % (s["id"], s["name"]) if s["name"] != s["slug"]
+                else s["id"])
+    said = [_label(s) for s in every[:SUBJECTS]]
     if len(every) > SUBJECTS:
         said.append("and %d more" % (len(every) - SUBJECTS))
     return "subjects there are: " + ", ".join(said)
@@ -297,6 +373,7 @@ def briefing(repo, sense, chapter=None):
     """
     root = repo.root
     st = repo.state()
+    kind = _kind(repo, st)
     out = []
 
     head = " — ".join(x for x in (st.get("course"), st.get("session"),
@@ -305,10 +382,11 @@ def briefing(repo, sense, chapter=None):
     # An unbound session is a generic lecture: taught now, sent at End.
     if getattr(repo, "stored", False) and not st.get("subject"):
         out.append("subject: none -- this session is a generic lecture, bound "
-                   "to no course or project. Teach it now. Bind it only when "
-                   "the owner names a subject: `board bind courses/<Name>` or "
-                   "`board bind projects/<Name>`, `--create` only when no "
-                   "subject below fits. "
+                   "to no course, project or media subject. Teach it now. Bind "
+                   "it only when the owner names a subject: `board bind "
+                   "courses/<Name>`, `board bind projects/<Name>` or `board "
+                   "bind media/<Name> --medium <medium>`, `--create` only when "
+                   "no subject below fits. "
                    "Otherwise the owner sends it to one at End, and the "
                    "wrap-up writes it up there. A lesson that belongs to no "
                    "subject goes to Random lessons, the catch-all: `board bind "
@@ -323,11 +401,13 @@ def briefing(repo, sense, chapter=None):
     canvas = canvas_sense(repo, st)
     if canvas:
         out.append(canvas)
+    if kind == "media":
+        out.append(media_sense(repo, st))
     # The write-up's counts every turn: a debt on the brief gets paid. In do
     # mode the counts stay, without the next problem or the call to pay them:
     # a request there is the scope, and a write-up is made only when asked for.
-    project = subjects.kind_of(root) == "project"
-    hw_set = None if project else homework.bound(root, st)
+    no_writeup = kind in ("project", "media")
+    hw_set = None if no_writeup else homework.bound(root, st)
     do = config.mode_of(st) == "do"
     pay = "" if do else "; `board writeup add <label>` for each agreed answer"
     if hw_set:
@@ -351,14 +431,14 @@ def briefing(repo, sense, chapter=None):
         else:
             out.append("writeup: %s (%s) -- nothing written yet%s"
                        % (hw_set["name"], hw_set["rel"], pay))
-    elif not do and not project:
+    elif not do and not no_writeup:
         out.append("writeup: none yet -- the first `board writeup add <label>` "
                    "starts it%s" % (
                        "" if not (getattr(repo, "stored", False)
                                   and not st.get("subject"))
                        else ", once the session is bound to a subject; sent "
                             "at End, the wrap-up writes up its agreed answers"))
-    if not _unbound(repo):
+    if not _unbound(repo) and kind != "media":
         book = book_sense(root)
         if book:
             out.append(book)
@@ -390,9 +470,10 @@ def briefing(repo, sense, chapter=None):
 
     out.append("\n--- how a turn works here ---\n" + TURN_SENSE)
 
+    method_file = COMPANION_METHOD if kind == "media" else METHOD
     out.append("\n--- if a rule needs its detail ---\n"
                "The method in full is %s. Open the ONE section you need, not "
-               "the whole file." % METHOD)
+               "the whole file." % method_file)
     return "\n".join(out) + "\n"
 
 

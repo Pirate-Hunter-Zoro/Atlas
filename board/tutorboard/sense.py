@@ -9,7 +9,7 @@ the code (`mode_sense`).
 
 import os
 
-from . import paths, plain
+from . import paths, plain, subjects
 from .course import config, homework, walk
 
 
@@ -178,6 +178,35 @@ PROJECT_CARD_SENSE = (
 )
 
 
+# A media subject is a companion, not a lesson: its method is board/COMPANION.md.
+# The spoiler boundary is the current position, and the guide is the Story store.
+COMPANION_SENSE = (
+    "THIS IS A MEDIA COMPANION SESSION, AND THE METHOD IS board/COMPANION.md. "
+    "The spoiler boundary is the current position: "
+    "nothing first revealed after it is said, confirmed, hinted or written to "
+    "disk. Refuse with \"not revealed yet\" or RAFO, with no hint and no "
+    "yes-or-no. Never search the web and never draw on another medium of the "
+    "story. Read the guide before answering (`board guide list <subject>`), "
+    "keep it to the current position, and write it only through `board guide "
+    "add` and `board guide update`. Record progress only with `board progress "
+    "<subject> \"<position>\"` when the owner states where they are. On an "
+    "advance bring the guide forward through the newly covered units and answer "
+    "a catch-up; when unsure of a fact, say so and record the owner's "
+    "correction. A media subject gets no write-up, no LaTeX and no PDF. "
+)
+
+
+# A media companion in teach mode: the lesson method is replaced, so the
+# media sense does not hand the turn TEACH_SENSE's pick from TEACHING.md.
+COMPANION_TEACH_SENSE = (
+    "THIS SESSION IS IN TEACH MODE. The method is board/COMPANION.md: you are "
+    "a companion alongside the owner, not posing exercises. Never hand-edit "
+    "the guide or write a write-up; write the guide only through `board "
+    "guide`. When they tell you to do the whole task -- \"do it\", \"just "
+    "write it\" -- run `board mode do` first. "
+)
+
+
 # Who writes the code: `session.json` `mode`, changed only by `board mode`,
 # `POST /mode` or the tutor obeying "do it".
 TEACH_SENSE = (
@@ -315,15 +344,47 @@ def _sheet_refs(root, sheet):
             % sheet)
 
 
-def is_project(repo):
-    """Is the bound subject under projects/? None when it cannot be told:
-    a bare workspace, or a stored subject not named by its directory."""
+def _bound_kind(repo):
+    """`course`, `project` or `media` for the bound subject; None when it
+    cannot be told: a bare workspace, or a subject not named by its directory."""
     try:
-        subject = (repo.state() or {}).get("subject") or ""
+        state = repo.state() or {}
     except Exception:                                        # noqa: BLE001
+        state = {}
+    subject = str(state.get("subject") or "").replace(os.sep, "/").strip("/")
+    for parent, kind in subjects.DIRS:
+        if subject.startswith(parent + "/"):
+            return kind
+    if subject:
         return None
-    subject = str(subject).replace(os.sep, "/").strip("/")
-    return subject.startswith("projects/") if subject else None
+    root = getattr(repo, "root", None)
+    if root:
+        base = getattr(repo, "atlas", None)
+        kind = subjects.kind_of(root, base) if base else subjects.kind_of(root)
+        if not kind:
+            derived = os.path.dirname(os.path.dirname(os.path.realpath(root)))
+            kind = subjects.kind_of(root, derived)
+        return kind or None
+    return None
+
+
+def is_project(repo):
+    """Is the bound subject under projects/? False for a course or media
+    subject, None when it cannot be told: a bare workspace, or a stored
+    subject not named by its directory."""
+    kind = _bound_kind(repo)
+    if kind == "project":
+        return True
+    return False if kind in ("course", "media") else None
+
+
+def is_media(repo):
+    """Is the bound subject under media/? False for a course or project,
+    None when it cannot be told."""
+    kind = _bound_kind(repo)
+    if kind == "media":
+        return True
+    return False if kind in ("course", "project") else None
 
 
 def where_sense(book, root=None, st=None):
@@ -420,7 +481,8 @@ def session_sense(repo):
     comes last, because it overrides TEACHING.md's card-first rule.
     """
     st = repo.state()
-    said = PLAIN_SENSE + MEASURE_SENSE + _session_sense(repo)
+    media = is_media(repo) is True
+    said = PLAIN_SENSE + ("" if media else MEASURE_SENSE) + _session_sense(repo)
     # Product is a change rather than a card.
     return said + (DOING_SENSE + RULE_SENSE
                    if config.mode_of(st) == "do" else "")
@@ -430,6 +492,17 @@ def _session_sense(repo):
     """What this sitting is, in a sentence an assistant can act on: its label
     if set, else where to look; where exercises come from; the mode."""
     st = repo.state()
+    mode_now = config.mode_of(st)
+    doing = mode_sense(mode_now)
+    if is_media(repo) is True:
+        if mode_now == "do":
+            how = COMPANION_SENSE + DO_SENSE + TRACE_SENSE + speech_sense(repo)
+        else:
+            how = (COMPANION_SENSE + COMPANION_TEACH_SENSE + TRACE_SENSE
+                   + speech_sense(repo))
+        return (how + "This sitting is a media companion session: read the "
+                "guide before you answer, and stay inside the current "
+                "position.")
     # A sitting on a bound set is homework (`homework.bound`, less a docs/
     # write-up): session.json has no `session`, which only a workspace's
     # state.json still carries.
@@ -437,7 +510,6 @@ def _session_sense(repo):
     kind = ("homework" if hw_set or st.get("session") == "homework"
             else "lecture")
     chapter = (st.get("chapter") or "").strip()
-    doing = mode_sense(config.mode_of(st))
 
     # Whether the subject carries a textbook. It is a resource the turn may
     # draw on, never an order: it must not override what they ask for or
@@ -450,7 +522,7 @@ def _session_sense(repo):
     # An agreed answer is written up, in every teach-mode course sitting;
     # a project is told that a write-up is a course's and gets none, and is
     # taught by a separate worked example before each step it is asked to build.
-    if config.mode_of(st) != "do":
+    if mode_now != "do":
         project = is_project(repo)
         if project is False:
             how += WRITEUP_SENSE

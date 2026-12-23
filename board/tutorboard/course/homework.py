@@ -12,8 +12,8 @@ their screen (`current`).
 A write-up is two PDFs from one source: the accessible reading copy the
 source itself is (14pt OpenDyslexic, boxed), and a formal 11pt turn-in copy
 in `<stem>-formal.tex` that `build` regenerates from the same body before it
-compiles both. Only the accessible source is ever edited. A project holds no
-write-up: every entry is refused for one (`_course_only`).
+compiles both. Only the accessible source is ever edited. A project or media
+subject holds no write-up: every entry is refused for one (`_course_only`).
 
 The constraint: problem labels are opaque strings (`7.1`, `13`, `2(b)`),
 never integers.
@@ -64,6 +64,11 @@ FORMAL_HEADER = ("% board-engine: pdflatex\n"
 # A project holds no write-up; every entry into one says so.
 PROJECT_REFUSAL = ("writeups are for courses only; a project holds no writeup. "
                    "A project documents itself in Markdown, in README.md")
+
+# A media subject holds no write-up either: its guide is its own Story page.
+MEDIA_REFUSAL = ("writeups are for courses only; a media subject holds no "
+                 "writeup, no LaTeX and no PDF. Its guide is its own Story "
+                 "page, written with `board guide`")
 
 
 # ---------------------------------------------------------------------------
@@ -586,15 +591,21 @@ def formal_build(root, session_dir, found, rec):
 
 
 def _course_only(root):
-    """Why `root` may not hold a write-up, or "": a project holds none."""
+    """Why `root` may not hold a write-up, or "": a project or a media
+    subject holds none."""
     from .. import subjects                                  # local: light here
     kind = subjects.kind_of(root)
-    if kind == "project":
-        return PROJECT_REFUSAL
+    if not kind:
+        derived = os.path.dirname(os.path.dirname(os.path.realpath(root)))
+        kind = subjects.kind_of(root, derived)
     if not kind:
         found = subjects.find(root)
-        if found and found.get("kind") == "project":
-            return PROJECT_REFUSAL
+        if found:
+            kind = found.get("kind") or ""
+    if kind == "project":
+        return PROJECT_REFUSAL
+    if kind == "media":
+        return MEDIA_REFUSAL
     return ""
 
 

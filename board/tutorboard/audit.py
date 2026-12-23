@@ -3,8 +3,11 @@
 Every commit to Atlas is public and git remembers, so this is checked before
 anything is written: `.githooks/pre-commit` asks `check` of the staged paths
 (plus a tutor turn's refusals and a coding session's held paths; see `main`),
-and `board/test/tracked.py` asks it of the whole index. Third-party material inside a course is `other_peoples_work`. Messages say
-what a path is, so the reader can judge the refusal.
+and `board/test/tracked.py` asks it of the whole index. Third-party material
+inside a course is `other_peoples_work`. A media subject's tracked guide.json
+and progress.json pass like any course's notes; its materials stay out under
+the same rule. Messages say what a path is, so the reader can judge the
+refusal.
 
 The constraint: standard library only.
 """

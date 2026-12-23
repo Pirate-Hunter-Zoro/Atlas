@@ -140,3 +140,8 @@ keys.env
 # one keeps it invisible here.
 /courses/*/live/
 /projects/*/live/
+/media/*/live/
+
+# A media subject's guide.json and progress.json are tracked content (the
+# Story store and the owner's declared positions); its materials stay ignored
+# by the **/materials/ rule above, and it carries no built PDFs.

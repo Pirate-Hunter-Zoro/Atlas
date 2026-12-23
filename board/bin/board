@@ -49,10 +49,21 @@ The assistant runs these. The student never does.
                                        the session store, sessions/<id>/: a new
                                        session, its session.json, End (the only
                                        thing that ends one), or delete to the trash
-    board bind <subject> [--create] [--session <id>]
-                                       bind this session to courses/<name> or
-                                       projects/<name>; --create makes it first.
+    board bind <subject> [--create] [--medium <medium>] [--session <id>]
+                                       bind this session to courses/<name>,
+                                       projects/<name> or media/<name>;
+                                       --create makes it first, and a media
+                                       subject needs --medium from manga,
+                                       anime, book, film, show, game, other.
                                        Files nothing
+    board progress <subject> "<position>"
+                                       append a position the owner declared to
+                                       a media subject; the last is current
+    board guide add|update|list <subject> ...
+                                       a media subject's guide: add <section>
+                                       <id> --title <text>; update <section>
+                                       <id>; list prints it. `board guide
+                                       --help` has every flag
     board file <upload> [materials|<relpath>] [--session <id>]
                                        move an upload into the bound subject,
                                        materials/ by default; its ink follows
@@ -596,15 +607,17 @@ def cmd_bind(live, args):
     """Bind the session to a subject, making the subject first if asked.
 
     board bind <subject> [--force] [--session <id>]
-        set the session's subject (courses/<name> or projects/<name>) and drop
-        a [bind] line that wakes nothing. Nothing is filed and nothing moves.
-        Moving a session off a subject it has already left a write-up, an
-        artifact, a filed upload or a lesson's cards in is refused unless
-        --force: only the owner confirms that move.
-    board bind <subject> --create
+        set the session's subject (courses/<name>, projects/<name> or
+        media/<name>) and drop a [bind] line that wakes nothing. Nothing is
+        filed and nothing moves. Moving a session off a subject it has already
+        left a write-up, an artifact, a filed upload or a lesson's cards in is
+        refused unless --force: only the owner confirms that move.
+    board bind <subject> --create [--medium <medium>]
         make the subject, then bind: the slug of the name as its directory,
-        tutorboard.json and a TUTOR.md skeleton. One commit. With no
-        session, it only makes the subject.
+        tutorboard.json and a TUTOR.md skeleton. One commit. A media subject
+        needs --medium, one of manga, anime, book, film, show, game, other;
+        anything else is refused, and its tutorboard.json holds {name,
+        medium}. With no session, it only makes the subject.
 
     The session is TUTORBOARD_SESSION's, or --session <id>.
     """
@@ -612,15 +625,30 @@ def cmd_bind(live, args):
         sid, base, rest = _session_flag(args, "board bind")
         create = "--create" in rest
         force = "--force" in rest
+        medium = None
+        if "--medium" in rest:
+            n = rest.index("--medium")
+            if n + 1 >= len(rest):
+                from tutorboard import subjects as _subjects
+                print("board bind: --medium needs one of %s"
+                      % ", ".join(_subjects.MEDIA_MEDIUMS), file=sys.stderr)
+                return 2
+            medium = rest[n + 1]
+            del rest[n:n + 2]
         rest = [a for a in rest if a not in ("--create", "--force")]
         if len(rest) != 1:
-            print("usage: board bind <courses/name|projects/name> [--create] "
-                  "[--force] [--session <id>]", file=sys.stderr)
+            print("usage: board bind <courses/name|projects/name|media/name> "
+                  "[--create] [--medium <medium>] [--force] [--session <id>]",
+                  file=sys.stderr)
             return 2
         subject = rest[0]
         if create:
             from tutorboard import subjects
-            made, ok, said = subjects.create(subject, base=base)
+            if subject.replace("\\", "/").startswith("media/") and medium is None:
+                print("board bind: a media subject needs --medium from: %s"
+                      % ", ".join(subjects.MEDIA_MEDIUMS), file=sys.stderr)
+                return 1
+            made, ok, said = subjects.create(subject, base=base, medium=medium)
             if not ok:
                 print("board bind: %s was not made: %s" % (subject, said),
                       file=sys.stderr)
@@ -644,6 +672,214 @@ def cmd_bind(live, args):
         return 1
     except (sessions.NoSession, sessions.Refused, ValueError) as exc:
         print("board bind: %s" % exc, file=sys.stderr)
+        return 1
+
+
+def _media_subject(want, who, base):
+    """The media subject `want` names, or `(None, exit code)` after printing
+    why. Reads discovery only; never builds a path from the argument."""
+    found = subjects.find(want, base) if want else None
+    if not found:
+        print("%s: no subject called %r: name it as media/<Name>"
+              % (who, want), file=sys.stderr)
+        return None, 1
+    if found.get("kind") != "media":
+        print("%s: %s is a %s, not a media subject; the guide and progress "
+              "live only in a subject under media/" % (who, found["id"],
+                                                       found.get("kind")),
+              file=sys.stderr)
+        return None, 1
+    return found, 0
+
+
+def cmd_progress(live, args):
+    """Append a declared position to a media subject.
+
+        board progress <subject> "<position>"
+
+    <subject> resolves through discovery (media/<Name>, or its slug), and
+    must be a media subject. The position is a non-empty single line, appended
+    to the subject's tracked progress.json: the ordered list of the owner's
+    positions, the last one current. Append-only -- there is no edit or drop.
+    Run it only when the owner states where they are; never invent one.
+    """
+    try:
+        _sid, base, rest = _session_flag(args, "board progress")
+        if len(rest) < 2:
+            print("usage: board progress <subject> \"<position>\"",
+                  file=sys.stderr)
+            return 2
+        for word in rest[1:]:
+            if word.startswith("--"):
+                print("board progress: unknown option %s -- progress is "
+                      "append-only, with no edit or drop" % word,
+                      file=sys.stderr)
+                return 2
+        from tutorboard import media
+        found, code = _media_subject(rest[0], "board progress", base)
+        if not found:
+            return code
+        position = " ".join(rest[1:])
+        positions = media.append_position(found["root"], position)
+        print("recorded %s at %s (current: %s)"
+              % (positions[-1], found["id"], positions[-1]))
+        return 0
+    except (sessions.Refused, ValueError) as exc:
+        print("board progress: %s" % exc, file=sys.stderr)
+        return 1
+
+
+# Flags of `board guide add|update`, each taking one value.
+_GUIDE_FLAGS = ("--title", "--aliases", "--body", "--revealed", "--links")
+
+
+def _guide_list_flag(values):
+    """`--aliases` / `--links` values (each comma-separated, or repeated) as a
+    clean list of strings."""
+    out = []
+    for value in values:
+        for part in str(value).split(","):
+            part = part.strip()
+            if part:
+                out.append(part)
+    return out
+
+
+def _guide_parse(rest):
+    """`(positionals, opts)` for flags anywhere after the subject, or
+    `(None, error message)`."""
+    positionals, opts = [], {}
+    i = 0
+    while i < len(rest):
+        word = rest[i]
+        if word in _GUIDE_FLAGS:
+            if i + 1 >= len(rest):
+                return None, "%s needs a value" % word
+            opts.setdefault(word, []).append(rest[i + 1])
+            i += 2
+        elif word.startswith("--"):
+            return None, "unknown option %s" % word
+        else:
+            positionals.append(word)
+            i += 1
+    return (positionals, opts), None
+
+
+def cmd_guide(live, args):
+    """A media subject's structured guide: the Story store.
+
+        board guide list <subject> [--json]
+        board guide add <subject> <section> <id> --title <text>
+                        [--aliases <a,b>] [--body <text>]
+                        [--revealed <position>] [--links <id,id>]
+        board guide update <subject> <section> <id> [field flags...]
+
+    <subject> resolves through discovery (media/<Name>, or its slug) and must
+    be a media subject. Sections are exactly: Cast, Places and factions,
+    Terms, Timeline, Open questions, Previously. An id matches
+    [a-z0-9][a-z0-9-]* (up to 80 characters) and is unique across the whole
+    guide. --aliases and --links are comma-separated (or repeat the flag);
+    every link must name another existing entry in the same guide, never
+    itself. --revealed names a recorded progress position, never after
+    current; omit it on add to use the current position. update changes only
+    the fields passed (--title, --aliases, --body, --revealed, --links).
+
+    These are the only writers of guide.json. `list` prints the guide up to
+    the current position, each entry's section, revealing position, aliases,
+    links and body.
+    """
+    from tutorboard import media
+    try:
+        _sid, base, rest = _session_flag(args, "board guide")
+        if not rest or rest[0] not in ("add", "update", "list"):
+            print("usage: board guide add|update|list <subject> ... "
+                  "(`board guide --help`)", file=sys.stderr)
+            return 2
+        sub, rest = rest[0], rest[1:]
+        if not rest:
+            print("board guide %s: name the media subject" % sub,
+                  file=sys.stderr)
+            return 2
+        subject, rest = rest[0], rest[1:]
+        found, code = _media_subject(subject, "board guide", base)
+        if not found:
+            return code
+        root = found["root"]
+        if sub == "list":
+            as_json = "--json" in rest
+            extra = [a for a in rest if a != "--json"]
+            if extra:
+                print("board guide list: unexpected %s" % " ".join(extra),
+                      file=sys.stderr)
+                return 2
+            if as_json:
+                print(json.dumps(media.read_guide(root), indent=2,
+                                 ensure_ascii=False))
+                return 0
+            entries = media.list_guide(root)
+            if not entries:
+                print("%s: the guide is empty (no position recorded yet or no "
+                      "entries)" % found["id"])
+                return 0
+            for e in entries:
+                print("[%s] %s — %s" % (e["section"], e["id"], e["title"]))
+                print("  revealed at: %s" % e["revealed_at"])
+                if e["aliases"]:
+                    print("  aliases: %s" % ", ".join(e["aliases"]))
+                if e["links"]:
+                    print("  links: %s" % ", ".join(e["links"]))
+                if e["body"]:
+                    for line in e["body"].splitlines():
+                        print("  " + line)
+            return 0
+        parsed, why = _guide_parse(rest)
+        if why:
+            print("board guide %s: %s" % (sub, why), file=sys.stderr)
+            return 2
+        positionals, opts = parsed
+        if len(positionals) != 2:
+            print("usage: board guide %s <subject> <section> <id> [flags] "
+                  "(`board guide --help`)" % sub, file=sys.stderr)
+            return 2
+        section, ident = positionals
+        if sub == "add":
+            if "--title" not in opts:
+                print("board guide add: --title is required", file=sys.stderr)
+                return 2
+            got = media.add_entry(
+                root, section, ident,
+                opts["--title"][-1],
+                aliases=(_guide_list_flag(opts["--aliases"])
+                         if "--aliases" in opts else ()),
+                body=(opts["--body"][-1] if "--body" in opts else ""),
+                revealed_at=(opts["--revealed"][-1]
+                             if "--revealed" in opts else None),
+                links=(_guide_list_flag(opts["--links"])
+                       if "--links" in opts else ()))
+            print("added %s under %s (revealed at %s)"
+                  % (got["id"], section, got["revealed_at"]))
+            return 0
+        changes = {}
+        if "--title" in opts:
+            changes["title"] = opts["--title"][-1]
+        if "--aliases" in opts:
+            changes["aliases"] = _guide_list_flag(opts["--aliases"])
+        if "--body" in opts:
+            changes["body"] = opts["--body"][-1]
+        if "--revealed" in opts:
+            changes["revealed_at"] = opts["--revealed"][-1]
+        if "--links" in opts:
+            changes["links"] = _guide_list_flag(opts["--links"])
+        if not changes:
+            print("board guide update: name a field to change (--title, "
+                  "--aliases, --body, --revealed, --links)", file=sys.stderr)
+            return 2
+        got = media.update_entry(root, section, ident, **changes)
+        print("updated %s under %s (revealed at %s)"
+              % (got["id"], section, got["revealed_at"]))
+        return 0
+    except (sessions.Refused, media.Refused, subjects.Refused, ValueError) as exc:
+        print("board guide: %s" % exc, file=sys.stderr)
         return 1
 
 
@@ -686,8 +922,9 @@ def cmd_open(live, args):
     board open <file.pdf> [--subject <id>]
         copies the PDF -- never moves it -- into the uploads/ of a new session
         titled "Annotate <name>", with an [uploaded] line that wakes nothing.
-        With --subject (courses/<name> or projects/<name>) the session is
-        bound to that subject and the copy filed into its materials/. Prints
+        With --subject (courses/<name>, projects/<name> or media/<name>) the
+        session is bound to that subject and the copy filed into its
+        materials/. Prints
         the session's id and the URL its board opens the PDF at.
     """
     from tutorboard.course import library
@@ -728,8 +965,8 @@ def cmd_open(live, args):
     if subject:
         found = subjects.find(subject, base)
         if not found:
-            print("board open: no subject %r: name one of courses/<name> or "
-                  "projects/<name>" % subject, file=sys.stderr)
+            print("board open: no subject %r: name one of courses/<name>, "
+                  "projects/<name> or media/<name>" % subject, file=sys.stderr)
             return 1
     rec = sessions.new(title="Annotate %s" % os.path.basename(src), base=base)
     sid = rec["id"]
@@ -859,8 +1096,8 @@ def cmd_writeup(live, args):
     state = live.state()
     if live.stored and not state.get("subject"):
         print("this session is bound to no subject, so it has nowhere to write "
-              "up: `board bind courses/<name>` or `board bind projects/<name>` "
-              "first", file=sys.stderr)
+              "up: `board bind courses/<name>`, `board bind projects/<name>` or "
+              "`board bind media/<name>` first", file=sys.stderr)
         return 1
 
     # A project holds no write-up: the refusal is the same for every verb.
@@ -1224,8 +1461,8 @@ def cmd_memo(live, args):
     if live.stored and live.atlas and \
             os.path.realpath(live.root) == os.path.realpath(live.atlas):
         print("board memo: this session is bound to no subject, so there is no "
-              "TUTOR.md. `board bind courses/<Name>` or `board bind "
-              "projects/<Name>` first.", file=sys.stderr)
+              "TUTOR.md. `board bind courses/<Name>`, `board bind projects/<Name>` "
+              "or `board bind media/<Name>` first.", file=sys.stderr)
         return 1
     if "--show" in args:
         text = memo.tutor(live.root)
@@ -2341,6 +2578,7 @@ COMMANDS = {
     "textbook": cmd_textbook,
     "session": cmd_session, "bind": cmd_bind, "file": cmd_file,
     "open": cmd_open, "tools": cmd_tools,
+    "progress": cmd_progress, "guide": cmd_guide,
 }
 
 # Retired commands, refused by name with what replaced each.
@@ -2356,7 +2594,8 @@ GONE = {
 # Commands in none of the three lists below refuse without a session.
 # Commands about a path they are given: no `live/` is made for them.
 NO_LIVE = ("textbook", "build", "session", "bind", "file", "open", "code",
-           "pull", "cost", "doctor", "vpn", "egress", "limit", "hear", "tools")
+           "pull", "cost", "doctor", "vpn", "egress", "limit", "hear", "tools",
+           "progress", "guide")
 # Commands that touch only the subject: outside a session they run on a
 # sessionless Repo.
 SUBJECT_ONLY = ("check", "init", "see", "memo")

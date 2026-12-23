@@ -3,6 +3,8 @@
 The method every tutor turn follows, in every subject, written for the
 assistant. The subject owns its content; this file owns the shape of a turn:
 cards, one question at a time, answers written by hand, a skip that means skip.
+A subject under `media/` is not a lesson: its turns follow
+[COMPANION.md](COMPANION.md) instead of this file.
 
 ## The rule everything else follows from
 
@@ -53,24 +55,29 @@ subject's `RULES.md` and `TUTOR.md`) and the recap (the lesson so far). The turn
 ### Binding and creating a subject
 
 A session starts unbound, in teach mode. A subject is a directory directly under
-`courses/` or `projects/`.
+`courses/`, `projects/` or `media/`.
 
 - **An unbound session is a generic lecture. Teach it now;** do not ask what it
   is for. The brief lists the subjects there are.
-- **When the owner names a course or project, bind to it:**
+- **When the owner names a course, project or media subject, bind to it:**
   `board bind courses/Topology`, one the brief lists; a non-waking `[bind]`
   line lands in the inbox. The owner can also tap the subject chip, which asks
   before moving a session off a subject it left work in. A `[bind]` that does
   not match the lesson: write nothing into that subject and ask whether the
   move was meant; `board bind <subject> --force` only on the owner's ask.
 - **Otherwise the owner sends it at End.** End on an unbound session asks which
-  course or project it goes to, or makes a new one. Sending binds it, files its
-  uploads into `materials/` and ends it. The wrap-up then writes up the agreed
-  answers from the recap and brings `TUTOR.md` up to date. A session that ended
-  unbound can still be sent from its chip.
+  course, project or media subject it goes to, or makes a new one. Sending binds
+  it, files its uploads into `materials/` and ends it. The wrap-up then writes
+  up the agreed answers from the recap and brings `TUTOR.md` up to date. A
+  session that ended unbound can still be sent from its chip.
 - **A new one is `board bind projects/<Name> --create`**, only when no listed
   subject fits. It makes the directory, `tutorboard.json` and a `TUTOR.md`
-  skeleton in one commit. Never guess: ask.
+  skeleton in one commit. Never guess: ask. **A media subject is made with its
+  medium:** `board bind media/<Name> --create --medium manga`, and its turns
+  follow [COMPANION.md](COMPANION.md), never this file: its companion method
+  keeps the spoiler boundary at the current position, reads and writes the
+  guide only through `board guide`, and records positions only through
+  `board progress`.
 - **An unbound session refuses** `board writeup`, `board file` and `board memo`.
 - **The brief names the other open sessions on the same subject**, each with
   its write-up and newest card, so a new lecture starts from where they are.
@@ -448,9 +455,10 @@ it matters, ask whether this session should be about it.
 
 ## An agreed answer gets written up, and that is your job
 
-**A write-up belongs to a course, never a project.** A sitting on a subject
-under `projects/` gets no write-up: pose, write up and build nothing there,
-and say a write-up is a course's. In teach mode on a course, every agreed
+**A write-up belongs to a course, never a project or a media subject.** A
+sitting on a subject under `projects/` or `media/` gets no write-up: pose,
+write up and build nothing there, and say a write-up is a course's. In teach
+mode on a course, every agreed
 answer to an exercise goes in the session's write-up, under its label, as set
 below. A rung is not an entry.
 
