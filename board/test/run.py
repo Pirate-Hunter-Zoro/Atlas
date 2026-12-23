@@ -109,7 +109,7 @@ def skipped_ai_config():
 def subject_suites(root):
     """Discover each subject's self-contained tests/board/*.py entry points."""
     out = []
-    for parent in ("courses", "projects"):
+    for parent in ("courses", "projects", "media"):
         pattern = os.path.join(root, parent, "*", "tests", "board", "*.py")
         for path in sorted(glob.glob(pattern)):
             subject = os.path.dirname(os.path.dirname(os.path.dirname(path)))

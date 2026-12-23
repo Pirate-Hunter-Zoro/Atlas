@@ -16,13 +16,13 @@ spec.loader.exec_module(runner)
 with tempfile.TemporaryDirectory(prefix="subject-discovery-") as tmp:
     root = Path(tmp)
     assert runner.subject_suites(tmp) == []
-    for name in ("projects/Zeta", "courses/Delta"):
+    for name in ("projects/Zeta", "courses/Delta", "media/Epsilon"):
         target = root / name / "tests/board/check.py"
         target.parent.mkdir(parents=True)
         target.write_text("raise SystemExit(0)\n")
         (target.parent / "_helper.py").write_text("raise RuntimeError('helper executed')\n")
     suites = runner.subject_suites(tmp)
-    assert len(suites) == 2
+    assert len(suites) == 3
     for suite in suites:
         assert Path(suite.cwd) == root / Path(suite.name).parts[0] / Path(suite.name).parts[1]
         subprocess.run(suite.argv, cwd=suite.cwd, check=True)
@@ -30,6 +30,7 @@ with tempfile.TemporaryDirectory(prefix="subject-discovery-") as tmp:
     assert any("Renamed" in s.name for s in runner.subject_suites(tmp))
     shutil.rmtree(root / "courses")
     shutil.rmtree(root / "projects")
+    shutil.rmtree(root / "media")
     assert runner.subject_suites(tmp) == []
 
     # Real board code and tests, but no courses or projects to borrow fixtures from.
@@ -37,6 +38,7 @@ with tempfile.TemporaryDirectory(prefix="subject-discovery-") as tmp:
         "node_modules", "__pycache__", "*.pyc", ".venv", "data"))
     (root / "courses").mkdir()
     (root / "projects").mkdir()
+    (root / "media").mkdir()
     (root / ".gitignore").write_text("/sessions/\n")
     subprocess.run(["git", "init", "-q", str(root)], check=True)
     subprocess.run(["git", "-C", str(root), "add", "."], check=True)

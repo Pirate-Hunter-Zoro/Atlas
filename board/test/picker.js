@@ -51,7 +51,9 @@ const KEY = 'board.subjects';
 const LIST = { ok: true, scratch: 'courses/Random', subjects: [
   { id: 'courses/Galois-Theory', kind: 'course', slug: 'Galois-Theory', name: 'Galois Theory' },
   { id: 'courses/Random', kind: 'course', slug: 'Random', name: 'Random lessons' },
-  { id: 'projects/Mosaic', kind: 'project', slug: 'Mosaic', name: 'Mosaic' }] };
+  { id: 'projects/Mosaic', kind: 'project', slug: 'Mosaic', name: 'Mosaic' },
+  { id: 'media/Story-Manga', kind: 'media', slug: 'Story-Manga', name: 'Story Manga',
+    medium: 'manga', positions: ['ch 1', 'ch 2'], current: 'ch 2' }] };
 
 // A canvas, bound to nothing unless `state` says so. `net` answers a request
 // with a value, or returns undefined to hold it for ever; `kept` is what this
@@ -144,9 +146,36 @@ const asks = (w, url) => w.asked.filter((a) => a.url === url).length;
     answer(LIST);
     await sleep(20);
     check('and the fresh one repaints it, and is kept for next time',
-          rows(w).join(',') === 'Random lessons,Galois Theory,Mosaic'
-          && JSON.parse(w.localStorage.getItem(KEY)).subjects.length === 3,
+          rows(w).join(',') === 'Random lessons,Galois Theory,Mosaic,Story Manga'
+          && JSON.parse(w.localStorage.getItem(KEY)).subjects.length === 4,
           rows(w).join(','));
+    const heads = Array.from(w.document.querySelectorAll('#notes-send-list .notes-send-group'))
+      .map((e) => e.textContent);
+    check('its groups put Courses, Projects and Media in that order',
+          heads.join('|') === 'Courses|Projects|Media', heads.join('|'));
+    w.close();
+  }
+
+  // 1b. The full order: Random lessons first, then Recent, Courses, Projects, Media.
+  {
+    const list = { ok: true, scratch: 'courses/Random', subjects: [
+      { id: 'courses/Random', kind: 'course', slug: 'Random', name: 'Random lessons' },
+      { id: 'courses/Galois-Theory', kind: 'course', slug: 'Galois-Theory', name: 'Galois Theory' },
+      { id: 'courses/Probability', kind: 'course', slug: 'Probability', name: 'Probability' },
+      { id: 'projects/Mosaic', kind: 'project', slug: 'Mosaic', name: 'Mosaic' },
+      { id: 'media/Story-Manga', kind: 'media', slug: 'Story-Manga', name: 'Story Manga',
+        medium: 'manga' }] };
+    const w = mount({ '/subjects.json': list,
+      '/sessions.json': { sessions: [{ id: 's1', subject: 'courses/Galois-Theory' }] } });
+    await sleep(20);
+    w.document.getElementById('canvas-save').click();
+    await sleep(20);
+    const heads = Array.from(w.document.querySelectorAll('#notes-send-list .notes-send-group'))
+      .map((e) => e.textContent);
+    check('the picker offers Random lessons first, then Recent, Courses, Projects, Media',
+          rows(w).join(',') === 'Random lessons,Galois Theory,Probability,Mosaic,Story Manga'
+          && heads.join('|') === 'Recent|Courses|Projects|Media',
+          rows(w).join(',') + ' / ' + heads.join('|'));
     w.close();
   }
 
@@ -158,7 +187,7 @@ const asks = (w, url) => w.asked.filter((a) => a.url === url).length;
     w.document.getElementById('canvas-save').click();
     check('with nothing kept the panel says it is asking, not nothing',
           !w.document.getElementById('notes-send').hidden && rows(w).length === 0
-          && /Getting the courses and projects/.test(waitLine(w)) && !again(w),
+          && /Getting the courses, projects and media/.test(waitLine(w)) && !again(w),
           waitLine(w));
     check('and the request carries a signal, so it can be abandoned',
           w.asked.some((a) => a.url === '/subjects.json' && a.signal));

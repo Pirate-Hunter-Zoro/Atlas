@@ -156,6 +156,19 @@ h2 {
   padding: .1rem .5rem; border-radius: 1rem;
   background: var(--live); color: var(--paper);
 }
+/* A media row's medium, and a story hit's section. */
+.medium-badge {
+  flex: none;
+  font-family: var(--ui); font-size: .7rem; font-weight: 700;
+  letter-spacing: .04em; text-transform: lowercase;
+  padding: .12rem .5rem; border-radius: 1rem;
+  border: 1px solid var(--rule); color: var(--ink-2);
+  background: var(--paper);
+}
+.entry-section {
+  flex: none; font-family: var(--ui); font-size: .7rem; color: var(--ink-3);
+}
+.story-hit .row-name { font-size: .94rem; }
 .row.notice { flex-direction: row; align-items: center; gap: .6rem;
   border-left: 3px solid var(--ask); }
 .row.notice .row-main { display: flex; flex-direction: column; gap: .15rem; flex: 1; }
@@ -272,17 +285,18 @@ button.action { font: inherit; cursor: pointer; }
 @media (min-width: 30rem) { .sheet-actions { grid-template-columns: 1.6fr 1fr; } }
 .sheet-actions .action { min-height: 3.4rem; text-align: left; }
 #annot-file, #annot-url, #annot-subject, #annot-bar { width: 100%; margin-top: .9rem; }
-#annot-subject {
+#annot-subject, #maker-medium {
   font: inherit; font-size: 1rem; padding: .6rem .7rem; border-radius: .5rem;
   border: 1px solid var(--rule); background: var(--paper-2); color: var(--ink);
 }
+#maker-medium { width: 100%; margin-top: .35rem; }
 #maker-name, #dropper-name, #sender-find, #annot-url {
   width: 100%; margin-top: .9rem;
   font: inherit; font-size: 1.05rem;
   padding: .7rem .8rem; border-radius: .5rem;
   border: 1px solid var(--rule); background: var(--paper-2); color: var(--ink);
 }
-.picks { display: flex; gap: .5rem; margin-top: .4rem; }
+.picks { display: flex; gap: .5rem; margin-top: .4rem; flex-wrap: wrap; }
 .picks button {
   font: inherit; font-family: var(--ui); font-size: .92rem;
   min-height: 2.75rem; padding: .5rem 1.2rem; cursor: pointer;

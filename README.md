@@ -1,11 +1,13 @@
 # Atlas
 
-Every course and project I work on, in one public repository. Courses get a tutoring board
-that teaches them and writes the mathematics up; projects get a board that codes with me.
+Every course, project and media subject I work on, in one public repository. Courses get a
+tutoring board that teaches them and writes the mathematics up; projects get a board that codes
+with me; media subjects get a companion whose guide is a Story page.
 
 The board is `board/`. Its own README, [board/README.md](board/README.md), covers processes,
-sessions and the invariants. How a tutor turn teaches is
-[board/TEACHING.md](board/TEACHING.md).
+sessions and the invariants. Courses and projects are taught by
+[board/TEACHING.md](board/TEACHING.md); media subjects follow the companion method in
+[board/COMPANION.md](board/COMPANION.md).
 
 ## Hard constraints
 
@@ -34,24 +36,32 @@ Atlas/
   upkeep.d/hook          what upkeep asks of Atlas
   .githooks/             pre-commit (the public-repo gate) and commit-msg
   board/                 the tutoring board: server, CLI, web client, tests
+  board/COMPANION.md     the media companion method
   ai-config/             the AI assistant configuration; a private repository, ignored here
   sessions/<id>/         tutoring sessions; Mac only, ignored
   courses/<Name>/        one directory per course
   projects/<Name>/       one directory per project
+  media/<Name>/          one directory per media subject, one story in one medium
 ```
 
-A **subject** is any directory directly under `courses/` or `projects/`. Its kind is its
-parent. Nothing lists the subjects: `mkdir projects/X` makes a project, because a registry is
-a file somebody forgets to edit. `ls courses projects` or the board's home screen shows them.
+A **subject** is any directory directly under `courses/`, `projects/` or `media/`. Its kind is
+its parent. Nothing lists the subjects: `mkdir projects/X` makes a project, because a registry
+is a file somebody forgets to edit. `ls courses projects media` or the board's home screen
+shows them. A media subject declares its medium in `tutorboard.json` (`{name, medium}`), one of
+manga, anime, book, film, show, game or other; an adaptation is its own subject, and nothing is
+shared between two media of the same story. Courses and projects keep `{name}` and the rest of
+`tutorboard.json` as before.
 
 Inside a subject:
 
 | Path | What it is | Tracked |
 | --- | --- | --- |
-| `tutorboard.json` | `name`, `check`, `speech` | yes |
+| `tutorboard.json` | `name`, `check`, `speech`; a media subject also carries `medium` | yes |
 | `Brewfile`, `mise.toml`, `mise.lock`, `tools/<name>.sh` | the machine tools and toolchains it needs; a tap must be in the root `Brewfile.taps` | yes |
 | `RULES.md` | the owner's standing rules; a tutor turn may not commit it | yes |
 | `TUTOR.md` | the tutor's memory, written only with `board memo`; End, real work and the board's save commit it, a terminal `board push` leaves a memo-only change alone, and a turn alone never commits it | yes |
+| `progress.json` | a media subject's ordered declared positions; the last one is current, appended only with `board progress` | yes |
+| `guide.json` | a media subject's structured guide: Cast, Places and factions, Terms, Timeline, Open questions, Previously; written only with `board guide` and holding only entries up to the current position | yes |
 | `README.md` | the owner's own notes; never fed to a turn | yes |
 | `docs/<slug>/` | an artifact: `doc.json` plus its source | yes |
 | `materials/`, `.ink/` | uploaded and third-party files, and ink on documents | no |
@@ -60,8 +70,10 @@ Inside a subject:
 Textbooks, lecture slides, assignment handouts, `materials/` and session uploads are ignored.
 Worked solutions, write-ups and the owner's handwritten answers are tracked. A course's tracked
 figure assets under `results/` stay tracked. A course write-up builds two PDFs -- an accessible
-reading copy and a formal turn-in copy -- and the board serves both. A project carries no
-write-up, and the library lists nothing under `projects/*/docs`.
+reading copy and a formal turn-in copy -- and the board serves both. A project or media subject
+carries no write-up, no LaTeX and no PDF, and the library lists nothing under `projects/*/docs`
+or `media/*/docs`. A media subject's guide is its own Story page, written with `board guide`;
+its positions are recorded with `board progress`, and End commits both with `TUTOR.md`.
 
 ## The one Mac
 

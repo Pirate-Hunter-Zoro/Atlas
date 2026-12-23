@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Board">
+<meta name="theme-color" content="#fbfaf7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#16171a" media="(prefers-color-scheme: dark)">
+<title>Story</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="icon" href="/icon-192.png">
+<link rel="stylesheet" href="/static/typeface.css">
+<link rel="stylesheet" href="/static/story.css">
+<script src="/static/typeface.js" defer></script>
+</head>
+<!-- The Story page for one media subject: its current position and trail,
+     the six guide sections, an entry list searchable by title and alias, and
+     the selected entry with its revealing position and cross-links. All
+     guide and subject text is drawn with textContent, never innerHTML. -->
+<body>
+
+<header id="storybar">
+  <div class="bar-left">
+    <a id="story-home" href="/" title="home">‹</a>
+    <span class="wordmark">Story</span>
+  </div>
+  <div class="bar-right">
+    <select id="story-switch" aria-label="switch story">
+      <option value="">switch story…</option>
+    </select>
+    <button id="story-reload" type="button" title="reload the guide">↻</button>
+  </div>
+</header>
+
+<main id="story">
+  <div class="story-head">
+    <h1 id="story-title">Story</h1>
+    <span id="story-medium" class="medium-badge" hidden></span>
+  </div>
+
+  <p id="story-said" class="said" hidden></p>
+
+  <section id="story-progress-section">
+    <h2>Position</h2>
+    <div id="story-progress" class="trail" aria-label="recorded positions"></div>
+    <p id="story-progress-none" class="hint" hidden>No position recorded yet.</p>
+  </section>
+
+  <nav id="story-tabs" class="story-tabs" role="tablist"
+       aria-label="guide sections"></nav>
+
+  <input id="story-find" class="find" type="search" autocomplete="off"
+         autocorrect="off" autocapitalize="off" spellcheck="false"
+         placeholder="find an entry by title or alias"
+         aria-label="find an entry by title or alias">
+
+  <article id="story-entry" class="story-entry" hidden>
+    <div class="entry-head">
+      <h2 id="entry-title" class="entry-title"></h2>
+      <button id="entry-close" class="entry-close" type="button"
+              title="close this entry">✕</button>
+    </div>
+    <p id="entry-aliases" class="entry-aliases" hidden></p>
+    <p id="entry-revealed" class="entry-revealed" hidden></p>
+    <p id="entry-body" class="entry-body"></p>
+    <div id="entry-links" class="entry-links" hidden></div>
+  </article>
+
+  <div id="story-list" class="rows"></div>
+  <p id="story-list-none" class="hint" hidden>No entries yet.</p>
+</main>
+
+<script src="/static/keyguard.js"></script>
+<script src="/static/story.js"></script>
+</body>
+</html>

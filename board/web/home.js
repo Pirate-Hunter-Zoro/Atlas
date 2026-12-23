@@ -60,6 +60,11 @@ var els = {
   projectNone: $("project-none"),
   newCourse: $("new-course"),
   newProject: $("new-project"),
+  mediaList: $("media-list"),
+  mediaNone: $("media-none"),
+  newMedia: $("new-media"),
+  mediaHits: $("media-hits"),
+  mediaHitsNone: $("media-hits-none"),
   pastList: $("past-list"),
   pastNone: $("past-none"),
   pastMore: $("past-more"),
@@ -83,6 +88,8 @@ var els = {
   maker: $("maker"),
   makerKind: $("maker-kind"),
   makerName: $("maker-name"),
+  makerMediumWrap: $("maker-medium-wrap"),
+  makerMedium: $("maker-medium"),
   makerBook: $("maker-book"),
   makerBookFile: $("maker-book-file"),
   makerBar: $("maker-bar"),
@@ -108,6 +115,7 @@ var els = {
   senderList: $("sender-list"),
   senderNewCourse: $("sender-new-course"),
   senderNewProject: $("sender-new-project"),
+  senderNewMedia: $("sender-new-media"),
   senderSaid: $("sender-said"),
   senderClose: $("sender-close")
 };
@@ -674,6 +682,7 @@ function annotate() {
 var SUBJECTS_KEY = "board.subjects";
 var subjectsData = keptSubjects();   /* the last /subjects.json, or the kept one */
 var subjectsMissed = false;          /* the last refresh failed */
+var storiesData = null;              /* the last /stories.json, for the search */
 
 function keptSubjects() {
   try {
@@ -693,8 +702,8 @@ function keepSubjects(got) {
 }
 
 function listWaiting() {
-  return subjectsMissed ? "The courses and projects did not come; asking again…"
-                        : "Getting the courses and projects…";
+  return subjectsMissed ? "The courses, projects and media did not come; asking again…"
+                        : "Getting the courses, projects and media…";
 }
 
 /* The open pickers again, once a refresh lands or fails. The annotate
@@ -720,14 +729,39 @@ function subjectRow(s, last) {
   return box;
 }
 
+/* A media subject's current position: `current`, else the last recorded one,
+   else "". */
+function mediaCurrent(s) {
+  if (s && typeof s.current === "string" && s.current) return s.current;
+  var pos = (s && Array.isArray(s.positions)) ? s.positions : [];
+  return pos.length ? String(pos[pos.length - 1]) : "";
+}
+
 function subjectLink(s, last) {
   var a = el("a", "row");
-  a.href = "/library?subject=" + enc(s.id) + "&from=home";
-  a.setAttribute("data-subject", s.id);
-  a.appendChild(el("span", "row-name", subjectName(s)));
   var open = ((sessionsData && sessionsData.sessions) || []).filter(function (r) {
     return !r.ended && r.subject === s.id;
   }).length;
+  if (s.kind === "media") {
+    a.href = "/story?subject=" + enc(s.id);
+    a.setAttribute("data-subject", s.id);
+    a.setAttribute("data-kind", "media");
+    var top = el("span", "row-top");
+    top.appendChild(el("span", "row-name", subjectName(s)));
+    if (s.medium) top.appendChild(el("span", "medium-badge", s.medium));
+    a.appendChild(top);
+    var mbits = [];
+    if (open) mbits.push(plural(open, "open session", "open sessions"));
+    if (last) mbits.push("last: " + day(last));
+    a.appendChild(el("span", "row-sub", mbits.length ? mbits.join("  ·  ")
+      : (s.medium || s.id)));
+    var at = mediaCurrent(s);
+    a.appendChild(el("span", "row-last", at ? "at: " + at : "no position yet"));
+    return a;
+  }
+  a.href = "/library?subject=" + enc(s.id) + "&from=home";
+  a.setAttribute("data-subject", s.id);
+  a.appendChild(el("span", "row-name", subjectName(s)));
   var bits = [];
   if (open) bits.push(plural(open, "open session", "open sessions"));
   if (last) bits.push("last: " + day(last));
@@ -736,6 +770,45 @@ function subjectLink(s, last) {
 }
 
 function subjectName(s) { return s.name || s.slug || s.id; }
+
+/* Story guide entries matching the search, across every media subject:
+   titles and aliases, case-insensitive. Each row opens that entry in its
+   Story page. Nothing is drawn when the search is empty. */
+function paintStoryHits(q) {
+  if (!els.mediaHits) return;
+  els.mediaHits.textContent = "";
+  var all = (storiesData && Array.isArray(storiesData.entries)) ? storiesData.entries : [];
+  var hits = !q ? [] : all.filter(function (e) {
+    if (!e || !e.id || !e.subject) return false;
+    var names = [e.title].concat(Array.isArray(e.aliases) ? e.aliases : []);
+    return names.some(function (v) {
+      return v && String(v).toLowerCase().indexOf(q) >= 0;
+    });
+  });
+  hits.forEach(function (e) {
+    var a = el("a", "row story-hit");
+    a.href = "/story?subject=" + enc(e.subject) + "&entry=" + enc(e.id);
+    a.setAttribute("data-subject", e.subject);
+    a.setAttribute("data-entry", e.id);
+    var top = el("span", "row-top");
+    top.appendChild(el("span", "row-name", e.title || e.id));
+    if (e.section) top.appendChild(el("span", "entry-section", e.section));
+    a.appendChild(top);
+    var bits = [];
+    if (e.subject_name) bits.push(e.subject_name);
+    if (e.medium) bits.push(e.medium);
+    if (bits.length) a.appendChild(el("span", "row-sub", bits.join("  ·  ")));
+    if (Array.isArray(e.aliases) && e.aliases.length) {
+      a.appendChild(el("span", "row-last", "also: " + e.aliases.join(", ")));
+    }
+    els.mediaHits.appendChild(a);
+  });
+  els.mediaHits.hidden = hits.length === 0;
+  if (els.mediaHitsNone) {
+    els.mediaHitsNone.textContent = "No story entry matches.";
+    els.mediaHitsNone.hidden = !q || hits.length > 0;
+  }
+}
 
 /* THE ONE ORDER every picker offers subjects in, here and on the board and
    the canvas: Random lessons, the catch-all (/subjects.json `scratch`), first
@@ -754,8 +827,9 @@ function pickGroups(list) {
   var recent = rest.filter(function (s) { return !!last[s.id]; }).slice(0, RECENT);
   rest = rest.filter(function (s) { return recent.indexOf(s) < 0; });
   return [["", top], ["Recent", recent],
-          ["Courses", rest.filter(function (s) { return s.kind !== "project"; })],
-          ["Projects", rest.filter(function (s) { return s.kind === "project"; })]]
+          ["Courses", rest.filter(function (s) { return s.kind === "course"; })],
+          ["Projects", rest.filter(function (s) { return s.kind === "project"; })],
+          ["Media", rest.filter(function (s) { return s.kind === "media"; })]]
     .filter(function (g) { return g[1].length; });
 }
 
@@ -785,7 +859,7 @@ function byUse(list) {
 }
 
 function subjectFound(s, q) {
-  return !q || [s.name, s.slug, s.id]
+  return !q || [s.name, s.slug, s.id, s.medium]
     .some(function (v) { return v && String(v).toLowerCase().indexOf(q) >= 0; });
 }
 
@@ -797,6 +871,7 @@ function paintSubjects(data) {
   });
   var courses = list.filter(function (s) { return s.kind === "course"; });
   var projects = list.filter(function (s) { return s.kind === "project"; });
+  var media = list.filter(function (s) { return s.kind === "media"; });
   els.courseList.innerHTML = "";
   courses.forEach(function (s) { els.courseList.appendChild(subjectRow(s, last[s.id])); });
   els.courseNone.textContent = q ? "No course matches." : "No course yet.";
@@ -805,6 +880,13 @@ function paintSubjects(data) {
   projects.forEach(function (s) { els.projectList.appendChild(subjectRow(s, last[s.id])); });
   els.projectNone.textContent = q ? "No project matches." : "No project yet.";
   els.projectNone.hidden = projects.length > 0;
+  if (els.mediaList) {
+    els.mediaList.textContent = "";
+    media.forEach(function (s) { els.mediaList.appendChild(subjectRow(s, last[s.id])); });
+    els.mediaNone.textContent = q ? "No media matches." : "No media yet.";
+    els.mediaNone.hidden = media.length > 0;
+  }
+  paintStoryHits(q);
 }
 
 /* --------------------------------------------- deleting a subject, the sheet */
@@ -819,7 +901,8 @@ function openDropper(s) {
   dropFor = s;
   dropOpen = false;
   dropping = false;
-  els.dropperKind.textContent = "delete " + (s.kind === "project" ? "project" : "course");
+  els.dropperKind.textContent = "delete " + (s.kind === "project" ? "project"
+    : s.kind === "media" ? "media" : "course");
   els.dropperTitle.textContent = subjectName(s);
   els.dropperSlug.textContent = s.slug || "";
   els.dropperName.value = "";
@@ -972,7 +1055,8 @@ function paintSender() {
       b.type = "button";
       b.disabled = sending;
       b.setAttribute("data-id", s.id);
-      b.appendChild(el("span", "sender-kind", s.kind === "project" ? "project" : "course"));
+      b.appendChild(el("span", "sender-kind", s.kind === "project" ? "project"
+        : s.kind === "media" ? "media" : "course"));
       b.appendChild(el("span", "", subjectName(s)));
       b.onclick = function () { sendTo(s.id, subjectName(s)); };
       els.senderList.appendChild(b);
@@ -980,10 +1064,11 @@ function paintSender() {
   });
   if (!els.senderList.children.length) {
     els.senderList.appendChild(el("p", "hint", q ? "None matches."
-      : subjectsData ? "No course or project yet." : listWaiting()));
+      : subjectsData ? "No course, project or media yet." : listWaiting()));
   }
   els.senderNewCourse.disabled = sending;
   els.senderNewProject.disabled = sending;
+  if (els.senderNewMedia) els.senderNewMedia.disabled = sending;
 }
 
 function sendTo(subject, name) {
@@ -1043,13 +1128,16 @@ var makerThen = null;         /* what is done with the subject once made */
 /* `then(subject)` runs once the subject is made: the send sheet's + new,
    which sends its session there. */
 function openMaker(kind, then) {
-  makerKind = kind === "project" ? "project" : "course";
+  makerKind = kind === "project" ? "project" : kind === "media" ? "media" : "course";
   making = false;
   makerThen = then || null;
   els.makerKind.textContent = "new " + makerKind
     + (makerThen ? ", and the session sent to it" : "");
   els.makerName.value = "";
-  els.makerName.placeholder = makerKind === "course" ? "Linear Algebra" : "Diarization";
+  els.makerName.placeholder = makerKind === "course" ? "Linear Algebra"
+    : makerKind === "media" ? "Dorohedoro-Manga" : "Diarization";
+  if (els.makerMediumWrap) els.makerMediumWrap.hidden = makerKind !== "media";
+  if (els.makerMedium && makerKind === "media") els.makerMedium.value = "manga";
   /* A textbook only for a course made from + new: the send sheet's maker
      sends an existing session there instead. */
   els.makerBook.hidden = makerKind !== "course" || !!makerThen;
@@ -1121,6 +1209,9 @@ function makeSubject() {
   making = true;
   paintMaker();
   var body = { kind: makerKind, name: name };
+  if (makerKind === "media") {
+    body.medium = (els.makerMedium && els.makerMedium.value) || "manga";
+  }
   postJSON("/subjects/new", body).then(function (got) {
     making = false;
     if (!got || !got.ok) {
@@ -1274,18 +1365,20 @@ function refresh() {
   return Promise.all([
     needed("/sessions.json"),
     needed("/subjects.json"),
+    needed("/stories.json"),
     getJSON("/notices.json").catch(function () { return null; })
   ]).then(function (all) {
     els.dot.className = "dot live";
     retryWait = RETRY_FIRST;
     sessionsData = all[0] || { sessions: [] };
     subjectsData = all[1] || { subjects: [] };
+    storiesData = all[2] || { entries: [] };
     subjectsMissed = false;
     keepSubjects(subjectsData);
     paintSessions(sessionsData);
     paintSubjects(subjectsData);
     paintPickers();
-    if (all[2]) paintNotices(all[2]);
+    if (all[3]) paintNotices(all[3]);
     route();
     loadHealth();
   }).catch(function (e) {
@@ -1312,6 +1405,7 @@ function repaint() {
 els.newSession.onclick = newSession;
 els.newCourse.onclick = function () { openMaker("course"); };
 els.newProject.onclick = function () { openMaker("project"); };
+if (els.newMedia) els.newMedia.onclick = function () { openMaker("media"); };
 els.makerName.addEventListener("input", function () { makerSay(""); paintMaker(); });
 els.makerName.addEventListener("keydown", function (ev) {
   if (ev.key === "Enter") makeSubject();
@@ -1352,6 +1446,7 @@ els.dropper.addEventListener("click", function (ev) {
 els.senderFind.addEventListener("input", paintSender);
 els.senderNewCourse.onclick = function () { senderNew("course"); };
 els.senderNewProject.onclick = function () { senderNew("project"); };
+if (els.senderNewMedia) els.senderNewMedia.onclick = function () { senderNew("media"); };
 els.senderClose.onclick = closeSender;
 els.sender.addEventListener("click", function (ev) {
   if (ev.target === els.sender) closeSender();

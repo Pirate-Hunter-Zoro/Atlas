@@ -61,11 +61,32 @@ def flat(said):
 
 
 METHOD = os.path.join(ROOT, "TEACHING.md")
+COMPANION = os.path.join(ROOT, "COMPANION.md")
 check("the method ships with the board", os.path.isfile(METHOD))
 text = open(METHOD, encoding="utf-8").read() if os.path.isfile(METHOD) else ""
 FLAT = flat(text)
 check("the brief names it where it is, from the Atlas root a turn runs in",
       brief_mod.METHOD == "board/TEACHING.md")
+check("the media companion method ships beside it, and the brief names it",
+      os.path.isfile(COMPANION)
+      and brief_mod.COMPANION_METHOD == "board/COMPANION.md")
+COMPANION_TEXT = open(COMPANION, encoding="utf-8").read() if os.path.isfile(COMPANION) else ""
+check("TEACHING.md points media sessions at COMPANION.md",
+      "[COMPANION.md](COMPANION.md)" in text)
+COMPANION_NAMED = sorted(set(re.findall(r"`board ([a-z][a-z-]*)", COMPANION_TEXT)))
+check("every `board` command COMPANION.md names is one, and it names progress and guide%s"
+      % (": " + ", ".join(c for c in COMPANION_NAMED
+                          if c not in boardcli.COMMANDS)
+         if [c for c in COMPANION_NAMED if c not in boardcli.COMMANDS] else ""),
+      "progress" in COMPANION_NAMED and "guide" in COMPANION_NAMED
+      and all(c in boardcli.COMMANDS for c in COMPANION_NAMED))
+check("COMPANION.md stays short enough to read in one sitting (%d lines)"
+      % COMPANION_TEXT.count("\n"), 0 < COMPANION_TEXT.count("\n") <= 600)
+HELP = boardcli.__doc__ or ""
+check("board help lists progress, guide and bind --medium",
+      "board progress" in HELP and "board guide" in HELP
+      and "--medium" in HELP and "progress" in boardcli.COMMANDS
+      and "guide" in boardcli.COMMANDS)
 
 # ---------------------------------------------------------------------------
 # THE DOCUMENT'S SHAPE

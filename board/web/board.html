@@ -38,6 +38,9 @@
          bind it; the course's name is its label. -->
     <button id="btn-subject" class="sess-ctl subject-chip" type="button"
             title="the course or project this session is about"><span id="course">unbound</span><span class="caret"> ▾</span></button>
+    <!-- A media-bound session's way to its subject's Story page; hidden for
+         every other kind, and not one of the four session controls. -->
+    <a id="btn-story" class="story-link" href="/story" title="open this story's guide" hidden>story</a>
     <button id="btn-mode" class="sess-ctl mode-toggle" type="button"
             title="teach: you write the code; do: the tutor writes it"><span class="mode-teach">teach</span><span class="mode-do">do</span></button>
     <span id="chapter" class="muted"></span>
@@ -210,15 +213,25 @@
 <div id="subjpick" class="barmenu hdrmenu" hidden>
   <p id="subjpick-head" class="subjpick-head" hidden></p>
   <input id="subjpick-filter" type="search" autocomplete="off"
-         placeholder="find a course or project">
+         placeholder="find a course, project or media">
   <div id="subjpick-list"></div>
   <div id="subjpick-new" class="subjpick-new">
     <button id="subjpick-course" type="button">+ new course</button>
     <button id="subjpick-project" type="button">+ new project</button>
+    <button id="subjpick-media" type="button">+ new media</button>
   </div>
   <button id="subjpick-skip" type="button" hidden>end without sending</button>
   <div id="subjpick-form" class="subjpick-form" hidden>
     <input id="subjpick-name" type="text" autocomplete="off" placeholder="name">
+    <select id="subjpick-medium" aria-label="medium" hidden>
+      <option value="manga">manga</option>
+      <option value="anime">anime</option>
+      <option value="book">book</option>
+      <option value="film">film</option>
+      <option value="show">show</option>
+      <option value="game">game</option>
+      <option value="other">other</option>
+    </select>
     <button id="subjpick-go" type="button" class="primary">make it and bind</button>
   </div>
   <p id="subjpick-said" class="hdrmenu-note muted"></p>

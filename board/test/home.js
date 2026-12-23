@@ -129,6 +129,7 @@ async function stubbed() {
           opened: '2026-08-30 09:00:00', ended: '2026-08-30 10:00:00',
           url: '/s/' + LECT + '/board' }].concat(older) },
     '/subjects.json': { ok: true, subjects: SUBJECTS },
+    '/stories.json': { ok: true, subjects: [], entries: [] },
     '/notices.json': { ok: true, notices: [
       { t: now - 60, text: 'report t0031 landed', subject: 'projects/Cohort-Study' },
       { t: now - 30, text: 'report t0032 landed', subject: 'projects/Cohort-Study' }] },
@@ -232,13 +233,13 @@ async function stubbed() {
   await sleep(80);
 
   const order = ['continue', 'new-session', 'notices', 'find', 'courses', 'projects',
-                 'past', 'make', 'settings'];
+                 'media', 'past', 'make', 'settings'];
   const at = order.map((id) => {
     const e = d.getElementById(id);
     return e ? Array.prototype.indexOf.call(d.querySelectorAll('main *'), e) : -1;
   });
   check('top to bottom: Continue, New session, notices, the search, Courses, '
-        + 'Projects, Past sessions, the three actions, Settings',
+        + 'Projects, Media, Past sessions, the three actions, Settings',
         at.every((n, i) => n >= 0 && (i === 0 || n > at[i - 1])));
 
   // THE RE-CENTRE PILL is mounted as on the board, under the home key, and
@@ -380,8 +381,8 @@ async function stubbed() {
   const urls = () => w.asked.map((r) => r.url);
   check('the start screen asks nothing of the old switch route or /atlas.json',
         !urls().some((u) => /^\/(switch|atlas\.json)/.test(u)));
-  check('and reads the sessions, subjects and notices it draws',
-        ['/sessions.json', '/subjects.json', '/notices.json']
+  check('and reads the sessions, subjects, stories and notices it draws',
+        ['/sessions.json', '/subjects.json', '/stories.json', '/notices.json']
           .every((u) => urls().indexOf(u) >= 0));
   check('and asks for no assistant listing: there is nothing to choose',
         !urls().some((u) => u === '/assistants.json' || u === '/default-agent'));
@@ -829,28 +830,35 @@ async function stubbed() {
   // preselects it.
   {
     const withRandom = { ok: true, scratch: 'courses/Random',
-      subjects: SUBJECTS.concat([{ id: 'courses/Random', kind: 'course', slug: 'Random',
-                                   name: 'Random lessons' }]) };
+      subjects: SUBJECTS.concat([
+        { id: 'courses/Random', kind: 'course', slug: 'Random', name: 'Random lessons' },
+        { id: 'media/Story-Manga', kind: 'media', slug: 'Story-Manga',
+          name: 'Story Manga', medium: 'manga', positions: ['ch 1', 'ch 2'], current: 'ch 2' }]) };
     const rw = load('', { over: { '/subjects.json': withRandom } });
     await sleep(80);
     const rd = rw.document;
     rd.querySelector('[data-send-for="' + LECT + '"]').click();
     const ids = Array.from(rd.querySelectorAll('#sender-list button')).map((b) => b.getAttribute('data-id'));
     const first = rd.getElementById('sender-list').firstElementChild;
-    check('the send sheet offers Random lessons first, then Recent, Courses, Projects',
+    check('the send sheet offers Random lessons first, then Recent, Courses, Projects, Media',
           ids.join('|') === ['courses/Random', 'courses/Galois-Theory', 'projects/Cohort-Study',
-            'courses/Probability', 'projects/local-models', 'projects/Mosaic'].join('|')
+            'courses/Probability', 'projects/local-models', 'projects/Mosaic',
+            'media/Story-Manga'].join('|')
           && first && first.getAttribute('data-id') === 'courses/Random'
-          && /Random lessons/.test(first.textContent));
+          && /Random lessons/.test(first.textContent)
+          && Array.from(rd.querySelectorAll('#sender-list .sender-group'))
+            .map((e) => e.textContent).join('|') === 'Recent|Courses|Projects|Media');
     rd.getElementById('sender-close').click();
     rd.getElementById('act-annotate').click();
     const sel = rd.getElementById('annot-subject');
     const vals = Array.from(sel.querySelectorAll('option')).map((o) => o.value);
-    check('Annotate a PDF preselects Random lessons, first, with "not yet" still last',
+    check('Annotate a PDF preselects Random lessons, first, with "not yet" still last, '
+          + 'and Media as a picker group',
           sel.value === 'courses/Random' && vals[0] === 'courses/Random'
           && vals[vals.length - 1] === ''
           && Array.from(sel.querySelectorAll('optgroup')).map((g) => g.label).join('|')
-            === 'Recent|Courses|Projects');
+            === 'Recent|Courses|Projects|Media'
+          && vals.indexOf('media/Story-Manga') > vals.indexOf('courses/Probability'));
     rw.close();
   }
 
@@ -882,7 +890,7 @@ async function stubbed() {
     const nsel = nd.getElementById('annot-subject');
     const waitOpt = () => nsel.querySelector('option[disabled]');
     check('with nothing kept, Annotate says it is asking, not nothing',
-          waitOpt() && /Getting the courses and projects/.test(waitOpt().textContent)
+          waitOpt() && /Getting the courses, projects and media/.test(waitOpt().textContent)
           && nsel.value === '', waitOpt() && waitOpt().textContent);
     await sleep(220);
     check('and, not answered in WAIT_MS, that the list did not come',
@@ -1021,6 +1029,98 @@ async function stubbed() {
     bd.getElementById('new-project').click();
     check('a project has no textbook field', bd.getElementById('maker-book').hidden);
     bd.getElementById('maker-close').click();
+  }
+
+  // THE MEDIA LIST AND ITS SEARCH: a media subject's row shows title, medium,
+  // current position and recent use and opens its Story page; home's search
+  // finds a guide entry by title or alias and opens it at that entry; + new
+  // media asks for the medium and posts it.
+  {
+    const MEDIA = { id: 'media/Dorohedoro-Manga', kind: 'media', slug: 'Dorohedoro-Manga',
+      name: 'Dorohedoro-Manga', medium: 'manga', positions: ['ch 1', 'ch 2'], current: 'ch 2' };
+    const listing = JSON.parse(JSON.stringify(answers['/sessions.json']));
+    listing.sessions.push({ id: '20261201-100000', title: 'reading it',
+      subject: 'media/Dorohedoro-Manga', subject_name: 'Dorohedoro-Manga',
+      mode: 'teach', opened: '2026-12-01 09:00:00', ended: '2026-12-01 10:00:00',
+      url: '/s/20261201-100000/board' });
+    const stories = { ok: true, subjects: [MEDIA], entries: [
+      { subject: 'media/Dorohedoro-Manga', subject_name: 'Dorohedoro-Manga', medium: 'manga',
+        id: 'caiman', title: 'Caiman', aliases: ['Lizard head'], section: 'Cast',
+        revealed_at: 'ch 1' },
+      { subject: 'media/Dorohedoro-Manga', subject_name: 'Dorohedoro-Manga', medium: 'manga',
+        id: 'nikaido', title: 'Nikaido', aliases: ['Gyoza fan'], section: 'Cast',
+        revealed_at: 'ch 2' }] };
+    const mw = load('', { over: {
+      '/subjects.json': { ok: true, subjects: SUBJECTS.concat([MEDIA]) },
+      '/stories.json': stories, '/sessions.json': listing } });
+    await sleep(80);
+    const md = mw.document;
+    const mrow = md.querySelector('#media-list .row[data-subject="media/Dorohedoro-Manga"]');
+    check('home Media list shows title, medium, current position and recent use, and opens '
+          + 'the Story page',
+          !md.getElementById('media').hidden && mrow
+          && /Dorohedoro-Manga/.test(mrow.textContent)
+          && mrow.querySelector('.medium-badge').textContent === 'manga'
+          && /at: ch 2/.test(mrow.textContent)
+          && /last: 2026-12-01/.test(mrow.textContent)
+          && mrow.getAttribute('href') === '/story?subject=media%2FDorohedoro-Manga');
+    const findMedia = md.getElementById('find');
+    typeIn(findMedia, 'lizard');
+    const hits = () => Array.from(md.querySelectorAll('#media-hits .story-hit'));
+    check('home search finds a guide entry by its alias and opens it in the Story page',
+          hits().length === 1 && /Caiman/.test(hits()[0].textContent)
+          && hits()[0].getAttribute('href')
+            === '/story?subject=media%2FDorohedoro-Manga&entry=caiman'
+          && !md.getElementById('media-hits').hidden
+          && md.getElementById('media-hits-none').hidden
+          && md.querySelectorAll('#media-list .row').length === 0);
+    typeIn(findMedia, 'NIKAIDO');
+    check('and by its title, case-insensitively',
+          hits().length === 1 && /Nikaido/.test(hits()[0].textContent)
+          && hits()[0].getAttribute('href')
+            === '/story?subject=media%2FDorohedoro-Manga&entry=nikaido');
+    typeIn(findMedia, 'nobody');
+    check('a story entry search with no match says so and hides the hits',
+          hits().length === 0 && md.getElementById('media-hits').hidden
+          && !md.getElementById('media-hits-none').hidden
+          && md.getElementById('media-hits-none').textContent === 'No story entry matches.');
+    typeIn(findMedia, '');
+    check('clearing the search restores the Media row and hides the entry hits',
+          hits().length === 0 && md.querySelectorAll('#media-list .row').length === 1
+          && md.getElementById('media-hits').hidden
+          && md.getElementById('media-hits-none').hidden);
+
+    md.getElementById('new-media').click();
+    check('+ new media opens the maker with the medium select, seven media offered',
+          !md.getElementById('maker').hidden
+          && md.getElementById('maker-kind').textContent === 'new media'
+          && !md.getElementById('maker-medium-wrap').hidden
+          && Array.from(md.querySelectorAll('#maker-medium option')).map((o) => o.value)
+            .join('|') === 'manga|anime|book|film|show|game|other');
+    const mname = md.getElementById('maker-name');
+    mname.value = 'Dorohedoro-Anime';
+    mname.dispatchEvent(new mw.Event('input'));
+    md.getElementById('maker-medium').value = 'anime';
+    const posted = [];
+    mw.fetch = ((orig) => (u, init) => {
+      const url = String(u);
+      if (url === '/subjects/new') {
+        const body = JSON.parse(init.body);
+        posted.push(body);
+        return Promise.resolve({ status: 200, json: () => Promise.resolve({ ok: true,
+          subject: { id: 'media/' + body.name, kind: 'media', slug: body.name,
+                     name: body.name, medium: body.medium } }) });
+      }
+      return orig(u, init);
+    })(mw.fetch);
+    md.getElementById('maker-go').click();
+    await sleep(60);
+    check('making a media subject posts kind media with the chosen medium, and closes',
+          posted.length === 1 && posted[0].kind === 'media'
+          && posted[0].name === 'Dorohedoro-Anime' && posted[0].medium === 'anime'
+          && Object.keys(posted[0]).sort().join(',') === 'kind,medium,name'
+          && md.getElementById('maker').hidden);
+    mw.close();
   }
 
   // Addresses.

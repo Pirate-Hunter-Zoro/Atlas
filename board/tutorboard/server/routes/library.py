@@ -107,7 +107,9 @@ def post(h, repo, path):
     return NOT_MINE
 
 
-SUBJECT_ID = re.compile(r"\A(?:courses|projects|research|practice)/[A-Za-z0-9._-]+\Z")
+SUBJECT_ID = re.compile(
+    r"\A(?:%s)/[A-Za-z0-9._-]+\Z"
+    % "|".join(re.escape(parent) for parent, _kind in subjects.DIRS))
 
 
 def delete_doc(repo, subject, ident):

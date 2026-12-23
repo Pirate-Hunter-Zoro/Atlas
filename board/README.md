@@ -5,8 +5,9 @@ every browser holding the session open, typeset. Handwriting, typed answers and 
 back into an inbox that wakes the next turn. It runs on the owner's MacBook Air, the only
 machine where a model is called.
 
-[TEACHING.md](TEACHING.md) is the method every turn follows. The repository's own
-[README](../README.md) has the hard constraints and machine setup.
+[TEACHING.md](TEACHING.md) is the method every turn follows in a course or project;
+[COMPANION.md](COMPANION.md) is the media companion method for subjects under `media/`. The
+repository's own [README](../README.md) has the hard constraints and machine setup.
 
 ## Processes
 
@@ -87,8 +88,9 @@ A server started by hand or by a test sets neither variable, so it never pulls t
 | `tutorboard/lesson/` | cards, inbox, slate, turns, uploads, the save |
 | `tutorboard/course/` | a subject on disk: config, Repo, homework, library, reader pages, burn, book (the textbook index) |
 | `tutorboard/agents/` | the DeepSeek recipe, usage and cost, `board doctor`, speech |
-| `tutorboard/` (top level) | sessions, subjects, artifacts, memo, mode, brief, sense, build, sync, code, gitops, audit |
-| `web/` | home, board, slate and library pages; reader; ink; `sw.js`; vendored KaTeX and math.js |
+| `tutorboard/` (top level) | sessions, subjects, media (progress and guide), artifacts, memo, mode, brief, sense, build, sync, code, gitops, audit |
+| `web/` | home, board, slate, library and story pages; reader; ink; `sw.js`; vendored KaTeX and math.js |
+| `COMPANION.md` | the media companion method, selected by subject kind media |
 | `tex/` | `board-macros.tex` (generated from `web/macros.js` by `tools/sync-macros.py`) and the write-up template |
 | `scripts/` | install, ship, save-and-push, reachability |
 | `test/` | one suite per file, run by `test/run.py` |
@@ -130,12 +132,14 @@ Beside it: `cards/`, `slate/`, `answers/`,
 
 - **New.** Home's "New session" opens `/s/<id>/board`, unbound, in teach mode.
 - **Bind.** `board bind courses/<Name>` or the subject chip sets `subject` and appends a
-  non-waking `[bind]` line. Nothing moves or restarts. `--create` makes the subject first.
-  An unbound session is a generic lecture: its brief lists the subjects there are, and
-  Make binds it through the chip's picker before it makes anything.
-- **Send.** End on an unbound session opens the picker to send it: every course and project
-  in the one picker order every picker keeps (Random lessons, `subjects.SCRATCH`, then Recent,
-  Courses, Projects), a filter, `+ new`, and "end without sending". `POST /end {subject}`
+  non-waking `[bind]` line. Nothing moves or restarts. `--create` makes the subject first;
+  a media subject is `board bind media/<Name> --create --medium <medium>`. An unbound session
+  is a generic lecture: its brief lists the subjects there are, and Make binds it through the
+  chip's picker before it makes anything.
+- **Send.** End on an unbound session opens the picker to send it: every course, project and
+  media subject in the one picker order every picker keeps (Random lessons, `subjects.SCRATCH`,
+  then Recent, Courses, Projects, Media), a filter, `+ new`, and "end without sending".
+  `POST /end {subject}`
   runs `sessions.send` (bind, then file every upload into `materials/`) and ends it, one
   request at a time per session (`sessions.held`). Sending an unbound session sets its
   `sent_late`, so the wrap-up writes up the agreed answers (`prompts/wrapup-sent.md`) and
@@ -149,7 +153,8 @@ Beside it: `cards/`, `slate/`, `answers/`,
   `ended`, commits the subject's `TUTOR.md` and the session's artifacts and pushes (main only,
   and never past an unpushed commit of the owner's), recording the result in the session's
   `push.json` for the board's banner, then queues
-  a wrap-up turn that brings `TUTOR.md` up to date with `board memo`. A second End retries the
+  a wrap-up turn that brings `TUTOR.md` up to date with `board memo`. For a media subject End
+  commits its `guide.json` and `progress.json` with `TUTOR.md`. A second End retries the
   commit and the push.
 - **The tutor's chip** in the header says whether DeepSeek is listening, working or gone. It
   chooses nothing: there is one assistant.
@@ -164,20 +169,27 @@ takes it with the rest.
 **Every turn is cold.** The prompt carries the brief and the recap (`brief.py`), above the
 turn's own words. The brief is the method from `sense.py`, the subject's `RULES.md` at
 HEAD, its `TUTOR.md`, and what the owner did away from the board. A subject's `README.md` never
-enters it. `board brief` and `board recap` print the same text.
+enters it. Courses and projects are taught from `board/TEACHING.md`; a media subject's brief
+names kind media, its medium, its ordered positions and current one, its guide's path and read
+command, and `board/COMPANION.md`. `board brief` and `board recap` print the same text.
 
 **Uploads** land in the session's `uploads/` with a non-waking line. The tutor files them into
 the bound subject with `board file`, `materials/` by default, and their ink follows.
 
 ## Subjects
 
-A subject is a directory directly under `courses/` or `projects/` (`subjects.py`). No registry,
-no marker file.
+A subject is a directory directly under `courses/`, `projects/` or `media/` (`subjects.py`). Its
+kind is its parent: course, project or media. No registry, no marker file.
 
 - **`tutorboard.json`** holds `name`, `check` and optionally `speech` (`{lang, native, voice,
-  auto}`, see *Speech*). `board init` writes one.
-- **Create.** "+ course", "+ project" or `board bind <id> --create`. One commit makes the
-  directory, `tutorboard.json` and a `TUTOR.md` skeleton.
+  auto}`, see *Speech*). A media subject also holds `medium`, one of manga, anime, book, film,
+  show, game or other; missing or invalid is listed with its reason and refused by the media
+  commands. `board init` writes one.
+- **Create.** "+ course", "+ project", "+ new media", `board bind <id> --create`, or
+  `board bind media/<Name> --create --medium <medium>` (`--medium` is required and validated).
+  One commit makes the directory, `tutorboard.json` and a `TUTOR.md` skeleton. A media subject's
+  name carries its medium, and an adaptation is a second subject (`media/Story-Manga` and
+  `media/Story-Anime` share nothing).
 - **Memory.** `RULES.md` is the owner's; the brief reads it at HEAD and flags a working-tree
   edit, and the pre-commit hook refuses it in a turn. `TUTOR.md` is the tutor's: sections
   "Where things are", "Now", "Open decisions", "Done recently", at most 800 words, written
@@ -198,6 +210,24 @@ no marker file.
   PDFs) and remove the old directory. `subjects.LEGACY` maps an old session id and write-up
   path forward, and a `LEGACY` directory with no `tutorboard.json` is residue, not a subject.
 - **Check.** `board check [<path>]` runs the subject's `check` from its root.
+- **Media progress.** `board progress <subject> "<position>"` appends one position the owner
+  declared to a media subject's tracked `progress.json`; the positions stay in order and the
+  last is current. It is append-only, with no edit or drop, and refuses a non-media subject,
+  an empty or multi-line position, and any option flag. The tutor runs it only when the owner
+  states where they are.
+- **Media guide.** `board guide add|update|list <subject>` is the only writer of a media
+  subject's tracked `guide.json`. Sections are fixed: Cast, Places and factions, Terms,
+  Timeline, Open questions, Previously. An entry has `id`, `title`, `aliases`, `body`,
+  `revealed_at` and `links`; ids match `[a-z0-9][a-z0-9-]*` and are unique across the guide,
+  links must name another existing entry (never itself), and `revealed_at` must be a recorded
+  position at or before current (omitted on add means current). `list` prints the entries up to
+  current (`--json` prints the store); reads filter any entry ahead of current. End commits
+  `guide.json` and `progress.json` with `TUTOR.md` and pushes.
+- **Media method and write-up.** A media subject's turns follow `board/COMPANION.md`, not
+  `TEACHING.md`: the spoiler boundary is the current position, web search and cross-medium
+  knowledge are banned, and the guide is kept to the current position. A media subject refuses
+  `board writeup` and `board build` as a project does, and builds no LaTeX or PDF; its guide is
+  its own Story page.
 - **Tools.** `board tools add brew|cask|mise <name>` writes one line to the subject's or the
   root's `Brewfile` or `mise.toml` (`toolplan.declare`), commits and pushes it, and installs
   only that: `brew bundle install --no-upgrade` on `Brewfile.all`, or
@@ -271,9 +301,10 @@ existing tree gets a `doc.json` written in place, so its ids hold.
   given typeset as `server/tikz.py`'s kind-`latex` figure, drawn under the ink and in the
   sent PNG, moved by the lasso, rubbed out whole and undone like ink. Where an SVG would
   taint the canvas the slate draws the figure's dvipng PNG instead.
-- **Project documentation is Markdown.** A project holds no write-up, no LaTeX and no PDF:
-  it documents itself in `README.md` and its other `.md` files. The library never lists
-  anything under `projects/*/docs`, and a project's library shows no current write-up.
+- **Project documentation is Markdown; media has its Story.** A project holds no write-up, no
+  LaTeX and no PDF: it documents itself in `README.md` and its other `.md` files. A media
+  subject likewise holds no write-up and builds no LaTeX or PDF. The library never lists
+  anything under `projects/*/docs` or `media/*/docs`, and neither shows a current write-up.
 - **Reader.** One reader (`web/reader.js`) shows every PDF as page pictures drawn on the Mac.
   Its pen draws on the page and saves the ink under `<subject>/.ink/`, keyed by the document.
   Ink drawn on an earlier build is flagged.
@@ -302,16 +333,25 @@ existing tree gets a `doc.json` written in place, so its ids hold.
 ## The web client
 
 - **Home** (`/`, `web/home.js`): open sessions, New session with New canvas beside it,
-  notices, a search, courses and projects most recently used first (each row
+  notices, a search, courses, projects and media most recently used first (each row
   can be deleted), the newest ten past sessions (an unbound one can be sent to a subject, a
   canvas given to the tutor), the Annotate a PDF action,
-  the sync health, settings. An open session can be hidden from Continue, and shown
-  again, without being ended or deleted. A script that did not load shows a Retry
-  line, and what breaks is posted to `/client-error`.
-- **Board** (`/s/<id>/board`): the session header (subject chip, mode, End), the cards, the
-  answer box, the slate. **Slate** (`/s/<id>/slate`) is the full-page writing surface.
+  the sync health, settings. A media row shows its title, medium, current position and recent
+  use and opens its Story page; the search also finds a guide entry by title or alias in any
+  media subject and opens it at that entry. An open session can be hidden from Continue, and
+  shown again, without being ended or deleted. A script that did not load shows a Retry line,
+  and what breaks is posted to `/client-error`.
+- **Board** (`/s/<id>/board`): the session header (subject chip, mode, End, and a media
+  session's Story link), the cards, the answer box, the slate. **Slate** (`/s/<id>/slate`) is
+  the full-page writing surface.
+- **Story** (`/story?subject=<id>`): a media subject's guide page in the house style: title and
+  medium badge, current position with its full trail, the six section tabs, an entry list
+  searching titles and aliases, entry detail with revealing position and working cross-links,
+  and a story-to-story switcher. It reads `GET /story.json?subject=<id>` (by subject id, never
+  a path); `GET /stories.json` is the index for home's search. It draws all guide text as text,
+  never as HTML, and `sw.js` precaches the page and its script and style.
 - **Library** (`/library?subject=<id>`): every document of a subject (never anything under
-  `projects/*/docs`), the reader, and delete.
+  `projects/*/docs` or `media/*/docs`), the reader, and delete.
 - **Addresses** (`web/address.js`) have one grammar: `#/s/<session>`, then `/card/<nnnn>`,
   `/doc/<ident>[/p<n>]` or `/slate/<nnnn>`. Nothing else parses as an address.
 - **`sw.js`** caches an allowlist of shell files, fonts and KaTeX, and nothing else, because
@@ -472,6 +512,9 @@ development only.
   section it names exists.
 - `truthful.py` checks the documents against the tree: no moved address, no dropped config
   key, every relative link and anchor resolving, every `board` command named existing.
+- `media.py` and `media_server.py` cover media creation and binding, progress, every `board
+  guide` refusal, the brief and method selection, medium separation, write-up refusal, End's
+  commit and push, and the Story payloads by subject id; `story.js` covers the Story page.
 
 Prove behaviour with fixtures: temp repositories, bare remotes, a fake `opencode` script
 (`TUTORBOARD_OPENCODE`) that writes a card. A test server never binds 8778 and never sets

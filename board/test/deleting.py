@@ -76,6 +76,10 @@ for slug in ("Gone", "Open", "Coded", "Keep", "Many"):
 put("courses/Gone/hw/set1.tex", "\\documentclass{article}\n")
 put("courses/Gone/materials/book.pdf", "%PDF-1.4 not really\n")      # ignored residue
 put("projects/Plain/tutorboard.json", json.dumps({"name": "Plain"}))
+put("media/Story-Manga/tutorboard.json",
+    json.dumps({"name": "Story-Manga", "medium": "manga"}))
+put("media/Story-Manga/progress.json",
+    json.dumps({"positions": ["ch 1", "ch 2"]}))
 subprocess.run(["git", "init", "-q", atlas], check=True)
 git("add", "-A")
 git("-c", "commit.gpgsign=false", "commit", "-q", "-m", "fixture")
@@ -144,11 +148,25 @@ check("nothing refused moved or committed",
           "courses/Open", "courses/Coded"))
       and not os.path.isdir(TRASH))
 
-# /subjects.json carries each subject's id, kind, slug and name, and no more.
+# /subjects.json carries each subject's id, kind, slug and name; a media
+# subject adds its medium and live progress. Courses and projects keep the
+# four, and every reply carries no path.
 status, got = ask("GET", "/subjects.json")
-keys = set(k for one in got.get("subjects", []) for k in one)
-check("/subjects.json carries id, kind, slug and name per subject",
-      status == 200 and keys == {"id", "kind", "slug", "name"})
+base_keys = {"id", "kind", "slug", "name"}
+others = [one for one in got.get("subjects", []) if one.get("kind") != "media"]
+media_ones = [one for one in got.get("subjects", []) if one.get("kind") == "media"]
+check("/subjects.json carries id, kind, slug and name per course and project",
+      status == 200 and others
+      and all(set(one) == base_keys for one in others))
+check("/subjects.json adds medium, positions and current to a media subject",
+      len(media_ones) == 1
+      and set(media_ones[0]) == base_keys | {"medium", "positions", "current"}
+      and media_ones[0]["id"] == "media/Story-Manga"
+      and media_ones[0]["medium"] == "manga"
+      and media_ones[0]["positions"] == ["ch 1", "ch 2"]
+      and media_ones[0]["current"] == "ch 2")
+check("and /subjects.json leaks no filesystem path",
+      atlas not in json.dumps(got) and "/tmp" not in json.dumps(got))
 
 # The read-only check the delete sheet asks first.
 def asked(subject):

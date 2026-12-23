@@ -76,12 +76,13 @@
     <div id="notice-list" class="rows"></div>
   </section>
 
-  <!-- Narrows the courses, the projects and the past sessions, by name or
-       id, here on the page. -->
+  <!-- Narrows the courses, the projects, the media and the past sessions, by
+       name or id, here on the page. Also searches story guide entry titles and
+       aliases across every media subject. -->
   <input id="find" class="find" type="search" autocomplete="off" autocorrect="off"
          autocapitalize="off" spellcheck="false"
-         placeholder="find a course, project or past session"
-         aria-label="find a course, project or past session">
+         placeholder="find a course, project, media or past session"
+         aria-label="find a course, project, media or past session">
 
   <section id="courses">
     <div class="head">
@@ -99,6 +100,17 @@
     </div>
     <div id="project-list" class="rows"></div>
     <p id="project-none" class="hint" hidden>No project yet.</p>
+  </section>
+
+  <section id="media">
+    <div class="head">
+      <h2>Media</h2>
+      <button id="new-media" class="add" type="button" data-kind="media">+ new</button>
+    </div>
+    <div id="media-list" class="rows"></div>
+    <p id="media-none" class="hint" hidden>No media yet.</p>
+    <div id="media-hits" class="rows" hidden></div>
+    <p id="media-hits-none" class="hint" hidden>No story entry matches.</p>
   </section>
 
   <section id="past">
@@ -153,6 +165,18 @@
     <h3 id="maker-title">What is it called?</h3>
     <input id="maker-name" type="text" autocomplete="off" autocorrect="off"
            spellcheck="false" placeholder="Linear Algebra">
+    <div id="maker-medium-wrap" class="maker-medium" hidden>
+      <p class="sheet-line">Its medium:</p>
+      <select id="maker-medium" aria-label="medium">
+        <option value="manga">manga</option>
+        <option value="anime">anime</option>
+        <option value="book">book</option>
+        <option value="film">film</option>
+        <option value="show">show</option>
+        <option value="game">game</option>
+        <option value="other">other</option>
+      </select>
+    </div>
     <div id="maker-book" class="maker-book" hidden>
       <p class="sheet-line">Its textbook PDF, if it has one: the tutor gets
         an index of its chapters, sections, pages and exercises as a resource.</p>
@@ -207,17 +231,18 @@
      through the maker sheet. -->
 <div id="sender" class="sheet" hidden>
   <div class="sheet-box" role="dialog" aria-modal="true" aria-labelledby="sender-title">
-    <p class="eyebrow">send to a course or project</p>
+    <p class="eyebrow">send to a course, project or media</p>
     <h3 id="sender-title"></h3>
     <p class="sheet-line">Its uploads go into that subject's materials, and
       its TUTOR.md follows.</p>
     <input id="sender-find" type="search" autocomplete="off" autocorrect="off"
            autocapitalize="off" spellcheck="false" placeholder="find one"
-           aria-label="find a course or project">
+           aria-label="find a course, project or media">
     <div id="sender-list" class="sender-list"></div>
     <div class="picks">
       <button id="sender-new-course" type="button">+ new course</button>
       <button id="sender-new-project" type="button">+ new project</button>
+      <button id="sender-new-media" type="button">+ new media</button>
     </div>
     <p class="sheet-line" id="sender-said" hidden></p>
     <div class="sheet-actions">

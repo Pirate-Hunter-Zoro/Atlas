@@ -20,6 +20,7 @@ const PAGES = [
   ['board.html', ['keyguard.js', 'macros.js', 'ink-clip.js', 'plane-core.js', 'ink-core.js', 'slate-core.js', 'board.js']],
   ['slate.html', ['keyguard.js', 'ink-clip.js', 'plane-core.js', 'ink-core.js', 'slate-core.js', 'slate.js']],
   ['library.html', ['keyguard.js', 'inkkeep.js', 'library.js']],
+  ['story.html', ['keyguard.js', 'story.js']],
 ];
 
 let fails = 0;

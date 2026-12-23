@@ -25,7 +25,7 @@ import stat
 import threading
 import time
 
-from .. import coursemacros, paths
+from .. import coursemacros, media, paths, subjects
 from .. import sync
 from ..course import config, homework
 from ..lesson import cards, git, notes, slate, state, turns, uploads
@@ -125,8 +125,29 @@ class Hub:
         board_state = repo.state()
         subject_cfg = config.read_config(repo.root)
         board_state.setdefault("course", subject_cfg["name"])
-            # The session's mode; `stance_now` repeats it for the old busy
-            # strip.
+        # A media subject's header fields: id, medium, and its live progress.
+        base = getattr(repo, "atlas", None) or subjects.root()
+        found = (subjects.find(board_state.get("subject"), base)
+                 if board_state.get("subject") else None)
+        if not found:
+            found = subjects.find(repo.root, base)
+        if found and found.get("kind") == "media":
+            medium = found.get("medium") or ""
+            positions = []
+            try:
+                _real, medium = media.identify(found["root"])
+                positions = media.read_progress(found["root"])
+            except (media.Refused, OSError):
+                positions = []
+            board_state.update({
+                "subject_id": found["id"],
+                "subject_kind": "media",
+                "medium": medium,
+                "positions": positions,
+                "current": positions[-1] if positions else "",
+            })
+        # The session's mode; `stance_now` repeats it for the old busy
+        # strip.
         board_state["mode"] = config.mode_of(board_state)
         board_state["stance_now"] = board_state["mode"]
         # Each given's figure for the slate is compiled like a card's.

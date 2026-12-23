@@ -342,8 +342,9 @@ if (endBtn) {
 }
 
 /* WHERE THE CANVAS GOES: the one picker order (Random lessons, the
-   catch-all, first; then Recent; then every course, then every project, from
-   /subjects.json and /sessions.json), and a new one. `sendMode` is what a tap
+   catch-all, first; then Recent; then every course, then every project, then
+   every media subject, from /subjects.json and /sessions.json), and a new
+   one. `sendMode` is what a tap
    does: "bind" (Save to…) or "keep", which ends it there. Ending, it closes
    on "keep it unfiled", which ends it with no turn and leaves the pages in
    the session. */
@@ -378,8 +379,9 @@ function pickGroups(list, scratch, recentIds) {
   });
   var rest = list.filter(function (one) { return top.indexOf(one) < 0 && recent.indexOf(one) < 0; });
   return [["", top], ["Recent", recent],
-          ["Courses", rest.filter(function (one) { return one.kind !== "project"; })],
-          ["Projects", rest.filter(function (one) { return one.kind === "project"; })]]
+          ["Courses", rest.filter(function (one) { return one.kind === "course"; })],
+          ["Projects", rest.filter(function (one) { return one.kind === "project"; })],
+          ["Media", rest.filter(function (one) { return one.kind === "media"; })]]
     .filter(function (g) { return g[1].length; });
 }
 
@@ -492,9 +494,9 @@ function paintSend() {
     sendWaitLine(sendFailed + (rows.length ? " These are the ones that came last time." : ""),
                  true);
   } else if (sendAsking && !rows.length) {
-    sendWaitLine("Getting the courses and projects…", false);
+    sendWaitLine("Getting the courses, projects and media…", false);
   } else if (!sendAsking && !rows.length) {
-    sendSaid("No courses or projects yet: make one below.");
+    sendSaid("No courses, projects or media yet: make one below.");
   }
 }
 

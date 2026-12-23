@@ -2322,14 +2322,21 @@ async function headerFlow() {
       { id: 'courses/Linear-Algebra', kind: 'course', slug: 'Linear-Algebra',
         name: 'Linear Algebra' },
       { id: 'courses/Random', kind: 'course', slug: 'Random', name: 'Random lessons' },
-      { id: 'projects/Cohort-Study', kind: 'project', slug: 'Cohort-Study', name: 'Cohort-Study' }] });
+      { id: 'projects/Cohort-Study', kind: 'project', slug: 'Cohort-Study', name: 'Cohort-Study' },
+      { id: 'media/Story-Manga', kind: 'media', slug: 'Story-Manga',
+        name: 'Story-Manga', medium: 'manga', positions: ['ch 1', 'ch 2'], current: 'ch 2' }] });
     if (url === '/bind') return reply({ ok: true, changed: true, subject: {
-      id: body.subject, name: names[body.subject] || body.subject, kind: '' } });
+      id: body.subject, name: names[body.subject] || body.subject, kind: '',
+      medium: /^media\//.test(body.subject) ? 'manga' : '' } });
     if (url === '/mode') return reply({ ok: true, mode: body.mode, changed: true });
     if (url === '/subjects/new') {
-      const id = 'projects/' + body.name.replace(/[^A-Za-z0-9]+/g, '-');
+      const kind = body.kind === 'media' ? 'media' : 'project';
+      const parent = kind === 'media' ? 'media' : 'projects';
+      const id = parent + '/' + body.name.replace(/[^A-Za-z0-9]+/g, '-');
       names[id] = body.name;
-      return reply({ ok: true, subject: { id: id, kind: 'project', name: body.name } });
+      const out = { id: id, kind: kind, name: body.name };
+      if (kind === 'media') out.medium = body.medium;
+      return reply({ ok: true, subject: out });
     }
     if (url === '/end') {
       if (body.subject === 'projects/Cohort-Study') {
@@ -2650,6 +2657,51 @@ async function headerFlow() {
     ? ok('Make on an unbound session binds it from the picker, then builds the write-up')
     : fail('make then bind: builds=' + posts('/hw/build').length + ' menu hidden=' + menu.hidden);
   doc.body.click();
+
+  // A MEDIA-BOUND SESSION: the header offers its Story page, with its medium,
+  // and hides the link for a course or an unbound session.
+  await fresh();
+  const storyLink = doc.getElementById('btn-story');
+  es.onmessage({ data: frame({ subject: 'media/Story-Manga', subject_id: 'media/Story-Manga',
+    subject_kind: 'media', medium: 'manga', positions: ['ch 1', 'ch 2'], current: 'ch 2' }) });
+  await sleep(20);
+  !storyLink.hidden
+    && storyLink.getAttribute('href') === '/story?subject=media%2FStory-Manga'
+    && storyLink.dataset.medium === 'manga' && /manga/.test(storyLink.textContent)
+    ? ok('a media-bound session header links to its Story page, named with its medium')
+    : fail('media header link: hidden=' + storyLink.hidden + ' href='
+           + storyLink.getAttribute('href') + ' text=' + storyLink.textContent);
+  es.onmessage({ data: frame({ subject: 'courses/Linear-Algebra', course: 'Linear Algebra' }) });
+  await sleep(20);
+  storyLink.hidden ? ok('a course session hides the Story link')
+    : fail('the Story link showed on a course session');
+  es.onmessage({ data: frame({}) });
+  await sleep(20);
+  storyLink.hidden ? ok('and an unbound session hides it too')
+    : fail('the Story link showed on an unbound session');
+
+  // + NEW MEDIA: the medium is chosen in the form and posted with the kind.
+  chip.click();
+  await sleep(30);
+  doc.getElementById('subjpick-media').click();
+  const mediumSelect = doc.getElementById('subjpick-medium');
+  !form.hidden && !mediumSelect.hidden && mediumSelect.value === 'manga'
+    && Array.from(mediumSelect.querySelectorAll('option')).map((o) => o.value).join('|')
+       === 'manga|anime|book|film|show|game|other'
+    ? ok('+ new media asks for the name and its medium, manga by default')
+    : fail('new media form: hidden=' + form.hidden + ' medium=' + mediumSelect.value);
+  doc.getElementById('subjpick-name').value = 'Dorohedoro-Anime';
+  mediumSelect.value = 'anime';
+  doc.getElementById('subjpick-go').click();
+  await sleep(60);
+  const madeMedia = posts('/subjects/new').slice(-1)[0];
+  madeMedia && madeMedia.body.kind === 'media'
+    && madeMedia.body.name === 'Dorohedoro-Anime'
+    && madeMedia.body.medium === 'anime'
+    && Object.keys(madeMedia.body).sort().join(',') === 'kind,medium,name'
+    && posts('/bind').slice(-1)[0].body.subject === 'media/Dorohedoro-Anime'
+    ? ok('it posts /subjects/new with kind media and the chosen medium, then binds')
+    : fail('new media posted ' + JSON.stringify(madeMedia));
 
   // THE TUTOR'S CHIP IS STATUS ONLY: there is one assistant, so nothing to choose.
   const html = fs.readFileSync(path.join(WEB, 'board.html'), 'utf8');

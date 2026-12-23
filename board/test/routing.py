@@ -309,6 +309,10 @@ DRIVE = {
     ("POST", "/push", "saving"): ("session", [
         ("/push", {"message": "{mark}", "include_memo": True}, OK)]),
     ("POST", "/hw/build", "saving"): ("session", [("/hw/build", {}, OK)]),
+    # story: a course/project is refused as not media; the stories index is
+    # cross-subject, unprefixed only.
+    ("GET", "/story.json", "story"): ("subject", [("/story.json", None, (404,))]),
+    ("GET", "/stories.json", "story"): ("atlas", [("/stories.json", None, OK)]),
     # library
     ("GET", "/library.json", "library"): ("subject", [("/library.json", None, OK)]),
     ("GET", "/library/view/", "library"): ("subject", [("/library/view/{doc}", None, OK)]),
@@ -665,6 +669,7 @@ check("an unbound session's document ink stays in the session",
 # ---------------------------------------------------------------------------
 for path in ("/", "/sw.js", "/manifest.webmanifest", "/static/board.js", "/health",
              "/sessions.json", "/subjects.json", "/notices.json", "/library",
+             "/story", "/stories.json",
              "/library.json?subject=courses/Alpha",
              "/paper/abcdef12-1.png"):
     named = path.split("subject=", 1)[1] + os.sep if "subject=" in path else None

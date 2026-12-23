@@ -174,6 +174,7 @@ var els = {
   save: document.getElementById("btn-save"),
   barmenu: document.getElementById("barmenu"),
   subjectBtn: document.getElementById("btn-subject"),
+  storyLink: document.getElementById("btn-story"),
   modeBtn: document.getElementById("btn-mode"),
   makeBtn: document.getElementById("btn-make"),
   endBtn: document.getElementById("btn-end"),
@@ -190,6 +191,7 @@ var els = {
   subjpickSkip: document.getElementById("subjpick-skip"),
   subjpickGo: document.getElementById("subjpick-go"),
   subjpickNew: document.getElementById("subjpick-new"),
+  subjpickMedium: document.getElementById("subjpick-medium"),
   endedbar: document.getElementById("endedbar"),
   codebar: document.getElementById("codebar"),
   codeCmd: document.getElementById("code-cmd"),
@@ -4567,6 +4569,17 @@ function paintHeader(state) {
     ? "this session is about " + els.course.textContent + " (tap to change)"
     : st.ended ? "this session ended bound to nothing (tap to send it to a course or project)"
     : "this session is not bound to a course or project yet (tap to bind it)";
+  /* A MEDIA-BOUND SESSION links to its Story page; every other kind hides it. */
+  if (els.storyLink) {
+    var mediaId = st.subject_id || st.subject || "";
+    var isMedia = st.subject_kind === "media" || !!st.medium;
+    els.storyLink.hidden = !isMedia;
+    if (isMedia) {
+      els.storyLink.href = "/story?subject=" + encodeURIComponent(mediaId);
+      els.storyLink.textContent = "story" + (st.medium ? " · " + st.medium : "");
+      els.storyLink.dataset.medium = st.medium || "";
+    }
+  }
   paintMode(modeAsked || (st.mode === "do" ? "do" : "teach"));
   var ended = !!st.ended;
   if (ended) document.body.dataset.ended = "1";
@@ -4880,7 +4893,10 @@ function subjectRow(one) {
   b.type = "button";
   b.textContent = one.name || one.slug || one.id;
   b.dataset.subject = one.id;
-  b.dataset.find = ((one.name || "") + " " + one.id).toLowerCase();
+  b.dataset.kind = one.kind || "";
+  if (one.medium) b.dataset.medium = one.medium;
+  b.dataset.find = ((one.name || "") + " " + one.id + " "
+    + (one.medium || "")).toLowerCase();
   if (one.id === headerState.subject) b.className = "on";
   b.onclick = function (ev) { ev.stopPropagation(); pickRow(one.id); };
   return b;
@@ -4908,7 +4924,8 @@ function paintSubjects() {
   });
   [["Recent", first],
    ["Courses", rest.filter(function (one) { return one.kind === "course"; })],
-   ["Projects", rest.filter(function (one) { return one.kind === "project"; })]
+   ["Projects", rest.filter(function (one) { return one.kind === "project"; })],
+   ["Media", rest.filter(function (one) { return one.kind === "media"; })]
   ].forEach(function (g) {
     if (!g[1].length) return;
     var head = document.createElement("div");
@@ -4917,7 +4934,7 @@ function paintSubjects() {
     host.appendChild(head);
     g[1].forEach(function (one) { host.appendChild(subjectRow(one)); });
   });
-  if (!host.firstChild) pickSaid("No courses or projects yet: make one below.");
+  if (!host.firstChild) pickSaid("No courses, projects or media yet: make one below.");
   filterSubjects();
 }
 
@@ -5038,9 +5055,14 @@ els.subjpickSkip.onclick = function (e) {
 };
 
 function startMaking(kind) {
-  making = kind;
+  making = kind === "project" ? "project" : kind === "media" ? "media" : "course";
   els.subjpickForm.hidden = false;
-  els.subjpickName.placeholder = kind === "project" ? "the project's name" : "the course's name";
+  if (els.subjpickMedium) {
+    els.subjpickMedium.hidden = making !== "media";
+    if (making === "media") els.subjpickMedium.value = "manga";
+  }
+  els.subjpickName.placeholder = making === "project" ? "the project's name"
+    : making === "media" ? "e.g. Dorohedoro-Manga" : "the course's name";
   pickSaid("");
   try { focusField(els.subjpickName); } catch (e) { /* not focusable here */ }
 }
@@ -5051,12 +5073,19 @@ document.getElementById("subjpick-course").onclick = function (e) {
 document.getElementById("subjpick-project").onclick = function (e) {
   e.stopPropagation(); startMaking("project");
 };
+var pickMediaBtn = document.getElementById("subjpick-media");
+if (pickMediaBtn) pickMediaBtn.onclick = function (e) {
+  e.stopPropagation(); startMaking("media");
+};
 document.getElementById("subjpick-go").onclick = function (e) {
   e.stopPropagation();
   var name = (els.subjpickName.value || "").trim();
   if (!making) return;
   if (!name) { pickSaid("Name it first."); return; }
   var body = { kind: making, name: name };
+  if (making === "media") {
+    body.medium = (els.subjpickMedium && els.subjpickMedium.value) || "manga";
+  }
   pickSaid("making " + name + "…");
   postJson("/subjects/new", body).then(function (got) {
     if (!got || !got.ok) { pickSaid((got && got.error) || "Not made."); return; }

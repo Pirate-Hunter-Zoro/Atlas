@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Subjects: every directory under courses/ or projects/, with no registry.
+"""Subjects: every directory under courses/, projects/ or media/, with no registry.
 
 A fixture tree, never the real one: `all`, `find` (a qualified id under a
 merged-away parent finds nothing), `kind_of`, `identify`, `roots`, `root`,
@@ -49,7 +49,8 @@ check("root() is the parent of board/",
       subjects.root() == os.path.dirname(os.path.realpath(ROOT)))
 check("there is no atlas.json, and the subjects' parents come from code",
       not os.path.exists(os.path.join(subjects.root(), "atlas.json"))
-      and [d for d, _ in subjects.DIRS] == ["courses", "projects"])
+      and [d for d, _ in subjects.DIRS] == ["courses", "projects", "media"]
+      and subjects.KINDS == ("course", "project", "media"))
 check("and atlas.py is gone",
       not os.path.exists(os.path.join(ROOT, "tutorboard", "atlas.py")))
 
@@ -58,6 +59,9 @@ try:
     topo = mk(tmp, "courses/Topology", {"name": "Algebraic Topology"})
     mk(tmp, "courses/.trash")
     poll = mk(tmp, "projects/POLL-KIT", {"name": "POLL-KIT"})
+    story = mk(tmp, "media/Story-Manga", {"name": "Story-Manga", "medium": "manga"})
+    mk(tmp, "media/Story-NoMedium", {"name": "Story-NoMedium"})
+    mk(tmp, "media/Story-BadMedium", {"name": "Story-BadMedium", "medium": "novel"})
     mk(tmp, "projects/X")
     mk(tmp, "projects/local-tools", {"name": "local-tools"})
     mk(tmp, "projects/Pen-Notes", {"name": "Pen-Notes"})
@@ -78,19 +82,48 @@ try:
     check("all() lists every non-dot directory under the subject parents",
           ids == ["courses/Topology", "projects/Arena-Lab",
                   "projects/POLL-KIT", "projects/Pen-Notes", "projects/X",
-                  "projects/local-tools"])
+                  "projects/local-tools", "media/Story-BadMedium",
+                  "media/Story-Manga", "media/Story-NoMedium"])
     check("research/ and practice/ hold no subject: they merged into projects/",
           not any(i.startswith(("research/", "practice/")) for i in ids)
           and subjects.kind_of(os.path.join(tmp, "research", "Leftover")) == "")
     check("an empty projects/X is a subject, with no marker", "projects/X" in ids)
-    check("each record is {id, kind, slug, name, root}",
-          all(sorted(s) == ["id", "kind", "name", "root", "slug"] for s in got))
+    base_keys = ["id", "kind", "name", "root", "slug"]
+    check("each course and project record is {id, kind, slug, name, root}",
+          all(sorted(s) == base_keys for s in got if s["kind"] != "media"))
+    check("a media record adds its validated medium, and a medium_problem when "
+          "missing or invalid",
+          any(s["kind"] == "media" for s in got)
+          and all(sorted(s) == sorted(base_keys + ["medium"]) for s in got
+                  if s["kind"] == "media" and s.get("medium"))
+          and all(sorted(s) == sorted(base_keys + ["medium", "medium_problem"])
+                  for s in got if s["kind"] == "media" and not s.get("medium")))
     kinds = dict((s["id"], s["kind"]) for s in got)
-    check("courses/ holds courses; projects/ projects",
+    check("courses/ holds courses; projects/ projects; media/ media",
           kinds["courses/Topology"] == "course"
           and kinds["projects/X"] == "project"
           and kinds["projects/POLL-KIT"] == "project"
-          and kinds["projects/Arena-Lab"] == "project")
+          and kinds["projects/Arena-Lab"] == "project"
+          and kinds["media/Story-Manga"] == "media"
+          and kinds["media/Story-BadMedium"] == "media")
+    media = dict((s["id"], s) for s in got if s["kind"] == "media")
+    check("a media record carries its medium; a missing or invalid one is empty "
+          "with the reason",
+          media["media/Story-Manga"]["medium"] == "manga"
+          and "medium_problem" not in media["media/Story-Manga"]
+          and media["media/Story-NoMedium"]["medium"] == ""
+          and "names no medium" in media["media/Story-NoMedium"]["medium_problem"]
+          and media["media/Story-BadMedium"]["medium"] == ""
+          and "novel" in media["media/Story-BadMedium"]["medium_problem"])
+    check("clean_medium accepts exactly the seven media, trimmed; else None",
+          [subjects.clean_medium(v) for v in
+           ("manga", "anime", "book", "film", "show", "game", "other", " manga ")]
+          == ["manga", "anime", "book", "film", "show", "game", "other", "manga"]
+          and all(subjects.clean_medium(v) is None for v in
+                  (None, "", "novel", "Manga", "comic", 3)))
+    check("medium_of is validated or empty",
+          subjects.medium_of(story) == "manga"
+          and subjects.medium_of(tmp) == "")
     names = dict((s["id"], s["name"]) for s in got)
     check("name comes from tutorboard.json, else the slug",
           names["courses/Topology"] == "Algebraic Topology"
@@ -116,7 +149,9 @@ try:
           subjects.find("courses/../projects/X") is None)
     check("kind_of a subject and a path inside one",
           subjects.kind_of(topo) == "course"
-          and subjects.kind_of(os.path.join(poll, "src", "a.py")) == "project")
+          and subjects.kind_of(os.path.join(poll, "src", "a.py")) == "project"
+          and subjects.kind_of(story) == "media"
+          and subjects.kind_of(os.path.join(story, "guide.json")) == "media")
     check("kind_of a non-subject path is empty",
           subjects.kind_of(os.path.join(tmp, "vendor", "widget")) == ""
           and subjects.kind_of(os.path.join(tmp, "courses")) == ""
@@ -139,6 +174,7 @@ try:
           subjects.roots() == [s["root"] for s in subjects.all()])
     check("identify reads the parent directory",
           subjects.identify(topo) == "courses/Topology"
+          and subjects.identify(story) == "media/Story-Manga"
           and subjects.identify(os.path.join(tmp, "vendor", "widget")) == "widget")
     check("identify still names a subject that is gone",
           subjects.identify(os.path.join(tmp, "courses", "Gone")) == "courses/Gone")
@@ -193,9 +229,30 @@ try:
             return str(exc)
         return ""
     for bad in ("../x", "/abs", "research/x", "practice/x", "courses/a/b",
-                "courses/..", "courses/", "~/x", "courses/!!!", "projects/Old"):
+                "courses/..", "courses/", "~/x", "courses/!!!", "projects/Old",
+                "media/Story-Manga"):
         check("create refuses %r" % bad, bool(refused(bad)))
     check("and none of the refusals made a directory or a commit",
+          sorted(os.listdir(gen)) == [".git", "projects"]
+          and git("rev-list", "--count", "HEAD").stdout.strip() == "1")
+    for bad_media, medium, why in (
+            ("media/Story", None, "needs a medium"),
+            ("media/Story", "", "needs a medium"),
+            ("media/Story", "novel", "needs a medium"),
+            ("media/Story", "Manga", "needs a medium")):
+        try:
+            subjects.create(bad_media, base=gen, medium=medium)
+            said = ""
+        except subjects.Refused as exc:
+            said = str(exc)
+        check("create refuses media without a valid medium (%r)" % (medium,), why in said)
+    try:
+        subjects.create("courses/WithMedium", base=gen, medium="manga")
+        said = ""
+    except subjects.Refused as exc:
+        said = str(exc)
+    check("create refuses a medium on a course", "belongs to a media subject" in said)
+    check("and those refusals made nothing either",
           sorted(os.listdir(gen)) == [".git", "projects"]
           and git("rev-list", "--count", "HEAD").stdout.strip() == "1")
     rec, ok, said = subjects.create("courses/Point Set Topology", base=gen)
@@ -214,6 +271,19 @@ try:
           == {"name": "Open"})
     check("a slug is one subject, whatever its case or parent",
           bool(refused("courses/open")))
+    rec, ok, said = subjects.create("media/Story-Manga", base=gen, medium="manga")
+    check("create makes a media subject with tutorboard.json {name, medium} "
+          "and TUTOR.md, in one commit",
+          ok and rec["id"] == "media/Story-Manga" and rec["kind"] == "media"
+          and rec["medium"] == "manga"
+          and json.load(open(os.path.join(rec["root"], "tutorboard.json")))
+          == {"name": "Story-Manga", "medium": "manga"}
+          and os.path.isfile(os.path.join(rec["root"], "TUTOR.md"))
+          and git("rev-list", "--count", "HEAD").stdout.strip() == "4"
+          and git("status", "--porcelain").stdout == "")
+    check("and it is listed as a media subject with its medium",
+          [(s["id"], s["kind"], s["medium"]) for s in subjects.all(gen)
+           if s["kind"] == "media"] == [("media/Story-Manga", "media", "manga")])
 finally:
     os.environ.pop("TUTORBOARD_COURSES", None)
     shutil.rmtree(tmp, ignore_errors=True)
@@ -292,5 +362,5 @@ for subject in subjects.all():
 
 print()
 print("%d FAILURES" % len(fails) if fails
-      else "a subject is a directory under courses/ or projects/, and nothing registers one")
+      else "a subject is a directory under courses/, projects/ or media/, and nothing registers one")
 sys.exit(1 if fails else 0)

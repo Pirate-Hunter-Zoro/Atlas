@@ -306,6 +306,39 @@ status, got = ask("POST", "/s/%s/send" % U3, {"subject": "courses/Nowhere"})
 check("a /send to no subject is refused (%d)" % status,
       refused_then(status) == 400 and record(U3).get("subject") == "courses/Linear-Algebra")
 
+# ---------------------------------------------------------------------------
+# a media-bound session: its state carries kind, medium and live progress
+# ---------------------------------------------------------------------------
+status, got = ask("POST", "/subjects/new",
+                  {"kind": "media", "name": "Story-Manga", "medium": "manga"})
+check("the chip's + new media makes a media subject with its medium",
+      status == 200 and got.get("subject", {}).get("kind") == "media"
+      and got.get("subject", {}).get("medium") == "manga")
+with open(os.path.join(atlas, "media", "Story-Manga", "progress.json"),
+          "w", encoding="utf-8") as fh:
+    json.dump({"positions": ["ch 1", "ch 2"]}, fh)
+status, made = ask("POST", "/sessions/new", {})
+M1 = made.get("id")
+status, got = ask("POST", "/s/%s/bind" % M1, {"subject": "media/Story-Manga"})
+check("binding to a media subject names its medium in the reply",
+      status == 200 and got.get("subject", {}).get("kind") == "media"
+      and got.get("subject", {}).get("medium") == "manga")
+mst = until(lambda: (board_state(M1).get("subject_kind") == "media"
+                     and board_state(M1)) or None)
+check("the media session's board state carries its id, kind, medium, "
+      "positions and current",
+      mst and mst.get("subject") == "media/Story-Manga"
+      and mst.get("subject_id") == "media/Story-Manga"
+      and mst.get("subject_kind") == "media" and mst.get("medium") == "manga"
+      and mst.get("positions") == ["ch 1", "ch 2"] and mst.get("current") == "ch 2")
+status, made = ask("POST", "/sessions/new", {})
+N1 = made.get("id")
+status, got = ask("POST", "/s/%s/bind" % N1, {"subject": "courses/Linear-Algebra"})
+until(lambda: board_state(N1).get("subject") == "courses/Linear-Algebra" or None)
+check("a non-media bound session carries no medium fields",
+      status == 200 and "medium" not in board_state(N1)
+      and "subject_kind" not in board_state(N1))
+
 httpd.shutdown()
 if fails:
     print("\n%d FAILURES" % len(fails))

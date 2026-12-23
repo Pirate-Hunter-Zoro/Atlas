@@ -15,12 +15,12 @@ import time
 import urllib.parse
 from http.server import BaseHTTPRequestHandler
 
-from .. import paths, sessions, subjects, sync
+from .. import media, paths, sessions, subjects, sync
 from ..course import paper
 from .. import stamp as code_stamp
 from . import routes
 from .routes import (library, lesson, machines, pages, saving, speaking,   # noqa: F401
-                     taking, textbook, writing)
+                     story, taking, textbook, writing)
 
 WEB = paths.WEB
 
@@ -59,6 +59,11 @@ UNPREFIXED = (
     ("GET", "/notices.json", "notices"),
     ("GET", "/library", "page"),
     ("GET", "/library/", "page"),
+    # story
+    ("GET", "/story", "story"),
+    ("GET", "/story/", "story"),
+    ("GET", "/story.json", "subject"),
+    ("GET", "/stories.json", "atlas"),
     # library
     ("GET", "/library.json", "subject"),
     ("GET", "/library/view/*", "subject"),
@@ -125,6 +130,14 @@ class _Idle(object):
 
     class worker(object):
         dirty = threading.Event()
+
+
+def _media_positions(root):
+    """A media subject's recorded positions, or [] when unreadable/invalid."""
+    try:
+        return media.read_progress(root)
+    except (media.Refused, OSError):
+        return []
 
 
 def _session_title(rec, subject, base):
@@ -397,12 +410,15 @@ class Handler(BaseHTTPRequestHandler):
         # A page of its own, so the library never touches the lesson.
         if path in ("/library", "/library/"):
             return self.send_file(os.path.join(WEB, "library.html"))
+        # The Story page for media subjects, its own surface too.
+        if path in ("/story", "/story/"):
+            return self.send_file(os.path.join(WEB, "story.html"))
         if re.match(r"^/slate/page-\d+\.png$", path):
             return self.send_file(os.path.join(repo.slate, os.path.basename(path)))
 
         for mod in (routes.pages, routes.taking, routes.library, routes.lesson,
                     routes.writing, routes.textbook, routes.machines,
-                    routes.speaking):
+                    routes.speaking, routes.story):
             answered = mod.get(self, repo, path)
             if answered is not routes.NOT_MINE:
                 return answered
@@ -484,6 +500,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_file(os.path.join(WEB, "home.html"))
         if how == "page":
             return self.send_file(os.path.join(WEB, "library.html"))
+        if how == "story":
+            return self.send_file(os.path.join(WEB, "story.html"))
         if how == "icon":
             return self.send_file(os.path.join(WEB, os.path.basename(path)), cache=True)
         if how == "pages":
@@ -514,13 +532,21 @@ class Handler(BaseHTTPRequestHandler):
             return self.new_session(registry)
         if how == "subjects":
             # `scratch`: the catch-all every picker offers first
-            # (`subjects.SCRATCH`) when this tree has it, else null.
-            every = subjects.all(registry.atlas)
+            # (`subjects.SCRATCH`) when this tree has it, else null. A media
+            # subject also carries its medium and live progress; no paths.
+            listed = []
+            for one in subjects.all(registry.atlas):
+                item = {k: one[k] for k in ("id", "kind", "slug", "name")}
+                if one["kind"] == "media":
+                    positions = _media_positions(one["root"])
+                    item["medium"] = one.get("medium") or ""
+                    item["positions"] = positions
+                    item["current"] = positions[-1] if positions else ""
+                listed.append(item)
             return self.send_json({
                 "ok": True,
                 "scratch": subjects.scratch(registry.atlas),
-                "subjects": [{k: one[k] for k in ("id", "kind", "slug", "name")}
-                             for one in every]})
+                "subjects": listed})
         if how == "subject-new":
             return self.new_subject(registry)
         if how == "subject-delete-check":
@@ -622,9 +648,9 @@ class Handler(BaseHTTPRequestHandler):
         return {"ok": True, "sessions": out}
 
     def new_subject(self, registry):
-        """POST /subjects/new {kind: course|project, name}: make the subject
-        and commit it (`subjects.create`); a refusal is 400 in
-        `subjects.create`'s own words."""
+        """POST /subjects/new {kind: course|project|media, name, medium?}: make
+        the subject and commit it (`subjects.create`); a refusal is 400 in
+        `subjects.create`'s own words. A media subject needs a valid medium."""
         try:
             body = self.read_body()
             payload = json.loads(body.decode("utf-8")) if body.strip() else {}
@@ -632,18 +658,28 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json({"ok": False, "error": "bad json"}, status=400)
         if not isinstance(payload, dict):
             return self.send_json({"ok": False, "error": "bad json"}, status=400)
-        parent = dict((kind, parent) for parent, kind in subjects.DIRS).get(
-            payload.get("kind"))
+        kind = payload.get("kind")
+        parent = dict((k, parent) for parent, k in subjects.DIRS).get(kind)
         name = str(payload.get("name") or "").strip()
         if not parent:
             return self.send_json({"ok": False,
-                                   "error": "kind is course or project"}, status=400)
+                                   "error": "kind is course, project or media"},
+                                  status=400)
         if "/" in name or "\\" in name:
             return self.send_json({"ok": False,
                                    "error": "a name has no slash in it"}, status=400)
+        medium = None
+        if kind == "media":
+            medium = subjects.clean_medium(payload.get("medium"))
+            if not medium:
+                return self.send_json({
+                    "ok": False,
+                    "error": "a media subject needs a medium from: %s"
+                             % ", ".join(subjects.MEDIA_MEDIUMS)}, status=400)
         try:
             made, ok, said = subjects.create("%s/%s" % (parent, name),
-                                             base=registry.atlas)
+                                             base=registry.atlas,
+                                             medium=medium if kind == "media" else None)
         except subjects.Refused as exc:
             return self.send_json({"ok": False, "error": str(exc)}, status=400)
         if not ok:
@@ -651,8 +687,10 @@ class Handler(BaseHTTPRequestHandler):
                                    "error": "not committed, so not made: %s" % said},
                                   status=500)
         self.note("subject %s made" % made["id"])
-        return self.send_json({"ok": True, "said": said, "subject": {
-            k: made[k] for k in ("id", "kind", "slug", "name")}})
+        out = {k: made[k] for k in ("id", "kind", "slug", "name")}
+        if made.get("kind") == "media":
+            out["medium"] = made.get("medium") or medium or ""
+        return self.send_json({"ok": True, "said": said, "subject": out})
 
     def _payload(self):
         """The JSON object of a small POST body, or None after a 400."""

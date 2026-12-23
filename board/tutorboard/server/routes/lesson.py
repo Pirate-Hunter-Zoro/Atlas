@@ -185,9 +185,12 @@ def _bind(h, repo):
     if changed:
         h.note("session %s bound to %s" % (sid, rec["subject"]))
     h.hub.worker.dirty.set()
-    return h.send_json({"ok": True, "changed": changed, "subject": {
-        "id": rec["subject"], "name": found.get("name") or rec["subject"],
-        "kind": found.get("kind") or ""}})
+    subject_out = {"id": rec["subject"],
+                   "name": found.get("name") or rec["subject"],
+                   "kind": found.get("kind") or ""}
+    if found.get("kind") == "media":
+        subject_out["medium"] = found.get("medium") or ""
+    return h.send_json({"ok": True, "changed": changed, "subject": subject_out})
 
 
 def _problem(h, repo):
@@ -436,10 +439,12 @@ def _sent(h, sid, base, subject, late):
         registry.get(sid)
     h.note("session %s sent to %s (%d filed, %d refused)"
            % (sid, rec["subject"], len(filed), len(refused)))
-    return {"sent": {"id": rec["subject"],
-                     "name": found.get("name") or rec["subject"],
-                     "kind": found.get("kind") or ""},
-            "filed": filed, "refused": refused}
+    sent = {"id": rec["subject"],
+            "name": found.get("name") or rec["subject"],
+            "kind": found.get("kind") or ""}
+    if found.get("kind") == "media":
+        sent["medium"] = found.get("medium") or ""
+    return {"sent": sent, "filed": filed, "refused": refused}
 
 
 def _elsewhere(h, rec, base, subject):

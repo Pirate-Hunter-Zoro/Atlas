@@ -138,7 +138,8 @@ check("no config and no document carries a key the board drops on read",
 # slugs headings. Fenced blocks and inline code are not links. The subject
 # documents are left out: a manuscript may link figures under an ignored
 # `results/` that a clone does not have.
-CORE = ("README.md", "board/README.md", "board/TEACHING.md")
+CORE = ("README.md", "board/README.md", "board/TEACHING.md",
+        "board/COMPANION.md")
 
 FENCE_RE = re.compile(r"^\s*(```|~~~)")
 LINK_RE = re.compile(r"\[[^\]]*\]\(<?([^)\s>]+)>?(?:\s+\"[^\"]*\")?\)")

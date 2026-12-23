@@ -188,6 +188,18 @@ function ask(handlers, url, init) {
     ? ok('and is listed in the shell, so it is there after one visit')
     : fail('/library is not in SHELL');
 
+  //    The Story page is shell too: a media guide opens on an iPad that cannot
+  //    reach the board yet, and its script and style are precached.
+  ({ handlers } = scope({ '/story': new Response('<html>the story</html>', {
+    headers: { 'Content-Type': 'text/html' } }) }));
+  res = await ask(handlers, base + '/story?subject=media%2FStory-Manga', { navigate: true });
+  /the story/.test(res ? await res.text() : '')
+    ? ok('while the Story page itself is cached, like home and the library')
+    : fail('the Story page is not part of the shell');
+  /"\/story"/.test(SRC) && /"\/static\/story\.js"/.test(SRC) && /"\/static\/story\.css"/.test(SRC)
+    ? ok('and is listed in the shell with its script and style')
+    : fail('/story or its assets are not in SHELL');
+
   // 8. AN ALLOWLIST: only an exact SHELL path, a font or KaTeX is ever matched
   //    against the cache. Anything else is the network's, even with a copy of
   //    it sitting in the cache and the network gone.
