@@ -180,20 +180,28 @@ PROJECT_CARD_SENSE = (
 
 # A media subject is a companion, not a lesson: its method is board/COMPANION.md.
 # The spoiler boundary is the current position, and the guide is the Story store.
+MAP_SENSE = (
+    "The Story map is built and advanced only through `board map` commands, "
+    "inside the spoiler boundary. Future books carry no inner detail. Search "
+    "the web only inside the boundary, never for recaps beyond it. The "
+    "chapter ask bubble is transient and never written to disk. "
+)
 COMPANION_SENSE = (
     "THIS IS A MEDIA COMPANION SESSION, AND THE METHOD IS board/COMPANION.md. "
     "The spoiler boundary is the current position: "
     "nothing first revealed after it is said, confirmed, hinted or written to "
     "disk. Refuse with \"not revealed yet\" or RAFO, with no hint and no "
-    "yes-or-no. Search the web only for facts at or before the current "
-    "position, never for recaps beyond it, and never draw on another medium "
-    "of the story. Read the guide before answering (`board guide list <subject>`), "
+    "yes-or-no. Search the web only inside the boundary for facts at or before "
+    "the current position, never for recaps beyond it, and never draw on "
+    "another medium of the story. Read the guide before answering "
+    "(`board guide list <subject>`), "
     "keep it to the current position, and write it only through `board guide "
     "add` and `board guide update`. Record progress only with `board progress "
     "<subject> \"<position>\"` when the owner states where they are. On an "
     "advance bring the guide forward through the newly covered units and answer "
     "a catch-up; when unsure of a fact, say so and record the owner's "
     "correction. A media subject gets no write-up, no LaTeX and no PDF. "
+    + MAP_SENSE
 )
 
 
@@ -205,6 +213,7 @@ COMPANION_TEACH_SENSE = (
     "the guide or write a write-up; write the guide only through `board "
     "guide`. When they tell you to do the whole task -- \"do it\", \"just "
     "write it\" -- run `board mode do` first. "
+    + MAP_SENSE
 )
 
 

@@ -88,7 +88,7 @@ A server started by hand or by a test sets neither variable, so it never pulls t
 | `tutorboard/lesson/` | cards, inbox, slate, turns, uploads, the save |
 | `tutorboard/course/` | a subject on disk: config, Repo, homework, library, reader pages, burn, book (the textbook index) |
 | `tutorboard/agents/` | the DeepSeek recipe, usage and cost, `board doctor`, speech |
-| `tutorboard/` (top level) | sessions, subjects, media (progress and guide), artifacts, memo, mode, brief, sense, build, sync, code, gitops, audit |
+| `tutorboard/` (top level) | sessions, subjects, media (progress, guide and Story map store), mapbuild (Story map builder and chapter ask), artifacts, memo, mode, brief, sense, build, sync, code, gitops, audit |
 | `web/` | home, board, slate, library and story pages; reader; ink; `sw.js`; vendored KaTeX and math.js |
 | `COMPANION.md` | the media companion method, selected by subject kind media |
 | `tex/` | `board-macros.tex` (generated from `web/macros.js` by `tools/sync-macros.py`) and the write-up template |
@@ -154,8 +154,8 @@ Beside it: `cards/`, `slate/`, `answers/`,
   and never past an unpushed commit of the owner's), recording the result in the session's
   `push.json` for the board's banner, then queues
   a wrap-up turn that brings `TUTOR.md` up to date with `board memo`. For a media subject End
-  commits its `guide.json` and `progress.json` with `TUTOR.md`. A second End retries the
-  commit and the push.
+  commits its `guide.json`, `progress.json` and `map.json` with `TUTOR.md`. A second End retries
+  the commit and the push.
 - **The tutor's chip** in the header says whether DeepSeek is listening, working or gone. It
   chooses nothing: there is one assistant.
 - **Reopen.** A coding step for an ended session reopens it.
@@ -171,7 +171,8 @@ turn's own words. The brief is the method from `sense.py`, the subject's `RULES.
 HEAD, its `TUTOR.md`, and what the owner did away from the board. A subject's `README.md` never
 enters it. Courses and projects are taught from `board/TEACHING.md`; a media subject's brief
 names kind media, its medium, its ordered positions and current one, its guide's path and read
-command, and `board/COMPANION.md`. `board brief` and `board recap` print the same text.
+command, the map's path and read command, and `board/COMPANION.md`. `board brief` and
+`board recap` print the same text.
 
 **Uploads** land in the session's `uploads/` with a non-waking line. The tutor files them into
 the bound subject with `board file`, `materials/` by default, and their ink follows.
@@ -222,11 +223,68 @@ kind is its parent: course, project or media. No registry, no marker file.
   links must name another existing entry (never itself), and `revealed_at` must be a recorded
   position at or before current (omitted on add means current). `list` prints the entries up to
   current (`--json` prints the store); reads filter any entry ahead of current. End commits
-  `guide.json` and `progress.json` with `TUTOR.md` and pushes.
+  `guide.json`, `progress.json` and `map.json` with `TUTOR.md` and pushes.
+- **Media map.** A media subject's tracked `map.json` is its Story map, written only by
+  `board map`: `list` (plain readable detail, or `--json` for the store),
+  `add-book`, `update-book`, `add-chapter`, `update-chapter`, `add-bullet`,
+  `add-character`, `update-character` and `add-connection`. The store in
+  `tutorboard/media.py` holds `books` in series order (each with `revealed_at` or
+  null for a future placeholder), `chapters` in story order (each with its summary
+  bullets), `characters` (id, name, aliases, `first_known` and chapter) and
+  `connections` (id, two character ids, the as-of explanation, `first_known` and
+  chapter; a later explanation is a new version with a new id). Every
+  `revealed_at` and `first_known` is a recorded `progress.json` position. Only
+  data up to the current position exists on disk; reads filter malformed,
+  ahead, unresolved, duplicated and out-of-range entries defensively. Each
+  chapter's inclusive as-of bound stops before the next chapter or the next
+  reached book's start when strictly later, and equal points are allowed. Every
+  writer refuses anything before its prerequisites, any point outside the
+  chapter bound, reached-book or chapter ordering violations, and any edit
+  whose normalized result drops earlier books, chapters, bullets, characters
+  or connections. The brief names the map path, book count and `board map list`
+  command; `sense.py` carries the map rule to turns. End commits `map.json` with
+  `guide.json`, `progress.json` and `TUTOR.md`.
+  `tutorboard/mapbuild.py` runs the progress widget's build and the chapter ask.
+  Its transient status is `<subject>/live/map-build.json`, under the ignored
+  `live/`, with only HTTP-safe fields (`state`, `book`, `event`,
+  `clarification`, `message`, `question`, `error`, `progress`, `position`,
+  `pid`, `started_at`, `updated_at`). States are `idle`, `locating`, `building`,
+  `building map`, `done`, `failed` and `needs_clarification`; an active state
+  whose pid is gone reads as a retryable `failed`. `start_build` validates the
+  media subject, root and inputs, claims the subject with a lock and busy set,
+  and starts one daemon thread; it returns false when a build is live. Its one AI
+  seam is `run_ai`, which calls `agents/oneshot.py` through OpenCode; the live
+  path uses real OpenCode web search inside the spoiler boundary, and tests stub
+  it by monkeypatching `run_ai` or a fake `TUTORBOARD_OPENCODE`. The prompt
+  locates the stated book and event with web search only inside the boundary,
+  never asks for a chapter number, and returns strict JSON. An ambiguous result
+  becomes `needs_clarification` with one question about the event or book; a
+  clarification submission resumes. A located position is appended with
+  `board progress` only when it differs from current, then the plan is applied
+  through `board map` commands run as a subprocess of this Python and the board
+  CLI, never a shell, with option-like data neutralized. Existing ids are kept
+  and a changed connection explanation gets a new version id. Failure records an
+  error for retry, and a reload reads the persisted status. The chapter ask
+  (`ask_chapter`) clamps to the tapped chapter's view: it refuses ahead-of-
+  chapter terms deterministically with the refusal shape before any AI call,
+  embeds only that chapter's graph, summary and scoped guide in a
+  boundary-stating prompt, refuses an answer naming anything past the chapter,
+  and writes nothing — no card, turn, guide, map, progress, session state or
+  log — and wakes no runner.
+- **Story routes.** `GET /map.json?subject=<id>` answers `{ok, subject{id, name,
+  slug, medium, positions, current}, books}` with finished, current and future
+  books; every reached book carries its chapters, summary bullets and as-of
+  graph. `GET /map/build.json` answers `{ok, build}`. `POST /map/build` takes
+  `{book, event, clarification?}` and answers `{ok, started}` or 409 when a
+  build is already running. `POST /map/ask` takes `{chapter, question,
+  history?}` and answers `{ok, refused, answer}`. Each resolves the subject by
+  exact id, or the bound subject under `/s/<id>/` ignoring `?subject=`, and
+  leaks no paths.
 - **Media method and write-up.** A media subject's turns follow `board/COMPANION.md`, not
   `TEACHING.md`: the spoiler boundary is the current position, web search is allowed only for
   facts at or before the current position (never for recaps beyond it), cross-medium knowledge
-  is banned, and the guide is kept to the current position. A media subject refuses
+  is banned, the guide is kept to the current position, and the Story map is built and advanced
+  only with `board map`. A media subject refuses
   `board writeup` and `board build` as a project does, and builds no LaTeX or PDF; its guide is
   its own Story page.
 - **Tools.** `board tools add brew|cask|mise <name>` writes one line to the subject's or the
@@ -345,13 +403,22 @@ existing tree gets a `doc.json` written in place, so its ids hold.
 - **Board** (`/s/<id>/board`): the session header (subject chip, mode, End, and a media
   session's Story link), the cards, the answer box, the slate. **Slate** (`/s/<id>/slate`) is
   the full-page writing surface.
-- **Story** (`/story?subject=<id>`): a media subject's guide page in the house style: title and
-  medium badge, current position with its full trail (a winding board-game path of numbered
-  spaces and connecting arrows, with a pawn on the current position), the six section tabs, an entry list
-  searching titles and aliases, entry detail with revealing position and working cross-links,
-  and a story-to-story switcher. It reads `GET /story.json?subject=<id>` (by subject id, never
-  a path); `GET /stories.json` is the index for home's search. It draws all guide text as text,
-  never as HTML, and `sw.js` precaches the page and its script and style.
+- **Story** (`/story?subject=<id>`): a media subject's primary Story map in the house style:
+  title and medium badge, the outer board-game book path (`#map-books`) with finished, current
+  and future spaces (future books reveal no inner detail), the inner chapter path
+  (`#map-chapters`), and the chapter view with the as-of character graph (`#map-graph`, SVG
+  edges, character nodes, connection chips and explanation `#map-connection-explain`), summary
+  bullets (`#map-summary`), the transient ask bubble (`#map-ask-bubble`, `#map-ask-panel`,
+  `#map-ask-log`), and the advance-map widget (`#map-progress-form`, book, event, status,
+  clarification and retry). Below it stay the current position with its full trail (a winding
+  board-game path of numbered spaces and connecting arrows, with a pawn on the current
+  position), the six section tabs, an entry list searching titles and aliases, entry detail
+  with revealing position and working cross-links, and a story-to-story switcher. It reads
+  `GET /story.json`, `GET /map.json` and `GET /map/build.json` by subject id, never a path;
+  `GET /stories.json` is the index for home's search. Every guide, map, graph, summary, status
+  and chat string is drawn as text with `textContent`/`createElement`/`createElementNS`, never
+  as HTML. The ask conversation lives only in memory and the open panel, and closing discards
+  it at once with no storage writes. `sw.js` precaches the story page, script and style.
 - **Library** (`/library?subject=<id>`): every document of a subject (never anything under
   `projects/*/docs` or `media/*/docs`), the reader, and delete.
 - **Addresses** (`web/address.js`) have one grammar: `#/s/<session>`, then `/card/<nnnn>`,
@@ -515,8 +582,19 @@ development only.
 - `truthful.py` checks the documents against the tree: no moved address, no dropped config
   key, every relative link and anchor resolving, every `board` command named existing.
 - `media.py` and `media_server.py` cover media creation and binding, progress, every `board
-  guide` refusal, the brief and method selection, medium separation, write-up refusal, End's
-  commit and push, and the Story payloads by subject id; `story.js` covers the Story page.
+  guide` refusal, every `board map` refusal and as-of boundary, defensive map reads, hostile
+  map/position strings, the brief and method selection, medium separation, write-up refusal,
+  End's commit and push, and the Story payloads by subject id; `story.js` covers the Story page
+  and guide.
+- `map_server.py` covers `/map.json`, `/map/build.json`, `POST /map/build` and `POST /map/ask`
+  over HTTP: exact-subject resolution, error shapes, partway visibility, as-of graphs,
+  chapter-ask scoping, ahead refusal, ephemerality with no writes, build status, failure,
+  retry and no path leaks.
+  `mapbuild.py` covers the builder on disposable fixtures: locating, append-only progress,
+  complete finished books, the current book to the stated point, advances, clarification,
+  failure, retry, interruption, injection and prompt boundaries.
+  `map.js` covers the Story map frontend on jsdom: book and chapter paths, chapter view,
+  transient ask, progress-widget states and injection.
 
 Prove behaviour with fixtures: temp repositories, bare remotes, a fake `opencode` script
 (`TUTORBOARD_OPENCODE`) that writes a card. A test server never binds 8778 and never sets

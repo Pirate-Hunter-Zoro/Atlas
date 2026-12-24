@@ -47,7 +47,7 @@ os.environ["TUTORBOARD_PAGES"] = os.path.join(tmp, ".pages")
 
 import threading                                              # noqa: E402
 
-from tutorboard import sessions                               # noqa: E402
+from tutorboard import mapbuild, sessions                     # noqa: E402
 from tutorboard.course import repo as course_repo             # noqa: E402
 from tutorboard.server import app, handler, registry          # noqa: E402
 from tutorboard.runner import service as runner_service  # noqa: E402
@@ -102,6 +102,8 @@ lesson_git.run_hw_build = recorder("hw", {"ok": True, "detail": "built"})
 SUBJECT = {"A": "courses/Alpha", "B": "courses/Beta"}
 LONE = "courses/Gamma"           # a course with no session open on it
 PROJECT = "projects/Delta"       # a project holds no write-up
+MEDIA = {"A": "media/Media-A", "B": "media/Media-B"}
+MMARK = {"A": "media-alpha-marker-4b6e", "B": "media-beta-marker-8c1d"}
 MARK = {"A": "alpha-marker-7f3c", "B": "beta-marker-91d2"}
 DOC = {"A": "alpha-notes", "B": "beta-notes"}
 
@@ -124,6 +126,26 @@ for who, rel in list(SUBJECT.items()) + [("G", LONE)] + [("P", PROJECT)]:
         # One tracked source file at the same path in each, for /source/.
         write(os.path.join(atlas, rel, "src", "tool.py"),
               "# %s\n" % MARK[who] + "def tool(x):\n    return x\n" * 12)
+
+for who, rel in MEDIA.items():
+    write(os.path.join(atlas, rel, "tutorboard.json"),
+          json.dumps({"name": os.path.basename(rel), "medium": "book"}))
+    write(os.path.join(atlas, rel, "progress.json"),
+          json.dumps({"positions": [MMARK[who]]}))
+    write(os.path.join(atlas, rel, "guide.json"), json.dumps({"sections": {
+        "Cast": [], "Places and factions": [], "Terms": [], "Timeline": [],
+        "Open questions": [], "Previously": []}}))
+    write(os.path.join(atlas, rel, "map.json"), json.dumps({
+        "books": [{"id": "mb", "title": "Book " + MMARK[who],
+                   "revealed_at": MMARK[who]}],
+        "chapters": [{"id": "mc", "book": "mb", "title": "Chap",
+                      "revealed_at": MMARK[who],
+                      "summary": [{"text": MMARK[who],
+                                   "revealed_at": MMARK[who]}]}],
+        "characters": [{"id": "mh", "name": "Hero " + MMARK[who],
+                        "aliases": [], "first_known": MMARK[who],
+                        "chapter": "mc"}],
+        "connections": []}))
 
 GIT = ["git", "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false"]
 subprocess.run(["git", "init", "-q", atlas], check=True)
@@ -313,6 +335,13 @@ DRIVE = {
     # cross-subject, unprefixed only.
     ("GET", "/story.json", "story"): ("subject", [("/story.json", None, (404,))]),
     ("GET", "/stories.json", "story"): ("atlas", [("/stories.json", None, OK)]),
+    ("GET", "/map.json", "story"): ("subject", [("/map.json", None, (404,))]),
+    ("GET", "/map/build.json", "story"): ("subject", [
+        ("/map/build.json", None, (404,))]),
+    ("POST", "/map/build", "story"): ("subject", [
+        ("/map/build", {"book": "b", "event": "e"}, (404,))]),
+    ("POST", "/map/ask", "story"): ("subject", [
+        ("/map/ask", {"chapter": "c1", "question": "q"}, (404,))]),
     # library
     ("GET", "/library.json", "library"): ("subject", [("/library.json", None, OK)]),
     ("GET", "/library/view/", "library"): ("subject", [("/library/view/{doc}", None, OK)]),
@@ -599,6 +628,115 @@ for route in sorted(DRIVE, key=lambda r: (r[2], r[1], r[0])):
 
 
 # ---------------------------------------------------------------------------
+# 1b. media subjects: Story map routes under a media-bound session ignore
+# ?subject= and cannot read or write another subject
+# ---------------------------------------------------------------------------
+MEDIA_SID = {}
+for who in ("A", "B"):
+    rec = sessions.new("media " + who, base=atlas, now=1.7e9 + 10 + len(MEDIA_SID))
+    MEDIA_SID[who] = rec["id"]
+    course_repo.Repo(atlas, session=sessions.path(rec["id"], atlas),
+                     create=False).set_state(subject=MEDIA[who])
+media_asks = []
+media_builds = []
+_real_ask = mapbuild.ask_chapter
+_real_start = mapbuild.start_build
+
+
+def _rec_media_ask(root, subject_id, chapter_id, question, history=()):
+    media_asks.append({"root": root, "subject": subject_id,
+                       "chapter": chapter_id})
+    return {"ok": True, "refused": False, "answer": "inside " + subject_id}
+
+
+def _rec_media_build(root, subject_id, book, event, clarification=None,
+                     base=None):
+    media_builds.append({"root": root, "subject": subject_id, "base": base})
+    return True
+
+
+mapbuild.ask_chapter = _rec_media_ask
+mapbuild.start_build = _rec_media_build
+try:
+    for who in ("A", "B"):
+        other = OTHER[who]
+        sid = MEDIA_SID[who]
+        for route in ("map.json", "story.json", "map/build.json"):
+            before = snapshot()
+            status, reply = ask(
+                "GET", "/s/%s/%s?subject=%s"
+                % (sid, route, MEDIA[other].replace("/", "%2F")))
+            body = json.loads(reply.decode("utf-8"))
+            got_id = (body.get("subject") or {}).get("id")
+            check("GET /s/%s/%s ignores ?subject= and stays on %s"
+                  % (sid, route, MEDIA[who]),
+                  status == 200
+                  and (got_id == MEDIA[who] if route != "map/build.json"
+                       else body.get("build", {}).get("state") == "idle")
+                  and MMARK[other] not in reply.decode("utf-8")
+                  and not changed(before, snapshot()))
+    for who in ("A", "B"):
+        other = OTHER[who]
+        sid = MEDIA_SID[who]
+        before = snapshot()
+        media_asks.clear()
+        status, reply = ask(
+            "POST", "/s/%s/map/ask?subject=%s"
+            % (sid, MEDIA[other].replace("/", "%2F")),
+            {"chapter": "mc", "question": "q"})
+        check("POST /s/%s/map/ask ignores ?subject= and asks %s only"
+              % (sid, MEDIA[who]),
+              status == 200 and len(media_asks) == 1
+              and media_asks[0]["subject"] == MEDIA[who]
+              and os.path.realpath(media_asks[0]["root"])
+              == os.path.realpath(os.path.join(atlas, MEDIA[who]))
+              and MMARK[other] not in reply.decode("utf-8")
+              and not changed(before, snapshot()))
+        before = snapshot()
+        media_builds.clear()
+        status, reply = ask(
+            "POST", "/s/%s/map/build?subject=%s"
+            % (sid, MEDIA[other].replace("/", "%2F")),
+            {"book": "B", "event": "e"})
+        check("POST /s/%s/map/build ignores ?subject= and builds %s only"
+              % (sid, MEDIA[who]),
+              status == 200 and len(media_builds) == 1
+              and media_builds[0]["subject"] == MEDIA[who]
+              and os.path.realpath(media_builds[0]["root"])
+              == os.path.realpath(os.path.join(atlas, MEDIA[who]))
+              and not changed(before, snapshot()))
+    media_asks.clear()
+    status, reply = ask(
+        "POST", "/map/ask?subject=%s" % MEDIA["B"].replace("/", "%2F"),
+        {"chapter": "mc", "question": "q"})
+    check("unprefixed POST /map/ask?subject= asks that exact media subject",
+          status == 200 and len(media_asks) == 1
+          and media_asks[0]["subject"] == MEDIA["B"]
+          and media_asks[0]["chapter"] == "mc")
+    media_builds.clear()
+    status, reply = ask(
+        "POST", "/map/build?subject=%s" % MEDIA["B"].replace("/", "%2F"),
+        {"book": "B", "event": "e"})
+    check("unprefixed POST /map/build?subject= builds that exact media subject",
+          status == 200 and len(media_builds) == 1
+          and media_builds[0]["subject"] == MEDIA["B"])
+    for route in ("map.json", "story.json"):
+        status, reply = ask(
+            "GET", "/%s?subject=%s" % (route, MEDIA["A"].replace("/", "%2F")))
+        body = json.loads(reply.decode("utf-8"))
+        check("unprefixed GET /%s?subject= serves the named media subject" % route,
+              status == 200
+              and (body.get("subject") or {}).get("id") == MEDIA["A"]
+              and MMARK["B"] not in reply.decode("utf-8"))
+    for route in ("map.json", "story.json", "map/build.json"):
+        status, reply = ask("GET", "/%s?subject=Media-A" % route)
+        check("unprefixed GET /%s?subject= refuses a bare slug" % route,
+              status == 404 and json.loads(reply.decode("utf-8")).get("ok") is False)
+finally:
+    mapbuild.ask_chapter = _real_ask
+    mapbuild.start_build = _real_start
+
+# ---------------------------------------------------------------------------
 # 2. where the writes landed, and the ink routing
 # ---------------------------------------------------------------------------
 for who in ("A", "B"):
@@ -693,7 +831,8 @@ check("/sessions.json lists both sessions", SID["A"] in listed and SID["B"] in l
 status, reply = ask("GET", "/subjects.json")
 check("/subjects.json lists every subject",
       sorted(s["id"] for s in json.loads(reply.decode("utf-8"))["subjects"])
-      == sorted(list(SUBJECT.values()) + [LONE, PROJECT]))
+      == sorted(list(SUBJECT.values()) + [LONE, PROJECT]
+                + list(MEDIA.values())))
 check("/subjects.json names no meetings subject",
       "meetings" not in json.loads(reply.decode("utf-8")))
 check("and names no catch-all where the tree has no courses/Random",

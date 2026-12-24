@@ -274,9 +274,10 @@ def end(sid, base=None, now=None):
         keep.append("%s/TUTOR.md" % subject)
     keep += _kept(base, subject, rec["id"])
     if found.get("kind") == "media":
-        # A media subject's tracked store travels with TUTOR.md: its guide and
-        # its progress positions, when either exists in the working tree.
-        for name in ("guide.json", "progress.json"):
+        # A media subject's tracked store travels with TUTOR.md: its guide,
+        # its progress positions and its map, when any exists in the working
+        # tree.
+        for name in ("guide.json", "progress.json", "map.json"):
             rel = "%s/%s" % (subject, name)
             if rel not in keep and os.path.isfile(
                     os.path.join(base, subject, name)):

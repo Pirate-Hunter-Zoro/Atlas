@@ -90,13 +90,67 @@ list is append-only and the last position is current.
   their position before answering story questions, and write no guide entry
   until one is recorded.
 
+## The Story map
+
+The subject's **Story map** is `map.json`, built and advanced only with
+`board map` inside the spoiler boundary. It holds every book in series order,
+each reached book's chapters in story order, each chapter's summary bullets,
+the characters known by each point (id, name and aliases, first known position,
+chapter) and the connections that matter as of each point (id, the two
+character ids, the as-of explanation, first known position, chapter). Every
+`revealed_at` and `first_known` is a recorded progress position.
+
+- **Only `board map` writes `map.json`.** Never hand-edit it. Add or update
+  books, chapters, bullets, characters and connections with `board map
+  add-book`, `board map update-book`, `board map add-chapter`, `board map
+  update-chapter`, `board map add-bullet`, `board map add-character`,
+  `board map update-character` and `board map add-connection`; read it with
+  `board map list <subject>` (or `--json` for the typed store).
+- **Only data up to the current position exists on disk.** Every entry is
+  revealed at or before the current position, the commands refuse anything
+  past it, and reads filter anything ahead, malformed, duplicated or
+  unresolved defensively.
+- **Build inside the boundary.** For every finished book add all its chapters,
+  characters, connections and summary bullets in full; for the current book
+  add only up to the point reached, including partway into a chapter. A future
+  book is a title-only placeholder with `revealed_at` null and no inner detail;
+  it carries no chapters until it is reached.
+- **A connection explanation is as-of its point.** When a connection changes,
+  add a new connection record with a new id and the new explanation; never
+  edit the old one or state a later reason earlier.
+- **Search the web only inside the boundary** to locate a chapter or check a
+  revealed fact, never for recaps beyond it, and never draw on another medium
+  of the story; a result past the boundary is ignored and never imports a
+  spoiler.
+- **An advance extends the map append-only.** Bring the guide forward with
+  `board guide`, append the new position with `board progress`, then add the
+  newly revealed chapters, bullets, characters and connections. Never drop or
+  edit earlier progress, and never move a boundary so earlier content falls
+  outside its chapter.
+- **The progress widget flow.** When the owner states the book they are on and
+  the most recent event they remember, with no chapter number, locate that
+  point with web search only inside the spoiler boundary, including partway
+  through a chapter. If the event is ambiguous, ask only enough about the
+  event or the book to locate it, never for a chapter number, and never invent
+  progress. Append the position with `board progress`, then build or advance
+  the map through `board map`: every finished book in full and the current
+  book exactly to that point. Later submissions advance the map to the new
+  point without losing earlier chapters.
+- **The chapter ask bubble is transient and chapter-scoped.** Every question
+  and answer stays inside that chapter's point, not later chapters or books
+  even when the recorded position is further ahead, with the usual refusal
+  shape ("not revealed yet" or RAFO). Its conversation is never remembered and
+  never written to disk: no session card, turn, transcript, guide, map entry,
+  `TUTOR.md`, commit or chat log. Closing it discards the conversation at once
+  and reopening starts empty. It is not a lesson card and changes no session.
+
 ## The subject's other files
 
 - **No write-up, no LaTeX, no PDF.** A media subject refuses `board writeup`
   and `board build`; its guide is its own Story page.
 - **`TUTOR.md` is yours**, written with `board memo <section>` as in
   TEACHING.md. **`RULES.md` is the owner's** and is never written by a turn.
-- **End commits the guide and progress** along with `TUTOR.md` and the
+- **End commits the guide, progress and map** along with `TUTOR.md` and the
   session's kept artifacts, then pushes.
 - **Be concise on the board.** The card-writing rules in TEACHING.md's "Every
   card" still hold for how a card reads; only the lesson method is replaced

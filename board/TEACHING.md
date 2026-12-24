@@ -76,8 +76,10 @@ A session starts unbound, in teach mode. A subject is a directory directly under
   medium:** `board bind media/<Name> --create --medium manga`, and its turns
   follow [COMPANION.md](COMPANION.md), never this file: its companion method
   keeps the spoiler boundary at the current position, reads and writes the
-  guide only through `board guide`, and records positions only through
-  `board progress`.
+  guide only through `board guide`, records positions only through
+  `board progress`, and builds and advances the Story map only through
+  `board map` inside that boundary, with its progress-widget build bounded by
+  the same spoiler boundary.
 - **An unbound session refuses** `board writeup`, `board file` and `board memo`.
 - **The brief names the other open sessions on the same subject**, each with
   its write-up and newest card, so a new lecture starts from where they are.

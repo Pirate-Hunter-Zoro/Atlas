@@ -62,6 +62,7 @@ Inside a subject:
 | `TUTOR.md` | the tutor's memory, written only with `board memo`; End, real work and the board's save commit it, a terminal `board push` leaves a memo-only change alone, and a turn alone never commits it | yes |
 | `progress.json` | a media subject's ordered declared positions; the last one is current, appended only with `board progress` | yes |
 | `guide.json` | a media subject's structured guide: Cast, Places and factions, Terms, Timeline, Open questions, Previously; written only with `board guide` and holding only entries up to the current position | yes |
+| `map.json` | a media subject's Story map: books, chapters, summary bullets, characters and connections, holding only data up to the current position; written only with `board map` | yes |
 | `README.md` | the owner's own notes; never fed to a turn | yes |
 | `docs/<slug>/` | an artifact: `doc.json` plus its source | yes |
 | `materials/`, `.ink/` | uploaded and third-party files, and ink on documents | no |
@@ -72,8 +73,22 @@ Worked solutions, write-ups and the owner's handwritten answers are tracked. A c
 figure assets under `results/` stay tracked. A course write-up builds two PDFs -- an accessible
 reading copy and a formal turn-in copy -- and the board serves both. A project or media subject
 carries no write-up, no LaTeX and no PDF, and the library lists nothing under `projects/*/docs`
-or `media/*/docs`. A media subject's guide is its own Story page, written with `board guide`;
-its positions are recorded with `board progress`, and End commits both with `TUTOR.md`.
+or `media/*/docs`. A media subject's guide is its own Story page, written with `board guide`,
+and its primary surface is the Story map: a board-game path of every book in the series,
+distinguishing finished, current and future books, and inside each reached book a path of its
+chapters up to the current point. Tapping a chapter opens its character graph, with connections
+that matter as of that chapter and an explanation for each as of that point, beside a bullet
+summary of the chapter. A progress widget takes the book the owner is on and the most recent
+event they remember, with no chapter number; a map builder locates that point with web search
+only inside the spoiler boundary, records it append-only with `board progress`, and builds every
+finished book in full and the current book up to that point, including partway through a
+chapter. The widget shows building progress, survives a reload and offers a retry on failure;
+later submissions advance the map. A transient ask bubble answers chapter-scoped questions and
+keeps nothing on disk, using the one DeepSeek-through-OpenCode rule. The Story map lives in
+`map.json`, written only with `board map` inside the spoiler boundary and holding only data up
+to the current position ([board/COMPANION.md](board/COMPANION.md)); its routes are
+`GET /map.json`, `GET /map/build.json`, `POST /map/build` and `POST /map/ask`. End commits the
+guide, progress and map with `TUTOR.md`, then pushes.
 
 ## The one Mac
 

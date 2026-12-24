@@ -17,10 +17,12 @@
 <link rel="stylesheet" href="/static/story.css">
 <script src="/static/typeface.js" defer></script>
 </head>
-<!-- The Story page for one media subject: its current position and trail,
-     the six guide sections, an entry list searchable by title and alias, and
-     the selected entry with its revealing position and cross-links. All
-     guide and subject text is drawn with textContent, never innerHTML. -->
+<!-- The Story page for one media subject: the primary Story map (book path,
+     chapter path, chapter graph, summary, transient ask bubble and advance-map
+     widget), the current position and trail, the six guide sections, an entry
+     list searchable by title and alias, and the selected entry with its
+     revealing position and cross-links. All text is drawn with textContent,
+     never innerHTML. -->
 <body>
 
 <header id="storybar">
@@ -43,6 +45,102 @@
   </div>
 
   <p id="story-said" class="said" hidden></p>
+
+  <section id="story-map-section" aria-label="Story map">
+    <h2>The map</h2>
+    <p id="map-error" class="said" hidden></p>
+    <p id="map-none" class="hint" hidden>No map yet. Say which book you are on and the most recent event you remember below.</p>
+    <div id="map-books" class="map-path-host" aria-label="books in this series"></div>
+    <div id="map-book" class="map-book" hidden>
+      <div class="map-book-head">
+        <h3 id="map-book-title" class="map-book-title"></h3>
+        <span id="map-book-state" class="map-state" hidden></span>
+      </div>
+      <div id="map-chapters" class="map-path-host" aria-label="chapters in this book"></div>
+      <p id="map-book-future" class="hint" hidden>Not reached yet.</p>
+    </div>
+
+    <article id="map-chapter" class="map-chapter-view" hidden>
+      <div class="map-chapter-head">
+        <button id="map-chapter-back" class="map-back" type="button">‹ chapters</button>
+        <h3 id="map-chapter-title" class="map-chapter-title"></h3>
+        <span id="map-chapter-state" class="map-state" hidden></span>
+      </div>
+      <div class="map-chapter-cols">
+        <section class="map-graph-wrap" aria-label="character graph">
+          <h4>Characters and connections</h4>
+          <p id="map-graph-none" class="hint" hidden>No characters known yet.</p>
+          <div id="map-graph" class="map-graph"></div>
+          <div id="map-connections" class="map-connections" hidden></div>
+          <div id="map-connection-explain" class="map-explain" hidden>
+            <p id="map-connection-names" class="map-connection-names"></p>
+            <p id="map-connection-text" class="map-connection-text"></p>
+            <p id="map-connection-point" class="hint" hidden></p>
+          </div>
+        </section>
+        <section class="map-summary-wrap" aria-label="chapter summary">
+          <h4>What happened</h4>
+          <ul id="map-summary" class="map-summary"></ul>
+          <p id="map-summary-none" class="hint" hidden>Nothing recorded yet.</p>
+        </section>
+      </div>
+
+      <button id="map-ask-bubble" class="map-ask-bubble" type="button"
+              aria-expanded="false" aria-controls="map-ask-panel">Ask about this chapter</button>
+      <div id="map-ask-panel" class="map-ask-panel" role="dialog"
+           aria-label="ask about this chapter" hidden>
+        <div class="map-ask-head">
+          <span id="map-ask-title" class="map-ask-title"></span>
+          <button id="map-ask-close" class="map-ask-close" type="button"
+                  title="close this chat">✕</button>
+        </div>
+        <div id="map-ask-log" class="map-ask-log" aria-live="polite"></div>
+        <p id="map-ask-status" class="hint" hidden></p>
+        <p id="map-ask-error" class="said map-ask-error" hidden></p>
+        <form id="map-ask-form" class="map-ask-form">
+          <textarea id="map-ask-input" class="map-ask-input" rows="2"
+                    autocomplete="off" spellcheck="false"
+                    placeholder="ask about this chapter"
+                    aria-label="ask about this chapter"></textarea>
+          <button id="map-ask-send" class="map-submit map-ask-send" type="button">Ask</button>
+        </form>
+      </div>
+    </article>
+
+    <div id="map-progress-widget" class="map-progress-widget">
+      <h2>Advance the map</h2>
+      <p class="hint">Say which book you are on and the most recent event you remember; the tutor locates that point for you.</p>
+      <form id="map-progress-form" class="map-progress-form">
+        <label class="map-field">Book I am on
+          <input id="map-input-book" type="text" autocomplete="off"
+                 autocorrect="off" autocapitalize="words" spellcheck="false"
+                 placeholder="the book you are reading">
+        </label>
+        <label class="map-field">Most recent event I remember
+          <textarea id="map-input-event" rows="3" autocomplete="off"
+                    spellcheck="false"
+                    placeholder="what last happened, as best you remember"></textarea>
+        </label>
+        <p id="map-progress-error" class="said map-progress-error" hidden></p>
+        <button id="map-progress-submit" class="map-submit" type="submit">Build the map</button>
+      </form>
+      <div id="map-build-status" class="map-build" hidden>
+        <p id="map-build-message" class="map-build-message"></p>
+        <p id="map-build-progress" class="hint" hidden></p>
+        <p id="map-build-error" class="said map-build-error" hidden></p>
+        <div id="map-build-question-wrap" class="map-build-question-wrap" hidden>
+          <p id="map-build-question" class="map-build-question"></p>
+          <label class="map-field">One more detail
+            <input id="map-input-clarification" type="text" autocomplete="off"
+                   autocorrect="off" spellcheck="false"
+                   placeholder="answer the question above">
+          </label>
+          <button id="map-build-clarify-submit" class="map-submit" type="button">Send detail</button>
+        </div>
+        <button id="map-build-retry" class="map-submit map-build-retry" type="button" hidden>Retry</button>
+      </div>
+    </div>
+  </section>
 
   <section id="story-progress-section">
     <h2>Position</h2>
