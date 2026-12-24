@@ -109,7 +109,7 @@
       "id": "test-system",
       "name": "Test system and check contract",
       "kind": "checks",
-      "summary": "The test system grows in seven stages introduced by their first topics: table cases, oracles, suites, invariant checkers, fuzzing, golden files and doubling experiments. scripts/check.sh fails on gofmt -l names, then runs go vet and go test -race -shuffle=on; long fuzz and benchmarks never run in the board check.",
+      "summary": "The test system grows in seven stages: table cases, oracles, suites, invariant checkers, fuzzing, golden files and doubling experiments. The planned scripts/check.sh will fail on gofmt -l names, then run go vet and go test -race -shuffle=on; heavy fuzz and benchmarks never run in the board check. tutorboard.json's check is go test ./...; scripts/check.sh does not exist yet.",
       "status": "planned"
     }
   ],
@@ -251,7 +251,7 @@
       "component": "dynamic-array",
       "name": "Cap",
       "kind": "method",
-      "summary": "Cap reports backing capacity. Cap is correct per TUTOR.md, and the append trace shows capacity doubling from 1 through 2 and 4 to 14 while length reaches 7.",
+      "summary": "Cap reports backing capacity. Cap is correct per TUTOR.md, and the append trace gives capacities 2, 6 and 14 while length reaches 7 (the TUTOR records the endpoints 1/2 through 7/14).",
       "status": "active"
     },
     {
@@ -345,9 +345,9 @@
     {
       "id": "ts-check-gates",
       "component": "test-system",
-      "name": "gofmt, go vet and race tests",
+      "name": "gofmt, go build, go vet and test gates",
       "kind": "test-stage",
-      "summary": "The check contract gates: gofmt -l names no file, go vet ./... is clean, and go test -race -shuffle=on ./... is green; long fuzz and benchmarks are run on purpose. tutorboard.json declares go test ./... now; no scripts/check.sh check is wired yet.",
+      "summary": "gofmt -l names no file, and go build ./... and go vet ./... are clean. tutorboard.json's check is go test ./..., and go test ./... runs TestAppend; go test -run TestAppend -v ./... prints seven passing subtests. The go test -race -shuffle=on gate is not yet recorded as green, and scripts/check.sh does not exist yet.",
       "status": "active"
     }
   ],
