@@ -184,6 +184,7 @@ var els = {
   subjpick: document.getElementById("subjpick"),
   subjpickList: document.getElementById("subjpick-list"),
   subjpickForm: document.getElementById("subjpick-form"),
+  subjpickFormHead: document.getElementById("subjpick-form-head"),
   subjpickName: document.getElementById("subjpick-name"),
   subjpickSaid: document.getElementById("subjpick-said"),
   subjpickHead: document.getElementById("subjpick-head"),
@@ -4865,6 +4866,7 @@ function openPicker(mode, then) {
   els.subjpickFilter.value = "";
   els.subjpickFilter.hidden = false;
   els.subjpickNew.hidden = false;
+  els.subjpickList.hidden = false;
   pickSaid("");
   pickList = [];
   els.subjpickList.textContent = "";
@@ -5057,13 +5059,20 @@ els.subjpickSkip.onclick = function (e) {
 
 function startMaking(kind) {
   making = kind === "project" ? "project" : kind === "media" ? "media" : "course";
+  els.subjpickFilter.hidden = true;
+  els.subjpickList.hidden = true;
+  els.subjpickNew.hidden = true;
   els.subjpickForm.hidden = false;
+  if (els.subjpickFormHead) {
+    els.subjpickFormHead.textContent = "new " + making;
+    els.subjpickFormHead.hidden = false;
+  }
   if (els.subjpickMedium) {
     els.subjpickMedium.hidden = making !== "media";
     if (making === "media") els.subjpickMedium.value = "manga";
   }
   els.subjpickName.placeholder = making === "project" ? "the project's name"
-    : making === "media" ? "e.g. Dorohedoro-Manga" : "the course's name";
+    : making === "media" ? "the story's name" : "the course's name";
   pickSaid("");
   try { focusField(els.subjpickName); } catch (e) { /* not focusable here */ }
 }
@@ -5094,6 +5103,15 @@ document.getElementById("subjpick-go").onclick = function (e) {
     pickRow(got.subject.id);
   }, function () { pickSaid("Not made: the server did not answer."); });
 };
+if (els.subjpickName) {
+  els.subjpickName.setAttribute("enterkeyhint", "done");
+  els.subjpickName.addEventListener("keydown", function (e) {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      if (els.subjpickGo) els.subjpickGo.click();
+    }
+  });
+}
 
 [els.subjpick, els.makemenu].forEach(function (menu) {
   menu.addEventListener("click", function (e) { e.stopPropagation(); });
