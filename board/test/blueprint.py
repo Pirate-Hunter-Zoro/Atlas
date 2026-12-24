@@ -1,0 +1,1396 @@
+#!/usr/bin/env python3
+"""Project subjects' blueprint store, its CLI, the brief block and End.
+
+Everything runs in a temp Atlas (`TUTORBOARD_COURSES`), never the real tree.
+The blueprint is a project subject's tracked `blueprint.json`: components,
+relations, parts, part_relations, append-only progress, next and current.
+"""
+
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+BOARD = os.path.join(ROOT, "bin", "board")
+sys.path.insert(0, ROOT)
+
+base = os.path.realpath(tempfile.mkdtemp(prefix="tutor-blueprint-"))
+trash = os.path.realpath(tempfile.mkdtemp(prefix="tutor-blueprint-trash-"))
+xdg = os.path.realpath(tempfile.mkdtemp(prefix="tutor-blueprint-xdg-"))
+bad_base = os.path.realpath(tempfile.mkdtemp(prefix="tutor-blueprint-bad-"))
+os.environ["TUTORBOARD_COURSES"] = base
+os.environ["TUTORBOARD_TRASH"] = trash
+os.environ["XDG_CONFIG_HOME"] = xdg
+os.environ["BOARD_STATE_DIR"] = os.path.join(xdg, "state")
+os.environ.pop("TUTORBOARD_SESSION", None)
+os.environ.pop("TUTORBOARD_TURN", None)
+for k, v in (("GIT_AUTHOR_NAME", "t"), ("GIT_AUTHOR_EMAIL", "t@t"),
+             ("GIT_COMMITTER_NAME", "t"), ("GIT_COMMITTER_EMAIL", "t@t")):
+    os.environ[k] = v
+
+from tutorboard import blueprint, brief, sessions, subjects          # noqa: E402
+
+fails = []
+
+
+def check(name, cond, detail=""):
+    if cond:
+        print("ok   " + name)
+    else:
+        fails.append(name)
+        print("FAIL " + name + (("\n       " + str(detail)[:700]) if detail else ""))
+
+
+def write(path, text):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w", encoding="utf-8") as fh:
+        fh.write(text)
+
+
+def put_json(path, obj):
+    write(path, json.dumps(obj, indent=2) + "\n")
+
+
+def read(path):
+    with open(path, "r", encoding="utf-8") as fh:
+        return fh.read()
+
+
+def git(*args, cwd=None):
+    p = subprocess.run(["git", "-C", cwd or base] + list(args),
+                       stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                       universal_newlines=True, timeout=60)
+    return p.returncode, p.stdout.strip()
+
+
+def board(args, session=None, stdin="", cwd=None, atlas=None):
+    env = dict(os.environ)
+    env.pop("TUTORBOARD_SESSION", None)
+    env.pop("TUTORBOARD_TURN", None)
+    if atlas:
+        env["TUTORBOARD_COURSES"] = atlas
+    if session:
+        env["TUTORBOARD_SESSION"] = session
+    p = subprocess.run([sys.executable, BOARD] + list(args), cwd=cwd or base,
+                       env=env, input=stdin, stdout=subprocess.PIPE,
+                       stderr=subprocess.STDOUT, universal_newlines=True,
+                       timeout=120)
+    return p.returncode, p.stdout
+
+
+def bp_path(root):
+    return os.path.join(root, "blueprint.json")
+
+
+def bp_raw(root):
+    if not os.path.isfile(bp_path(root)):
+        return None
+    return read(bp_path(root))
+
+
+def bp_doc(root):
+    if not os.path.isfile(bp_path(root)):
+        return None
+    return json.load(open(bp_path(root), encoding="utf-8"))
+
+
+def refused(fn):
+    try:
+        fn()
+    except ValueError as exc:
+        return str(exc)
+    return ""
+
+
+EMPTY = {"components": [], "relations": [], "parts": [], "part_relations": [],
+         "progress": [], "next": None, "current": None}
+TOP_KEYS = list(EMPTY)
+
+try:
+    # ---- the fixture Atlas -------------------------------------------------
+    git("init", "-q", "-b", "main")
+    git("config", "user.email", "t@t")
+    git("config", "user.name", "t")
+    write(os.path.join(base, ".gitignore"), "/sessions/\nmaterials/\n.ink/\n")
+    git("add", ".gitignore")
+    git("-c", "commit.gpgsign=false", "commit", "-q", "-m", "seed")
+    rec, ok, said = subjects.create("courses/Topology", base=base)
+    check("the fixture course is made", ok, said)
+    rec, ok, said = subjects.create("projects/App", base=base)
+    check("the fixture project is made", ok, said)
+    rec, ok, said = subjects.create("media/Story-Manga", base=base, medium="manga")
+    check("the fixture media subject is made", ok, said)
+    course_root = os.path.join(base, "courses", "Topology")
+    project_root = os.path.join(base, "projects", "App")
+    media_root = os.path.join(base, "media", "Story-Manga")
+    project_sid = sessions.new("App work", base=base)["id"]
+    sessions.bind(project_sid, "projects/App", base=base)
+    project_sess = sessions.path(project_sid, base)
+
+    # -----------------------------------------------------------------------
+    # direct store API on its own project
+    # -----------------------------------------------------------------------
+    rec, ok, said = subjects.create("projects/Direct", base=base)
+    check("the direct fixture project is made", ok, said)
+    direct_root = os.path.join(base, "projects", "Direct")
+
+    check("identify returns the real project root",
+          blueprint.identify(direct_root) == os.path.realpath(direct_root))
+    check("identify refuses a course",
+          "not a project subject" in refused(lambda: blueprint.identify(course_root)))
+    check("identify refuses a media subject",
+          "not a project subject" in refused(lambda: blueprint.identify(media_root)))
+    check("identify refuses a missing directory",
+          "not a directory" in refused(
+              lambda: blueprint.identify(os.path.join(base, "projects", "Nope"))))
+
+    # malformed/missing tutorboard.json fixtures in their own tree
+    for slug, card in (
+            ("Broken", "{not json"),
+            ("NoName", '{"name": "  "}'),
+            ("NotObj", "[1, 2]")):
+        write(os.path.join(bad_base, "projects", slug, "tutorboard.json"), card)
+        write(os.path.join(bad_base, "projects", slug, "TUTOR.md"), "# Tutor\n")
+    os.makedirs(os.path.join(bad_base, "projects", "NoCfg"), exist_ok=True)
+    for slug, needle in (("Broken", "not valid JSON"),
+                         ("NoName", "names no subject"),
+                         ("NotObj", "must be a JSON object"),
+                         ("NoCfg", "no tutorboard.json")):
+        err = refused(lambda slug=slug: blueprint.identify(
+            os.path.join(bad_base, "projects", slug)))
+        check("identify refuses a %s tutorboard.json" % slug, needle in err, err)
+
+    check("read_blueprint on an empty project returns all eight keys empty",
+          blueprint.read_blueprint(direct_root) == EMPTY
+          and list(blueprint.read_blueprint(direct_root)) == TOP_KEYS)
+    check("read_blueprint refuses a course",
+          "not a project subject" in refused(
+              lambda: blueprint.read_blueprint(course_root)))
+    check("read_blueprint refuses a media subject",
+          "not a project subject" in refused(
+              lambda: blueprint.read_blueprint(media_root)))
+
+    doc = blueprint.add_component(direct_root, "one", "One", "kind", "Summary.")
+    check("add_component returns the new stored dict",
+          doc["components"] == [{"id": "one", "name": "One", "kind": "kind",
+                                 "summary": "Summary.", "status": "planned"}]
+          and list(doc["components"][0]) == ["id", "name", "kind", "summary",
+                                             "status"]
+          and bp_doc(direct_root) == doc)
+    check("add_component refuses a duplicate id directly",
+          "already exists" in refused(lambda: blueprint.add_component(
+              direct_root, "one", "Two", "k", "s")))
+    check("add_component refuses a bad id directly",
+          "must match" in refused(lambda: blueprint.add_component(
+              direct_root, "Bad_ID", "N", "k", "s")))
+    check("add_component refuses a newline in a single-line field directly",
+          "one line" in refused(lambda: blueprint.add_component(
+              direct_root, "x", "Bad\nname", "k", "s")))
+    check("add_component refuses an over-cap field directly",
+          "at most 40" in refused(lambda: blueprint.add_component(
+              direct_root, "x", "N", "k" * 41, "s")))
+    check("add_component refuses a bad status directly",
+          "not one of" in refused(lambda: blueprint.add_component(
+              direct_root, "x", "N", "k", "s", status="finished")))
+    blueprint.add_component(direct_root, "two", "Two", "k", "S.", status="done")
+
+    doc = blueprint.update_component(direct_root, "one", name="Uno")
+    check("update_component changes only the passed field",
+          doc["components"][0]["name"] == "Uno"
+          and doc["components"][0]["status"] == "planned"
+          and doc["components"][0]["kind"] == "kind")
+    check("update_component refuses no fields directly",
+          "name at least one" in refused(
+              lambda: blueprint.update_component(direct_root, "one")))
+    check("update_component refuses an unknown id directly",
+          "no component" in refused(
+              lambda: blueprint.update_component(direct_root, "ghost",
+                                                 name="X")))
+
+    check("add_relation refuses a self-link directly",
+          "cannot link a component to itself" in refused(
+              lambda: blueprint.add_relation(direct_root, "r", "one", "one",
+                                             "L", "E")))
+    check("add_relation refuses an unknown endpoint directly",
+          "names no component" in refused(
+              lambda: blueprint.add_relation(direct_root, "r", "one", "ghost",
+                                             "L", "E")))
+    doc = blueprint.add_relation(direct_root, "r", "one", "two", "L", "E.")
+    check("add_relation stores from/to/label/explanation",
+          doc["relations"] == [{"id": "r", "from": "one", "to": "two",
+                                "label": "L", "explanation": "E."}])
+    check("update_relation re-validates against a self-link",
+          "cannot link a component to itself" in refused(
+              lambda: blueprint.update_relation(direct_root, "r", to="one")))
+    check("update_relation refuses an unknown relation",
+          "no relation" in refused(
+              lambda: blueprint.update_relation(direct_root, "nope",
+                                                label="X")))
+
+    doc = blueprint.add_part(direct_root, "p", "one", "P", "m", "Part.")
+    blueprint.add_part(direct_root, "q", "one", "Q", "m", "Part.")
+    blueprint.add_part(direct_root, "z", "two", "Z", "m", "Part.")
+    check("add_part stores its component and defaults to planned",
+          doc["parts"][0] == {"id": "p", "component": "one", "name": "P",
+                              "kind": "m", "summary": "Part.",
+                              "status": "planned"})
+    check("add_part refuses an unknown component directly",
+          "names no component" in refused(
+              lambda: blueprint.add_part(direct_root, "n", "ghost", "N", "m",
+                                         "s")))
+    check("add_part refuses a duplicate id directly",
+          "already exists" in refused(
+              lambda: blueprint.add_part(direct_root, "p", "one", "N", "m",
+                                         "s")))
+    check("add_part_relation refuses a cross-component relation directly",
+          "same component" in refused(lambda: blueprint.add_part_relation(
+              direct_root, "pr", "p", "z", "L", "E")))
+    check("add_part_relation refuses a self-link directly",
+          "cannot link a part to itself" in refused(
+              lambda: blueprint.add_part_relation(direct_root, "pr", "p", "p",
+                                                  "L", "E")))
+    doc = blueprint.add_part_relation(direct_root, "pr", "p", "q", "L", "E.")
+    check("add_part_relation stores the relation",
+          doc["part_relations"] == [{"id": "pr", "from": "p", "to": "q",
+                                     "label": "L", "explanation": "E."}])
+
+    doc = blueprint.add_progress(direct_root, "one", "First.")
+    doc = blueprint.add_progress(direct_root, "two", "Second.")
+    check("add_progress assigns strictly ascending seq from 1",
+          doc["progress"] == [{"seq": 1, "component": "one", "text": "First."},
+                              {"seq": 2, "component": "two", "text": "Second."}])
+    check("add_progress refuses an unknown component directly",
+          "names no component" in refused(
+              lambda: blueprint.add_progress(direct_root, "ghost", "x")))
+    blueprint.update_component(direct_root, "one", status="done")
+    check("update_component preserves every progress entry",
+          blueprint.read_blueprint(direct_root)["progress"]
+          == [{"seq": 1, "component": "one", "text": "First."},
+              {"seq": 2, "component": "two", "text": "Second."}])
+    check("there is no function that edits or drops progress",
+          not any(hasattr(blueprint, n) for n in (
+              "edit_progress", "drop_progress", "remove_progress",
+              "update_progress", "delete_progress")))
+
+    doc = blueprint.set_next(direct_root, "one", "Do next.")
+    check("set_next sets the master recommendation",
+          doc["next"] == {"component": "one", "text": "Do next."})
+    check("set_next refuses an unknown component directly",
+          "names no component" in refused(
+              lambda: blueprint.set_next(direct_root, "ghost", "x")))
+    check("clear_next clears next",
+          blueprint.clear_next(direct_root)["next"] is None
+          and blueprint.read_blueprint(direct_root)["next"] is None)
+    doc = blueprint.enter(direct_root, "one")
+    check("enter sets current", doc["current"] == "one")
+    check("enter refuses an unknown component directly",
+          "names no component" in refused(
+              lambda: blueprint.enter(direct_root, "ghost")))
+    check("leave clears current", blueprint.leave(direct_root)["current"] is None)
+    check("leave refuses when current is already unset",
+          "already unset" in refused(lambda: blueprint.leave(direct_root)))
+    check("no store result carries a filesystem path",
+          base not in json.dumps(blueprint.read_blueprint(direct_root))
+          and direct_root not in json.dumps(
+              blueprint.read_blueprint(direct_root)))
+    raw_direct = bp_doc(direct_root)
+    check("the stored file has the fixed top-level key order",
+          list(raw_direct) == TOP_KEYS
+          and read(bp_path(direct_root)).endswith("\n"))
+
+    # -----------------------------------------------------------------------
+    # CLI: list on an empty store, usage and subject refusals
+    # -----------------------------------------------------------------------
+    code, out = board(["blueprint", "list", "projects/App", "--json"],
+                      session=project_sess)
+    check("board blueprint list --json on an empty project prints the empty store",
+          code == 0 and json.loads(out) == EMPTY, out)
+    check("and carries no filesystem path", base not in out and project_root not in out)
+    code, out = board(["blueprint", "list", "projects/App"], session=project_sess)
+    check("board blueprint list prints a readable empty summary",
+          code == 0 and "projects/App: project blueprint" in out
+          and "current: none" in out and "next: none" in out, out)
+
+    for label, args, why, code_want in [
+        ("list refuses an unknown subject",
+         ["blueprint", "list", "projects/NoSuch"], "no subject", 1),
+        ("list refuses a course",
+         ["blueprint", "list", "courses/Topology"], "not a project subject", 1),
+        ("list refuses a media subject",
+         ["blueprint", "list", "media/Story-Manga"], "not a project subject", 1),
+        ("list refuses an unknown option",
+         ["blueprint", "list", "projects/App", "--bogus"], "unknown option", 2),
+        ("list refuses an extra positional",
+         ["blueprint", "list", "projects/App", "extra"], "usage", 2),
+        ("list refuses a missing subject",
+         ["blueprint", "list"], "usage", 2),
+        ("blueprint refuses a missing subcommand",
+         ["blueprint"], "usage", 2),
+        ("blueprint refuses an unknown subcommand",
+         ["blueprint", "add", "projects/App"], "usage", 2),
+    ]:
+        code, out = board(args, session=project_sess)
+        check(label, code == code_want and why in out
+              and out.startswith("board blueprint:"), out)
+
+    code, out = board(["blueprint", "--help"])
+    check("board blueprint --help prints its docstring",
+          code == 0 and "board blueprint" in out
+          and "add-progress" in out and "set-next" in out, out)
+
+    # -----------------------------------------------------------------------
+    # CLI: add components and update components
+    # -----------------------------------------------------------------------
+    code, out = board(["blueprint", "add-component", "projects/App", "core",
+                       "--name", "Core", "--kind", "service",
+                       "--summary", "The core."], session=project_sess)
+    check("board blueprint add-component adds a planned component",
+          code == 0 and "added component core" in out, out)
+    code, out = board(["blueprint", "add-component", "projects/App", "api",
+                       "--name", "API", "--kind", "interface",
+                       "--summary", "Public surface.\nSecond line.",
+                       "--status", "active"], session=project_sess)
+    check("add-component accepts a multi-line summary and --status active",
+          code == 0, out)
+    code, out = board(["blueprint", "add-component", "projects/App", "db",
+                       "--name", "Store", "--kind", "database",
+                       "--summary", "Keeps state.", "--status", "done"],
+                      session=project_sess)
+    check("add-component accepts --status done", code == 0, out)
+    doc = bp_doc(project_root)
+    check("the stored components are normalized in fixed key order",
+          doc["components"] == [
+              {"id": "core", "name": "Core", "kind": "service",
+               "summary": "The core.", "status": "planned"},
+              {"id": "api", "name": "API", "kind": "interface",
+               "summary": "Public surface.\nSecond line.", "status": "active"},
+              {"id": "db", "name": "Store", "kind": "database",
+               "summary": "Keeps state.", "status": "done"}]
+          and list(doc["components"][0]) == ["id", "name", "kind", "summary",
+                                             "status"]
+          and list(doc) == TOP_KEYS, doc)
+
+    before = bp_raw(project_root)
+    for label, args, why, code_want in [
+        ("add-component refuses a duplicate id",
+         ["blueprint", "add-component", "projects/App", "core", "--name", "Dup",
+          "--kind", "k", "--summary", "s"], "already exists", 1),
+        ("add-component refuses a malformed id",
+         ["blueprint", "add-component", "projects/App", "Bad_ID", "--name", "N",
+          "--kind", "k", "--summary", "s"], "must match", 1),
+        ("add-component refuses an id longer than 64 characters",
+         ["blueprint", "add-component", "projects/App", "a" * 65, "--name", "N",
+          "--kind", "k", "--summary", "s"], "must match", 1),
+        ("add-component refuses a missing required flag",
+         ["blueprint", "add-component", "projects/App", "n1", "--name", "N",
+          "--summary", "s"], "--kind is required", 2),
+        ("add-component refuses a missing value at the end",
+         ["blueprint", "add-component", "projects/App", "n2", "--name", "N",
+          "--kind", "k", "--summary"], "needs a value", 2),
+        ("add-component refuses an option-shaped value",
+         ["blueprint", "add-component", "projects/App", "n3", "--name", "N",
+          "--kind", "k", "--summary", "s", "--status", "--done"],
+         "needs a value", 2),
+        ("add-component refuses an unknown option",
+         ["blueprint", "add-component", "projects/App", "n4", "--name", "N",
+          "--kind", "k", "--summary", "s", "--bogus", "x"],
+         "unknown option", 2),
+        ("add-component refuses --json (list only)",
+         ["blueprint", "add-component", "projects/App", "n5", "--name", "N",
+          "--kind", "k", "--summary", "s", "--json"], "unknown option", 2),
+        ("add-component refuses a bad status",
+         ["blueprint", "add-component", "projects/App", "n6", "--name", "N",
+          "--kind", "k", "--summary", "s", "--status", "finished"],
+         "not one of", 1),
+        ("add-component refuses an over-cap name",
+         ["blueprint", "add-component", "projects/App", "n7", "--name", "N" * 81,
+          "--kind", "k", "--summary", "s"], "at most 80", 1),
+        ("add-component refuses an over-cap kind",
+         ["blueprint", "add-component", "projects/App", "n8", "--name", "N",
+          "--kind", "k" * 41, "--summary", "s"], "at most 40", 1),
+        ("add-component refuses an over-cap summary",
+         ["blueprint", "add-component", "projects/App", "n9", "--name", "N",
+          "--kind", "k", "--summary", "s" * 401], "at most 400", 1),
+        ("add-component refuses a newline in a name",
+         ["blueprint", "add-component", "projects/App", "n10", "--name",
+          "Bad\nname", "--kind", "k", "--summary", "s"], "one line", 1),
+        ("add-component refuses a newline in a kind",
+         ["blueprint", "add-component", "projects/App", "n11", "--name", "N",
+          "--kind", "bad\nkind", "--summary", "s"], "one line", 1),
+        ("add-component refuses an empty name",
+         ["blueprint", "add-component", "projects/App", "n12", "--name", "  ",
+          "--kind", "k", "--summary", "s"], "cannot be empty", 1),
+        ("add-component refuses extra positionals",
+         ["blueprint", "add-component", "projects/App", "n13", "extra",
+          "--name", "N", "--kind", "k", "--summary", "s"], "expected 2", 2),
+        ("add-component refuses a course subject",
+         ["blueprint", "add-component", "courses/Topology", "c1", "--name",
+          "N", "--kind", "k", "--summary", "s"], "not a project subject", 1),
+        ("add-component refuses a media subject",
+         ["blueprint", "add-component", "media/Story-Manga", "c1", "--name",
+          "N", "--kind", "k", "--summary", "s"], "not a project subject", 1),
+        ("add-component refuses an unknown subject",
+         ["blueprint", "add-component", "projects/NoSuch", "c1", "--name",
+          "N", "--kind", "k", "--summary", "s"], "no subject", 1),
+    ]:
+        code, out = board(args, session=project_sess)
+        check(label, code == code_want and why in out
+              and out.startswith("board blueprint:"), out)
+    check("none of the add-component refusals changed blueprint.json",
+          bp_raw(project_root) == before)
+
+    # -----------------------------------------------------------------------
+    # CLI: append-only progress
+    # -----------------------------------------------------------------------
+    code, out = board(["blueprint", "add-progress", "projects/App",
+                       "--component", "core", "--text", "Core in place."],
+                      session=project_sess)
+    check("add-progress records #1", code == 0
+          and "recorded progress #1 for core" in out, out)
+    code, out = board(["blueprint", "add-progress", "projects/App",
+                       "--component", "api", "--text",
+                       "Line one.\nLine two."], session=project_sess)
+    check("add-progress appends #2 and preserves #1", code == 0
+          and "recorded progress #2 for api" in out, out)
+    doc = bp_doc(project_root)
+    check("progress entries carry ascending seq and trimmed multi-line text",
+          doc["progress"] == [
+              {"seq": 1, "component": "core", "text": "Core in place."},
+              {"seq": 2, "component": "api",
+               "text": "Line one.\nLine two."}], doc["progress"])
+    before = bp_raw(project_root)
+    for label, args, why, code_want in [
+        ("add-progress refuses an unknown component",
+         ["blueprint", "add-progress", "projects/App", "--component", "ghost",
+          "--text", "x"], "names no component", 1),
+        ("add-progress refuses a malformed component id",
+         ["blueprint", "add-progress", "projects/App", "--component", "Bad_ID",
+          "--text", "x"], "must match", 1),
+        ("add-progress refuses empty text",
+         ["blueprint", "add-progress", "projects/App", "--component", "core",
+          "--text", "   "], "cannot be empty", 1),
+        ("add-progress refuses over-cap text",
+         ["blueprint", "add-progress", "projects/App", "--component", "core",
+          "--text", "x" * 401], "at most 400", 1),
+        ("add-progress refuses a missing --component",
+         ["blueprint", "add-progress", "projects/App", "--text", "x"],
+         "--component is required", 2),
+        ("add-progress refuses a missing --text",
+         ["blueprint", "add-progress", "projects/App", "--component", "core"],
+         "--text is required", 2),
+        ("add-progress refuses an option-shaped value",
+         ["blueprint", "add-progress", "projects/App", "--component", "core",
+          "--text", "--nope"], "needs a value", 2),
+        ("add-progress refuses an edit flag",
+         ["blueprint", "add-progress", "projects/App", "--component", "core",
+          "--text", "x", "--edit"], "unknown option", 2),
+        ("add-progress refuses a drop flag",
+         ["blueprint", "add-progress", "projects/App", "--component", "core",
+          "--text", "x", "--drop"], "unknown option", 2),
+        ("add-progress refuses extra positionals",
+         ["blueprint", "add-progress", "projects/App", "extra", "--component",
+          "core", "--text", "x"], "expected 1", 2),
+        ("add-progress refuses a course subject",
+         ["blueprint", "add-progress", "courses/Topology", "--component", "c",
+          "--text", "x"], "not a project subject", 1),
+        ("edit-progress is not a command",
+         ["blueprint", "edit-progress", "projects/App", "--component", "core",
+          "--text", "x"], "usage", 2),
+        ("drop-progress is not a command",
+         ["blueprint", "drop-progress", "projects/App", "--component", "core"],
+         "usage", 2),
+        ("remove-progress is not a command",
+         ["blueprint", "remove-progress", "projects/App", "--component", "core"],
+         "usage", 2),
+        ("update-progress is not a command",
+         ["blueprint", "update-progress", "projects/App", "--component", "core",
+          "--text", "x"], "usage", 2),
+    ]:
+        code, out = board(args, session=project_sess)
+        check(label, code == code_want and why in out
+              and out.startswith("board blueprint:"), out)
+    check("none of the progress refusals changed blueprint.json",
+          bp_raw(project_root) == before)
+
+    # -----------------------------------------------------------------------
+    # CLI: update components (progress and other fields preserved)
+    # -----------------------------------------------------------------------
+    code, out = board(["blueprint", "update-component", "projects/App", "core",
+                       "--name", "Core kernel", "--status", "active"],
+                      session=project_sess)
+    check("update-component changes only the passed fields", code == 0, out)
+    doc = bp_doc(project_root)
+    check("the updated component keeps its kind and summary and keeps progress",
+          doc["components"][0] == {
+              "id": "core", "name": "Core kernel", "kind": "service",
+              "summary": "The core.", "status": "active"}
+          and doc["progress"] == [
+              {"seq": 1, "component": "core", "text": "Core in place."},
+              {"seq": 2, "component": "api",
+               "text": "Line one.\nLine two."}], (doc["components"][0],
+                                                 doc["progress"]))
+    before = bp_raw(project_root)
+    for label, args, why, code_want in [
+        ("update-component refuses no field flags",
+         ["blueprint", "update-component", "projects/App", "core"],
+         "name a field", 2),
+        ("update-component refuses an unknown id",
+         ["blueprint", "update-component", "projects/App", "ghost",
+          "--name", "X"], "no component", 1),
+        ("update-component refuses a malformed id",
+         ["blueprint", "update-component", "projects/App", "Bad_ID",
+          "--name", "X"], "must match", 1),
+        ("update-component refuses a bad status",
+         ["blueprint", "update-component", "projects/App", "core",
+          "--status", "finished"], "not one of", 1),
+        ("update-component refuses a newline in a name",
+         ["blueprint", "update-component", "projects/App", "core",
+          "--name", "Bad\nname"], "one line", 1),
+        ("update-component refuses an over-cap summary",
+         ["blueprint", "update-component", "projects/App", "core",
+          "--summary", "x" * 401], "at most 400", 1),
+        ("update-component refuses an unknown option",
+         ["blueprint", "update-component", "projects/App", "core",
+          "--bogus", "x"], "unknown option", 2),
+        ("update-component refuses a missing value",
+         ["blueprint", "update-component", "projects/App", "core", "--name"],
+         "needs a value", 2),
+        ("update-component refuses a course subject",
+         ["blueprint", "update-component", "courses/Topology", "core",
+          "--name", "X"], "not a project subject", 1),
+    ]:
+        code, out = board(args, session=project_sess)
+        check(label, code == code_want and why in out
+              and out.startswith("board blueprint:"), out)
+    check("none of the update-component refusals changed blueprint.json",
+          bp_raw(project_root) == before)
+
+    # -----------------------------------------------------------------------
+    # CLI: relations
+    # -----------------------------------------------------------------------
+    code, out = board(["blueprint", "add-relation", "projects/App", "link1",
+                       "--from", "core", "--to", "api", "--label", "calls",
+                       "--explanation", "Core calls the API."],
+                      session=project_sess)
+    check("add-relation adds a relation between two components",
+          code == 0 and "added relation link1" in out, out)
+    code, out = board(["blueprint", "add-relation", "projects/App", "link2",
+                       "--from", "api", "--to", "db", "--label", "writes",
+                       "--explanation", "API writes to the store."],
+                      session=project_sess)
+    check("add-relation adds a second relation", code == 0, out)
+    doc = bp_doc(project_root)
+    check("relations are stored in fixed key order",
+          doc["relations"] == [
+              {"id": "link1", "from": "core", "to": "api", "label": "calls",
+               "explanation": "Core calls the API."},
+              {"id": "link2", "from": "api", "to": "db", "label": "writes",
+               "explanation": "API writes to the store."}]
+          and list(doc["relations"][0]) == ["id", "from", "to", "label",
+                                            "explanation"])
+    before = bp_raw(project_root)
+    for label, args, why, code_want in [
+        ("add-relation refuses a duplicate id",
+         ["blueprint", "add-relation", "projects/App", "link1", "--from",
+          "core", "--to", "api", "--label", "L", "--explanation", "E"],
+         "already exists", 1),
+        ("add-relation refuses a self-link",
+         ["blueprint", "add-relation", "projects/App", "link3", "--from",
+          "core", "--to", "core", "--label", "L", "--explanation", "E"],
+         "cannot link a component to itself", 1),
+        ("add-relation refuses an unknown from",
+         ["blueprint", "add-relation", "projects/App", "link3", "--from",
+          "ghost", "--to", "api", "--label", "L", "--explanation", "E"],
+         "names no component", 1),
+        ("add-relation refuses an unknown to",
+         ["blueprint", "add-relation", "projects/App", "link3", "--from",
+          "core", "--to", "ghost", "--label", "L", "--explanation", "E"],
+         "names no component", 1),
+        ("add-relation refuses a malformed relation id",
+         ["blueprint", "add-relation", "projects/App", "Bad_ID", "--from",
+          "core", "--to", "api", "--label", "L", "--explanation", "E"],
+         "must match", 1),
+        ("add-relation refuses a malformed endpoint id",
+         ["blueprint", "add-relation", "projects/App", "link3", "--from",
+          "Bad_ID", "--to", "api", "--label", "L", "--explanation", "E"],
+         "must match", 1),
+        ("add-relation refuses an over-cap label",
+         ["blueprint", "add-relation", "projects/App", "link3", "--from",
+          "core", "--to", "api", "--label", "L" * 81, "--explanation", "E"],
+         "at most 80", 1),
+        ("add-relation refuses an over-cap explanation",
+         ["blueprint", "add-relation", "projects/App", "link3", "--from",
+          "core", "--to", "api", "--label", "L", "--explanation", "E" * 801],
+         "at most 800", 1),
+        ("add-relation refuses a newline in a label",
+         ["blueprint", "add-relation", "projects/App", "link3", "--from",
+          "core", "--to", "api", "--label", "a\nb", "--explanation", "E"],
+         "one line", 1),
+        ("add-relation refuses an empty explanation",
+         ["blueprint", "add-relation", "projects/App", "link3", "--from",
+          "core", "--to", "api", "--label", "L", "--explanation", "  "],
+         "cannot be empty", 1),
+        ("add-relation refuses a missing required flag",
+         ["blueprint", "add-relation", "projects/App", "link3", "--to", "api",
+          "--label", "L", "--explanation", "E"], "--from is required", 2),
+        ("add-relation refuses an unknown option",
+         ["blueprint", "add-relation", "projects/App", "link3", "--from",
+          "core", "--to", "api", "--label", "L", "--explanation", "E",
+          "--bogus", "x"], "unknown option", 2),
+        ("add-relation refuses extra positionals",
+         ["blueprint", "add-relation", "projects/App", "link3", "extra",
+          "--from", "core", "--to", "api", "--label", "L", "--explanation",
+          "E"], "expected 2", 2),
+        ("add-relation refuses a course subject",
+         ["blueprint", "add-relation", "courses/Topology", "r", "--from",
+          "a", "--to", "b", "--label", "L", "--explanation", "E"],
+         "not a project subject", 1),
+    ]:
+        code, out = board(args, session=project_sess)
+        check(label, code == code_want and why in out
+              and out.startswith("board blueprint:"), out)
+    check("none of the add-relation refusals changed blueprint.json",
+          bp_raw(project_root) == before)
+
+    code, out = board(["blueprint", "update-relation", "projects/App", "link1",
+                       "--label", "calls out", "--explanation",
+                       "Core calls the API.\nSecond line."],
+                      session=project_sess)
+    check("update-relation changes only passed label/explanation",
+          code == 0, out)
+    doc = bp_doc(project_root)
+    check("link1 keeps its endpoints and takes multi-line explanation",
+          doc["relations"][0] == {
+              "id": "link1", "from": "core", "to": "api", "label": "calls out",
+              "explanation": "Core calls the API.\nSecond line."},
+          doc["relations"][0])
+    code, out = board(["blueprint", "update-relation", "projects/App", "link2",
+                       "--from", "core"], session=project_sess)
+    check("update-relation accepts a new endpoint", code == 0
+          and bp_doc(project_root)["relations"][1]["from"] == "core"
+          and bp_doc(project_root)["relations"][1]["to"] == "db", out)
+    before = bp_raw(project_root)
+    for label, args, why, code_want in [
+        ("update-relation refuses no field flags",
+         ["blueprint", "update-relation", "projects/App", "link1"],
+         "name a field", 2),
+        ("update-relation refuses an unknown relation",
+         ["blueprint", "update-relation", "projects/App", "nope",
+          "--label", "X"], "no relation", 1),
+        ("update-relation refuses a self-link when endpoints collide",
+         ["blueprint", "update-relation", "projects/App", "link2",
+          "--to", "core"], "cannot link a component to itself", 1),
+        ("update-relation refuses an unknown endpoint",
+         ["blueprint", "update-relation", "projects/App", "link1",
+          "--to", "ghost"], "names no component", 1),
+        ("update-relation refuses a newline in a label",
+         ["blueprint", "update-relation", "projects/App", "link1",
+          "--label", "a\nb"], "one line", 1),
+        ("update-relation refuses an over-cap label",
+         ["blueprint", "update-relation", "projects/App", "link1",
+          "--label", "L" * 81], "at most 80", 1),
+        ("update-relation refuses an unknown option",
+         ["blueprint", "update-relation", "projects/App", "link1",
+          "--bogus", "x"], "unknown option", 2),
+        ("update-relation refuses a missing value",
+         ["blueprint", "update-relation", "projects/App", "link1",
+          "--label"], "needs a value", 2),
+        ("update-relation refuses a course subject",
+         ["blueprint", "update-relation", "courses/Topology", "link1",
+          "--label", "X"], "not a project subject", 1),
+    ]:
+        code, out = board(args, session=project_sess)
+        check(label, code == code_want and why in out
+              and out.startswith("board blueprint:"), out)
+    check("none of the update-relation refusals changed blueprint.json",
+          bp_raw(project_root) == before)
+    check("relation updates preserved progress",
+          bp_doc(project_root)["progress"] == [
+              {"seq": 1, "component": "core", "text": "Core in place."},
+              {"seq": 2, "component": "api",
+               "text": "Line one.\nLine two."}])
+
+    # -----------------------------------------------------------------------
+    # CLI: parts and update-part
+    # -----------------------------------------------------------------------
+    code, out = board(["blueprint", "add-part", "projects/App", "parser",
+                       "--component", "core", "--name", "Parser",
+                       "--kind", "module", "--summary", "Parses input."],
+                      session=project_sess)
+    check("add-part adds a planned part under a component", code == 0, out)
+    code, out = board(["blueprint", "add-part", "projects/App", "lexer",
+                       "--component", "core", "--name", "Lexer",
+                       "--kind", "module", "--summary", "Splits tokens.",
+                       "--status", "active"], session=project_sess)
+    check("add-part accepts --status active", code == 0, out)
+    code, out = board(["blueprint", "add-part", "projects/App", "store",
+                       "--component", "api", "--name", "Store",
+                       "--kind", "class", "--summary", "Holds state.",
+                       "--status", "done"], session=project_sess)
+    check("add-part accepts a part in another component", code == 0, out)
+    doc = bp_doc(project_root)
+    check("parts are stored in fixed key order",
+          doc["parts"] == [
+              {"id": "parser", "component": "core", "name": "Parser",
+               "kind": "module", "summary": "Parses input.",
+               "status": "planned"},
+              {"id": "lexer", "component": "core", "name": "Lexer",
+               "kind": "module", "summary": "Splits tokens.",
+               "status": "active"},
+              {"id": "store", "component": "api", "name": "Store",
+               "kind": "class", "summary": "Holds state.", "status": "done"}]
+          and list(doc["parts"][0]) == ["id", "component", "name", "kind",
+                                        "summary", "status"], doc["parts"])
+    before = bp_raw(project_root)
+    for label, args, why, code_want in [
+        ("add-part refuses a duplicate id",
+         ["blueprint", "add-part", "projects/App", "parser", "--component",
+          "core", "--name", "N", "--kind", "k", "--summary", "s"],
+         "already exists", 1),
+        ("add-part refuses an unknown component",
+         ["blueprint", "add-part", "projects/App", "p2", "--component", "ghost",
+          "--name", "N", "--kind", "k", "--summary", "s"],
+         "names no component", 1),
+        ("add-part refuses a malformed id",
+         ["blueprint", "add-part", "projects/App", "Bad_ID", "--component",
+          "core", "--name", "N", "--kind", "k", "--summary", "s"],
+         "must match", 1),
+        ("add-part refuses a bad status",
+         ["blueprint", "add-part", "projects/App", "p2", "--component", "core",
+          "--name", "N", "--kind", "k", "--summary", "s", "--status", "bad"],
+         "not one of", 1),
+        ("add-part refuses an over-cap name",
+         ["blueprint", "add-part", "projects/App", "p2", "--component", "core",
+          "--name", "N" * 81, "--kind", "k", "--summary", "s"],
+         "at most 80", 1),
+        ("add-part refuses an over-cap kind",
+         ["blueprint", "add-part", "projects/App", "p2", "--component", "core",
+          "--name", "N", "--kind", "k" * 41, "--summary", "s"],
+         "at most 40", 1),
+        ("add-part refuses an over-cap summary",
+         ["blueprint", "add-part", "projects/App", "p2", "--component", "core",
+          "--name", "N", "--kind", "k", "--summary", "s" * 401],
+         "at most 400", 1),
+        ("add-part refuses a newline in a name",
+         ["blueprint", "add-part", "projects/App", "p2", "--component", "core",
+          "--name", "a\nb", "--kind", "k", "--summary", "s"], "one line", 1),
+        ("add-part refuses a newline in a kind",
+         ["blueprint", "add-part", "projects/App", "p2", "--component", "core",
+          "--name", "N", "--kind", "a\nb", "--summary", "s"], "one line", 1),
+        ("add-part refuses a missing required flag",
+         ["blueprint", "add-part", "projects/App", "p2", "--name", "N",
+          "--kind", "k", "--summary", "s"], "--component is required", 2),
+        ("add-part refuses an unknown option",
+         ["blueprint", "add-part", "projects/App", "p2", "--component", "core",
+          "--name", "N", "--kind", "k", "--summary", "s", "--bogus", "x"],
+         "unknown option", 2),
+        ("add-part refuses extra positionals",
+         ["blueprint", "add-part", "projects/App", "p2", "extra",
+          "--component", "core", "--name", "N", "--kind", "k", "--summary",
+          "s"], "expected 2", 2),
+        ("add-part refuses a course subject",
+         ["blueprint", "add-part", "courses/Topology", "p2", "--component",
+          "c", "--name", "N", "--kind", "k", "--summary", "s"],
+         "not a project subject", 1),
+    ]:
+        code, out = board(args, session=project_sess)
+        check(label, code == code_want and why in out
+              and out.startswith("board blueprint:"), out)
+    check("none of the add-part refusals changed blueprint.json",
+          bp_raw(project_root) == before)
+
+    code, out = board(["blueprint", "update-part", "projects/App", "lexer",
+                       "--summary", "Splits input into tokens.\nSecond line.",
+                       "--status", "done"], session=project_sess)
+    check("update-part changes only the passed fields", code == 0, out)
+    doc = bp_doc(project_root)
+    check("lexer keeps its component and name and takes the new summary/status",
+          doc["parts"][1] == {
+              "id": "lexer", "component": "core", "name": "Lexer",
+              "kind": "module",
+              "summary": "Splits input into tokens.\nSecond line.",
+              "status": "done"}
+          and doc["parts"][0]["status"] == "planned", doc["parts"])
+    before = bp_raw(project_root)
+    for label, args, why, code_want in [
+        ("update-part refuses no field flags",
+         ["blueprint", "update-part", "projects/App", "lexer"],
+         "name a field", 2),
+        ("update-part refuses an unknown part",
+         ["blueprint", "update-part", "projects/App", "ghost", "--name", "X"],
+         "no part", 1),
+        ("update-part refuses a malformed id",
+         ["blueprint", "update-part", "projects/App", "Bad_ID", "--name", "X"],
+         "must match", 1),
+        ("update-part refuses a bad status",
+         ["blueprint", "update-part", "projects/App", "lexer",
+          "--status", "bad"], "not one of", 1),
+        ("update-part refuses a newline in a name",
+         ["blueprint", "update-part", "projects/App", "lexer",
+          "--name", "a\nb"], "one line", 1),
+        ("update-part refuses an over-cap summary",
+         ["blueprint", "update-part", "projects/App", "lexer",
+          "--summary", "x" * 401], "at most 400", 1),
+        ("update-part refuses an unknown option",
+         ["blueprint", "update-part", "projects/App", "lexer",
+          "--bogus", "x"], "unknown option", 2),
+        ("update-part refuses a course subject",
+         ["blueprint", "update-part", "courses/Topology", "lexer",
+          "--name", "X"], "not a project subject", 1),
+    ]:
+        code, out = board(args, session=project_sess)
+        check(label, code == code_want and why in out
+              and out.startswith("board blueprint:"), out)
+    check("none of the update-part refusals changed blueprint.json",
+          bp_raw(project_root) == before)
+    check("part updates preserved progress",
+          bp_doc(project_root)["progress"] == [
+              {"seq": 1, "component": "core", "text": "Core in place."},
+              {"seq": 2, "component": "api",
+               "text": "Line one.\nLine two."}])
+
+    # -----------------------------------------------------------------------
+    # CLI: part relations
+    # -----------------------------------------------------------------------
+    code, out = board(["blueprint", "add-part-relation", "projects/App",
+                       "pflow", "--from", "parser", "--to", "lexer",
+                       "--label", "feeds", "--explanation",
+                       "Parser feeds the lexer."], session=project_sess)
+    check("add-part-relation adds a relation within one component",
+          code == 0 and "added part relation pflow" in out, out)
+    doc = bp_doc(project_root)
+    check("part_relations are stored in fixed key order",
+          doc["part_relations"] == [
+              {"id": "pflow", "from": "parser", "to": "lexer",
+               "label": "feeds", "explanation": "Parser feeds the lexer."}]
+          and list(doc["part_relations"][0]) == ["id", "from", "to", "label",
+                                                 "explanation"])
+    before = bp_raw(project_root)
+    for label, args, why, code_want in [
+        ("add-part-relation refuses a duplicate id",
+         ["blueprint", "add-part-relation", "projects/App", "pflow", "--from",
+          "parser", "--to", "lexer", "--label", "L", "--explanation", "E"],
+         "already exists", 1),
+        ("add-part-relation refuses a self-link",
+         ["blueprint", "add-part-relation", "projects/App", "pr2", "--from",
+          "parser", "--to", "parser", "--label", "L", "--explanation", "E"],
+         "cannot link a part to itself", 1),
+        ("add-part-relation refuses a cross-component relation",
+         ["blueprint", "add-part-relation", "projects/App", "pr2", "--from",
+          "parser", "--to", "store", "--label", "L", "--explanation", "E"],
+         "same component", 1),
+        ("add-part-relation refuses an unknown from",
+         ["blueprint", "add-part-relation", "projects/App", "pr2", "--from",
+          "ghost", "--to", "lexer", "--label", "L", "--explanation", "E"],
+         "names no part", 1),
+        ("add-part-relation refuses an unknown to",
+         ["blueprint", "add-part-relation", "projects/App", "pr2", "--from",
+          "parser", "--to", "ghost", "--label", "L", "--explanation", "E"],
+         "names no part", 1),
+        ("add-part-relation refuses a malformed relation id",
+         ["blueprint", "add-part-relation", "projects/App", "Bad_ID", "--from",
+          "parser", "--to", "lexer", "--label", "L", "--explanation", "E"],
+         "must match", 1),
+        ("add-part-relation refuses a malformed part id",
+         ["blueprint", "add-part-relation", "projects/App", "pr2", "--from",
+          "Bad_ID", "--to", "lexer", "--label", "L", "--explanation", "E"],
+         "must match", 1),
+        ("add-part-relation refuses an over-cap label",
+         ["blueprint", "add-part-relation", "projects/App", "pr2", "--from",
+          "parser", "--to", "lexer", "--label", "L" * 81, "--explanation",
+          "E"], "at most 80", 1),
+        ("add-part-relation refuses an over-cap explanation",
+         ["blueprint", "add-part-relation", "projects/App", "pr2", "--from",
+          "parser", "--to", "lexer", "--label", "L", "--explanation",
+          "E" * 801], "at most 800", 1),
+        ("add-part-relation refuses a newline in a label",
+         ["blueprint", "add-part-relation", "projects/App", "pr2", "--from",
+          "parser", "--to", "lexer", "--label", "a\nb", "--explanation", "E"],
+         "one line", 1),
+        ("add-part-relation refuses an empty explanation",
+         ["blueprint", "add-part-relation", "projects/App", "pr2", "--from",
+          "parser", "--to", "lexer", "--label", "L", "--explanation", "  "],
+         "cannot be empty", 1),
+        ("add-part-relation refuses a missing required flag",
+         ["blueprint", "add-part-relation", "projects/App", "pr2", "--to",
+          "lexer", "--label", "L", "--explanation", "E"],
+         "--from is required", 2),
+        ("add-part-relation refuses an unknown option",
+         ["blueprint", "add-part-relation", "projects/App", "pr2", "--from",
+          "parser", "--to", "lexer", "--label", "L", "--explanation", "E",
+          "--bogus", "x"], "unknown option", 2),
+        ("add-part-relation refuses extra positionals",
+         ["blueprint", "add-part-relation", "projects/App", "pr2", "extra",
+          "--from", "parser", "--to", "lexer", "--label", "L",
+          "--explanation", "E"], "expected 2", 2),
+        ("add-part-relation refuses a course subject",
+         ["blueprint", "add-part-relation", "courses/Topology", "r",
+          "--from", "a", "--to", "b", "--label", "L", "--explanation", "E"],
+         "not a project subject", 1),
+        ("update-part-relation is not a command",
+         ["blueprint", "update-part-relation", "projects/App", "pflow",
+          "--label", "X"], "usage", 2),
+    ]:
+        code, out = board(args, session=project_sess)
+        check(label, code == code_want and why in out
+              and out.startswith("board blueprint:"), out)
+    check("none of the part-relation refusals changed blueprint.json",
+          bp_raw(project_root) == before)
+    check("part-relation additions preserved progress",
+          bp_doc(project_root)["progress"] == [
+              {"seq": 1, "component": "core", "text": "Core in place."},
+              {"seq": 2, "component": "api",
+               "text": "Line one.\nLine two."}])
+
+    # -----------------------------------------------------------------------
+    # CLI: next and current
+    # -----------------------------------------------------------------------
+    code, out = board(["blueprint", "set-next", "projects/App", "--component",
+                       "api", "--text", "Wire the API."], session=project_sess)
+    check("set-next sets the recommendation", code == 0
+          and bp_doc(project_root)["next"] == {
+              "component": "api", "text": "Wire the API."}, out)
+    before = bp_raw(project_root)
+    for label, args, why, code_want in [
+        ("set-next refuses an unknown component",
+         ["blueprint", "set-next", "projects/App", "--component", "ghost",
+          "--text", "x"], "names no component", 1),
+        ("set-next refuses a malformed component id",
+         ["blueprint", "set-next", "projects/App", "--component", "Bad_ID",
+          "--text", "x"], "must match", 1),
+        ("set-next refuses empty text",
+         ["blueprint", "set-next", "projects/App", "--component", "api",
+          "--text", "  "], "cannot be empty", 1),
+        ("set-next refuses a newline in text",
+         ["blueprint", "set-next", "projects/App", "--component", "api",
+          "--text", "a\nb"], "one line", 1),
+        ("set-next refuses over-cap text",
+         ["blueprint", "set-next", "projects/App", "--component", "api",
+          "--text", "x" * 201], "at most 200", 1),
+        ("set-next refuses a missing --component",
+         ["blueprint", "set-next", "projects/App", "--text", "x"],
+         "--component is required", 2),
+        ("set-next refuses a missing --text",
+         ["blueprint", "set-next", "projects/App", "--component", "api"],
+         "--text is required", 2),
+        ("set-next --clear refuses extra fields",
+         ["blueprint", "set-next", "projects/App", "--clear", "--component",
+          "api", "--text", "x"], "takes no", 2),
+        ("set-next refuses an unknown option",
+         ["blueprint", "set-next", "projects/App", "--component", "api",
+          "--text", "x", "--bogus", "1"], "unknown option", 2),
+        ("set-next refuses a course subject",
+         ["blueprint", "set-next", "courses/Topology", "--component", "c",
+          "--text", "x"], "not a project subject", 1),
+    ]:
+        code, out = board(args, session=project_sess)
+        check(label, code == code_want and why in out
+              and out.startswith("board blueprint:"), out)
+    check("none of the set-next refusals changed blueprint.json",
+          bp_raw(project_root) == before)
+
+    code, out = board(["blueprint", "enter", "projects/App", "core"],
+                      session=project_sess)
+    check("enter sets current", code == 0
+          and bp_doc(project_root)["current"] == "core", out)
+    before = bp_raw(project_root)
+    for label, args, why, code_want in [
+        ("enter refuses an unknown component",
+         ["blueprint", "enter", "projects/App", "ghost"],
+         "names no component", 1),
+        ("enter refuses a malformed component id",
+         ["blueprint", "enter", "projects/App", "Bad_ID"], "must match", 1),
+        ("enter refuses a missing component",
+         ["blueprint", "enter", "projects/App"], "expected 2", 2),
+        ("enter refuses an unknown option",
+         ["blueprint", "enter", "projects/App", "core", "--bogus", "x"],
+         "unknown option", 2),
+        ("enter refuses a course subject",
+         ["blueprint", "enter", "courses/Topology", "core"],
+         "not a project subject", 1),
+    ]:
+        code, out = board(args, session=project_sess)
+        check(label, code == code_want and why in out
+              and out.startswith("board blueprint:"), out)
+    check("none of the enter refusals changed blueprint.json",
+          bp_raw(project_root) == before)
+
+    # -----------------------------------------------------------------------
+    # the brief: project block names blueprint.json and the read command
+    # -----------------------------------------------------------------------
+    code, out = board(["brief"], session=project_sess)
+    check("board brief runs for a project sitting", code == 0, out)
+    check("the project brief carries the compact blueprint block",
+          "--- the project blueprint: kind project ---" in out
+          and "kind: project" in out, out[-900:])
+    check("the project brief names blueprint.json, its live state and the "
+          "read command",
+          "blueprint: projects/App/blueprint.json (current: core; next: api -- "
+          "Wire the API.; read live from the working tree)" in out
+          and "read the blueprint before answering: `board blueprint list "
+              "projects/App`" in out, out[-900:])
+    check("the project brief does not dump the whole blueprint store",
+          "Core kernel" not in out and "Core calls the API." not in out
+          and "Parser feeds the lexer." not in out, out[-900:])
+    check("the project brief keeps TEACHING.md and carries no writeup rule",
+          "board/TEACHING.md" in out and "board/COMPANION.md" not in out
+          and "writeup:" not in out and "kind: media" not in out, out[-900:])
+    check("the project brief stays inside the character budget (%d <= %d)"
+          % (len(out), brief.BUDGET), len(out) <= brief.BUDGET)
+
+    project_repo = sessions.repo(project_sid, base)
+    project_st = sessions.get(project_sid, base)
+    block = brief.project_sense(project_repo, project_st)
+    check("brief.project_sense names the path, state and read command",
+          "--- the project blueprint: kind project ---" in block
+          and "kind: project" in block
+          and "blueprint: projects/App/blueprint.json (current: core; next: "
+              "api -- Wire the API.; read live from the working tree)" in block
+          and "read the blueprint before answering: `board blueprint list "
+              "projects/App`" in block, block)
+
+    code, out = board(["blueprint", "set-next", "projects/App", "--clear"],
+                      session=project_sess)
+    check("set-next --clear clears next", code == 0
+          and bp_doc(project_root)["next"] is None, out)
+    block = brief.project_sense(project_repo, project_st)
+    check("with only current, the brief state names current alone",
+          "(current: core; read live from the working tree)" in block
+          and "next:" not in block, block)
+
+    code, out = board(["blueprint", "leave", "projects/App"],
+                      session=project_sess)
+    check("leave clears current", code == 0
+          and bp_doc(project_root)["current"] is None, out)
+    block = brief.project_sense(project_repo, project_st)
+    check("with neither current nor next the brief says nothing recorded yet",
+          "nothing recorded yet" in block, block)
+    before = bp_raw(project_root)
+    code, out = board(["blueprint", "leave", "projects/App"],
+                      session=project_sess)
+    check("leave refuses when current is already empty",
+          code == 1 and "already unset" in out
+          and bp_raw(project_root) == before, out)
+    code, out = board(["blueprint", "leave", "courses/Topology"],
+                      session=project_sess)
+    check("leave refuses a course subject",
+          code == 1 and "not a project subject" in out, out)
+
+    # restore current/next for the list checks
+    board(["blueprint", "enter", "projects/App", "core"],
+          session=project_sess)
+    board(["blueprint", "set-next", "projects/App", "--component", "api",
+           "--text", "Wire the API."], session=project_sess)
+
+    # -----------------------------------------------------------------------
+    # CLI list: full store with --json and the readable summary
+    # -----------------------------------------------------------------------
+    expected = blueprint.read_blueprint(project_root)
+    check("the populated store has all eight keys in order",
+          list(expected) == TOP_KEYS
+          and [c["id"] for c in expected["components"]]
+              == ["core", "api", "db"]
+          and [r["id"] for r in expected["relations"]] == ["link1", "link2"]
+          and [p["id"] for p in expected["parts"]]
+              == ["parser", "lexer", "store"]
+          and [r["id"] for r in expected["part_relations"]] == ["pflow"]
+          and [p["seq"] for p in expected["progress"]] == [1, 2]
+          and expected["next"] == {"component": "api", "text": "Wire the API."}
+          and expected["current"] == "core", expected)
+    code, out = board(["blueprint", "list", "projects/App", "--json"],
+                      session=project_sess)
+    check("list --json prints the filtered store whole",
+          code == 0 and json.loads(out) == expected
+          and base not in out and project_root not in out, out)
+    code, out = board(["blueprint", "list", "projects/App"],
+                      session=project_sess)
+    check("plain list prints current, next and every section readably",
+          code == 0
+          and "projects/App: project blueprint" in out
+          and "current: core" in out
+          and "next: api -- Wire the API." in out
+          and "[active] core — Core kernel (service)" in out
+          and "[active] api — API (interface)" in out
+          and "[done] db — Store (database)" in out
+          and "link1: core -> api — calls out" in out
+          and "Core calls the API." in out
+          and "link2: core -> db — writes" in out
+          and "API writes to the store." in out
+          and "[planned] parser — Parser in core (module)" in out
+          and "[done] lexer — Lexer in core (module)" in out
+          and "Splits input into tokens." in out
+          and "pflow: parser -> lexer — feeds" in out
+          and "Parser feeds the lexer." in out
+          and "#1 core: Core in place." in out
+          and "#2 api: Line one." in out
+          and base not in out and project_root not in out, out)
+
+    # -----------------------------------------------------------------------
+    # defensive read filtering of a hand-edited malformed blueprint.json
+    # -----------------------------------------------------------------------
+    rec, ok, said = subjects.create("projects/Filter", base=base)
+    check("the filtering fixture project is made", ok, said)
+    filter_root = os.path.join(base, "projects", "Filter")
+    filter_sid = sessions.new("Filter work", base=base)["id"]
+    sessions.bind(filter_sid, "projects/Filter", base=base)
+    filter_sess = sessions.path(filter_sid, base)
+    malformed = {
+        "components": [
+            {"id": "c1", "name": "One", "kind": "svc", "summary": "First.",
+             "status": "planned"},
+            {"id": "c2", "name": "Two", "kind": "svc", "summary": "Second.",
+             "status": "done"},
+            "junk",
+            {"name": "No id", "kind": "k", "summary": "s",
+             "status": "planned"},
+            {"id": "Bad_ID", "name": "Bad", "kind": "k", "summary": "s",
+             "status": "planned"},
+            {"id": "c1", "name": "Dup", "kind": "k", "summary": "s",
+             "status": "planned"},
+            {"id": "c3", "name": "N" * 81, "kind": "k", "summary": "s",
+             "status": "planned"},
+            {"id": "c4", "name": "Li\nne", "kind": "k", "summary": "s",
+             "status": "planned"},
+            {"id": "c5", "name": "Bad", "kind": "k", "summary": "s",
+             "status": "finished"},
+            {"id": "c6", "name": "Bad", "kind": 5, "summary": "s",
+             "status": "planned"},
+            {"id": "c7", "name": "Bad", "kind": "k", "summary": "   ",
+             "status": "planned"},
+            {"id": "c8", "name": "Bad", "kind": "k", "summary": "s" * 401,
+             "status": "planned"},
+        ],
+        "relations": [
+            {"id": "r1", "from": "c1", "to": "c2", "label": "uses",
+             "explanation": "One uses Two."},
+            "junk",
+            {"id": "r2", "from": "c1", "to": "c1", "label": "self",
+             "explanation": "x"},
+            {"id": "r3", "from": "c1", "to": "ghost", "label": "x",
+             "explanation": "x"},
+            {"id": "r1", "from": "c2", "to": "c1", "label": "dup",
+             "explanation": "x"},
+            {"id": "Bad_ID", "from": "c1", "to": "c2", "label": "x",
+             "explanation": "x"},
+            {"id": "r4", "from": "c1", "to": "c2", "label": "L" * 81,
+             "explanation": "x"},
+            {"id": "r5", "from": "c1", "to": "c2", "label": "x",
+             "explanation": "x" * 801},
+            {"id": "r6", "from": "c1", "to": "c2", "label": "x\ny",
+             "explanation": "x"},
+            {"id": "r7", "from": "c1", "to": "c2", "label": "x"},
+        ],
+        "parts": [
+            {"id": "p1", "component": "c1", "name": "P1", "kind": "m",
+             "summary": "Part one.", "status": "planned"},
+            {"id": "p2", "component": "c1", "name": "P2", "kind": "m",
+             "summary": "Part two.", "status": "active"},
+            {"id": "p3", "component": "c2", "name": "P3", "kind": "m",
+             "summary": "Part three.", "status": "done"},
+            {"id": "p4", "component": "ghost", "name": "x", "kind": "k",
+             "summary": "s", "status": "planned"},
+            {"id": "p1", "component": "c1", "name": "Dup", "kind": "k",
+             "summary": "s", "status": "planned"},
+            {"id": "p5", "component": "c1", "name": "x", "kind": "k",
+             "summary": "s", "status": "bad"},
+            {"id": "p6", "component": "c1", "name": "x", "kind": "k",
+             "summary": 5, "status": "planned"},
+            {"id": "Bad_ID", "component": "c1", "name": "x", "kind": "k",
+             "summary": "s", "status": "planned"},
+            "junk",
+        ],
+        "part_relations": [
+            {"id": "pr1", "from": "p1", "to": "p2", "label": "joins",
+             "explanation": "P1 joins P2."},
+            {"id": "pr2", "from": "p1", "to": "p1", "label": "self",
+             "explanation": "x"},
+            {"id": "pr3", "from": "p1", "to": "p3", "label": "cross",
+             "explanation": "x"},
+            {"id": "pr4", "from": "p1", "to": "ghost", "label": "x",
+             "explanation": "x"},
+            {"id": "pr1", "from": "p2", "to": "p1", "label": "dup",
+             "explanation": "x"},
+            {"id": "pr5", "from": "p1", "to": "p2", "label": "x",
+             "explanation": "x" * 801},
+            "junk",
+        ],
+        "progress": [
+            {"seq": 1, "component": "c1", "text": "First."},
+            {"seq": 2, "component": "c2", "text": "Second."},
+            {"seq": 2, "component": "c1", "text": "dup seq"},
+            {"seq": 0, "component": "c1", "text": "zero"},
+            {"seq": "3", "component": "c1", "text": "string"},
+            {"seq": True, "component": "c1", "text": "bool"},
+            {"seq": 1, "component": "c1", "text": "lower"},
+            {"seq": 4, "component": "ghost", "text": "unknown"},
+            {"seq": 5, "component": "c1", "text": "   "},
+            {"seq": 6, "component": "c1", "text": "Sixth."},
+            {"seq": 6, "component": "c1", "text": "dup six"},
+            {"seq": 7, "component": "c1"},
+            "junk",
+        ],
+        "next": {"component": "ghost", "text": "Do it."},
+        "current": "ghost",
+    }
+    put_json(bp_path(filter_root), malformed)
+    expected_filtered = {
+        "components": [
+            {"id": "c1", "name": "One", "kind": "svc", "summary": "First.",
+             "status": "planned"},
+            {"id": "c2", "name": "Two", "kind": "svc", "summary": "Second.",
+             "status": "done"}],
+        "relations": [
+            {"id": "r1", "from": "c1", "to": "c2", "label": "uses",
+             "explanation": "One uses Two."}],
+        "parts": [
+            {"id": "p1", "component": "c1", "name": "P1", "kind": "m",
+             "summary": "Part one.", "status": "planned"},
+            {"id": "p2", "component": "c1", "name": "P2", "kind": "m",
+             "summary": "Part two.", "status": "active"},
+            {"id": "p3", "component": "c2", "name": "P3", "kind": "m",
+             "summary": "Part three.", "status": "done"}],
+        "part_relations": [
+            {"id": "pr1", "from": "p1", "to": "p2", "label": "joins",
+             "explanation": "P1 joins P2."}],
+        "progress": [
+            {"seq": 1, "component": "c1", "text": "First."},
+            {"seq": 2, "component": "c2", "text": "Second."},
+            {"seq": 6, "component": "c1", "text": "Sixth."}],
+        "next": None,
+        "current": None,
+    }
+    got_filtered = blueprint.read_blueprint(filter_root)
+    check("read_blueprint drops every malformed row without raising",
+          got_filtered == expected_filtered
+          and list(got_filtered) == TOP_KEYS, got_filtered)
+    code, out = board(["blueprint", "list", "projects/Filter", "--json"],
+                      session=filter_sess)
+    check("CLI list --json reads the filtered store of a hand-edited file",
+          code == 0 and json.loads(out) == expected_filtered
+          and base not in out, out)
+    code, out = board(["blueprint", "list", "projects/Filter"],
+                      session=filter_sess)
+    check("CLI plain list never shows a dropped row",
+          code == 0 and "One" in out and "Dup" not in out
+          and "Bad_ID" not in out and "ghost" not in out, out)
+
+    put_json(bp_path(filter_root), {
+        "components": "nope", "relations": {}, "parts": None,
+        "part_relations": 5, "progress": "x", "next": [], "current": 7})
+    check("a hand-edited store with wrong-typed top-level fields reads as empty",
+          blueprint.read_blueprint(filter_root) == EMPTY)
+
+    write(bp_path(filter_root), "{not json")
+    err = refused(lambda: blueprint.read_blueprint(filter_root))
+    check("malformed top-level JSON is refused on read",
+          "not valid JSON" in err, err)
+    code, out = board(["blueprint", "list", "projects/Filter", "--json"],
+                      session=filter_sess)
+    check("CLI list reports malformed top-level JSON as exit 1 with a clear "
+          "message",
+          code == 1 and "board blueprint:" in out and "not valid JSON" in out
+          and base not in out, out)
+    filter_repo = sessions.repo(filter_sid, base)
+    filter_st = sessions.get(filter_sid, base)
+    block = brief.project_sense(filter_repo, filter_st)
+    bp_line = next((l for l in block.splitlines()
+                    if l.startswith("blueprint: ")), "")
+    check("a malformed blueprint becomes a one-line unreadable note in the brief",
+          "unreadable:" in bp_line
+          and bp_line.startswith("blueprint: projects/Filter/blueprint.json (")
+          and "(unreadable:" in bp_line, block)
+    write(bp_path(filter_root), "[1, 2]")
+    err = refused(lambda: blueprint.read_blueprint(filter_root))
+    check("non-object top-level JSON is refused on read",
+          "must be a JSON object" in err, err)
+    code, out = board(["blueprint", "list", "projects/Filter"],
+                      session=filter_sess)
+    check("CLI list reports non-object JSON as exit 1",
+          code == 1 and "must be a JSON object" in out, out)
+
+    # -----------------------------------------------------------------------
+    # End commits blueprint.json with TUTOR.md, and pushes
+    # -----------------------------------------------------------------------
+    end_work = os.path.realpath(tempfile.mkdtemp(prefix="tutor-blueprint-end-"))
+    end_origin = os.path.join(end_work, "origin.git")
+    end_root = os.path.join(end_work, "Atlas")
+    try:
+        subprocess.run(["git", "init", "-q", "--bare", "-b", "main",
+                        end_origin], check=True)
+        subprocess.run(["git", "init", "-q", "-b", "main", end_root],
+                       check=True)
+        for args in (("config", "user.email", "t@t"),
+                     ("config", "user.name", "t")):
+            subprocess.run(["git", "-C", end_root] + list(args), check=True)
+        write(os.path.join(end_root, ".gitignore"),
+              "/sessions/\nmaterials/\n.ink/\n")
+        git("add", ".gitignore", cwd=end_root)
+        git("-c", "commit.gpgsign=false", "commit", "-q", "-m", "seed",
+            cwd=end_root)
+        git("remote", "add", "origin", end_origin, cwd=end_root)
+        git("push", "-q", "-u", "origin", "main", cwd=end_root)
+        code, out = board(["session", "new", "End blueprint"],
+                          atlas=end_root, cwd=end_root)
+        end_sid = out.splitlines()[0].strip() if out.splitlines() else ""
+        end_sess = os.path.join(end_root, "sessions", end_sid)
+        check("a fixture session is made for End", code == 0 and bool(end_sid),
+              out)
+        code, out = board(["bind", "projects/End-Project", "--create"],
+                          session=end_sess, atlas=end_root, cwd=end_root)
+        check("a project subject is made for End", code == 0, out)
+        code, out = board(["blueprint", "add-component", "projects/End-Project",
+                           "core", "--name", "Core", "--kind", "service",
+                           "--summary", "The core."],
+                          session=end_sess, atlas=end_root, cwd=end_root)
+        check("a blueprint component is added for End", code == 0, out)
+        code, out = board(["blueprint", "add-progress", "projects/End-Project",
+                           "--component", "core", "--text", "Started."],
+                          session=end_sess, atlas=end_root, cwd=end_root)
+        check("blueprint progress is recorded for End", code == 0, out)
+        code, out = board(["memo", "Now"], session=end_sess, atlas=end_root,
+                          cwd=end_root, stdin="Working on the blueprint.\n")
+        check("TUTOR.md is written for End", code == 0, out)
+        before_end_head = git("rev-parse", "HEAD", cwd=end_root)[1]
+        before_origin = git("rev-parse", "main", cwd=end_origin)[1]
+        code, out = board(["session", "end", end_sid], atlas=end_root,
+                          cwd=end_root)
+        check("board session end ends it and commits",
+              code == 0 and "ended" in out, out)
+        files = sorted(git("show", "--name-only", "--format=", "HEAD",
+                           cwd=end_root)[1].split())
+        check("End commits TUTOR.md and blueprint.json, and nothing else",
+              files == ["projects/End-Project/TUTOR.md",
+                        "projects/End-Project/blueprint.json"], (files, out))
+        check("the commit is one, and it is pushed to origin/main",
+              git("rev-list", "--count",
+                  "%s..HEAD" % before_end_head, cwd=end_root)[1] == "1"
+              and git("rev-parse", "HEAD", cwd=end_root)[1]
+                  == git("rev-parse", "main", cwd=end_origin)[1]
+              and git("rev-parse", "main", cwd=end_origin)[1] != before_origin
+              and "pushed" in out, out)
+        check("origin carries the blueprint and TUTOR.md End committed",
+              json.loads(git("show",
+                             "main:projects/End-Project/blueprint.json",
+                             cwd=end_origin)[1])["components"][0]["id"] == "core"
+              and json.loads(git("show",
+                                 "main:projects/End-Project/blueprint.json",
+                                 cwd=end_origin)[1])["progress"][0]["text"]
+                  == "Started."
+              and "Working on the blueprint." in git(
+                  "show", "main:projects/End-Project/TUTOR.md",
+                  cwd=end_origin)[1])
+    finally:
+        shutil.rmtree(end_work, ignore_errors=True)
+finally:
+    for d in (base, trash, xdg, bad_base):
+        shutil.rmtree(d, ignore_errors=True)
+
+print()
+if fails:
+    print("%d FAILURES" % len(fails))
+    sys.exit(1)
+print("project blueprints: store, CLI, brief and End")

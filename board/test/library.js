@@ -623,8 +623,11 @@ const named = (title) => rows().filter(
 
   const home = fs.readFileSync(path.join(WEB, 'home.js'), 'utf8');
   /"\/library\?subject=" \+ enc\(s\.id\) \+ "&from=home"/.test(home)
-    ? ok('and the start screen is what says so, on every subject row')
+    ? ok('and the start screen sends a course to the library, saying where from')
     : fail('home.js opens the library without saying where from');
+  /"\/blueprint\?subject=" \+ enc\(s\.id\)/.test(home)
+    ? ok('and a project row to its blueprint page')
+    : fail('home.js has no project link to /blueprint');
 
   doc.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape' }));
   doc.getElementById('reader').hidden

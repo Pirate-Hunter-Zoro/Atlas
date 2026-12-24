@@ -1,9 +1,8 @@
-# Longtable
+# Skirmish
 
-A shared tabletop companion that takes the physical materials out of Dungeons & Dragons:
-the character sheets, the dice bag, the minis, the battle mat, the DM screen and the notes.
-Each player's phone becomes a sheet, a dice tray and a map; the DM gets a live cockpit;
-the table casts to a TV.
+A turn-based squad battler: any number of characters against any number, with synergies,
+leader abilities and special attacks. Characters are drawn from anime and manga. Battles are
+offline, first on the iPad, with animated 2D sprite art.
 
 Built to grow its creator's engineering skills before May 2027 and for as long as it stays
 fun afterward.
@@ -15,20 +14,21 @@ Only coaching documents and Atlas metadata exist. There is no game or installed 
 - `TUTOR.md`: current lesson state, maintained through `board memo`.
 - `AGENTS.md`: entry point for assistants outside the board.
 
-Start a teach session on this subject: “Coach me through Longtable. Read the rules
+Start a teach session on this subject: “Coach me through Skirmish. Read the rules
 and current memory. Begin with the first unfinished quest, one step at a time.”
 
 ## Shape
 
-- Offline first. One device hosts the table on the local network; the others join by a code
+- Offline first. One device hosts a battle on the local network; the others join by a code
   or a QR. No accounts and no internet are needed to play.
-- iPad and iPhone first, with the DM on an iPad or laptop and players on phones. Flutter web
-  in Safari is the first target; native iOS arrives when a device target is chosen.
-- D&D 5e SRD 5.1 plus the owner's own homebrew. No copyrighted monsters, spells, art or
-  adventures.
-- Rust owns the rules and the authoritative server. Flutter owns the client. Zig owns the
-  static tools and the cross toolchain. Kubernetes ships the table. Lean 4 specifies the
-  rules. The board's speech narrates boxed text.
+- iPad and iPhone first, with the opponent's view on an iPad or laptop. Flutter web in Safari
+  is the first target; native iOS arrives when a device target is chosen.
+- Two-dimensional sprite art with animation rigs and hit effects. A hosted image model
+  generates portraits and pose frames offline from a token kept outside the repository. Art
+  is committed and reviewed for consistency, and play never calls the image service.
+- Rust owns the rules and the authoritative server. Flutter owns the client. SQLite with SQL
+  is the declarative content and history store. Zig owns the static tools, the content
+  compiler and the cross toolchain. Kubernetes ships the arena. Lean 4 specifies the rules.
 
 ## Toolchain
 
@@ -39,14 +39,18 @@ installs and updates it on every Mac.
 Every Mac:
 
 - Rust via mise, with `rustfmt` and `clippy`, plus the `aarch64-unknown-linux-musl` and
-  `x86_64-unknown-linux-musl` targets from Forge a static table.
-- zig 0.17.0 and zls 0.17.0 via mise, from Warden and the content compiler.
+  `x86_64-unknown-linux-musl` targets from Forge a static build.
+- zig 0.17.0 and zls 0.17.0 via mise, from Warden and the compendium.
 - cargo-zigbuild 0.24.0 via mise's github backend, never brew: brew's pulls in brew zig
   and llvm.
 - Flutter via mise, stable channel, which includes Dart.
 - Lean 4 via elan (setup.sh's lean branch), with a Mathlib-free Lake package at the
   subject root and its sources in `spec/`.
-- kubectl, helm and kustomize via mise; a local cluster from Ship the table.
+- kubectl, helm and kustomize via mise; a local cluster from Ship the arena.
+
+SQLite needs no install: the Rust build compiles its bundled C source through `rusqlite`, and
+Zig compiles the same amalgamation. The image service is an external account whose token is
+read from the environment and never committed.
 
 The first client target is Flutter web in Safari on the iPad. It needs no Xcode or Android
 SDK, and widget tests run on the Dart VM.

@@ -195,15 +195,19 @@ status, got = ask("GET", "/subjects.json")
 listed = got.get("subjects", [])
 base_keys = {"id", "kind", "slug", "name"}
 by_id = dict((s["id"], s) for s in listed)
-others = [s for s in listed if s.get("kind") != "media"]
+courses = [s for s in listed if s.get("kind") == "course"]
+projects = [s for s in listed if s.get("kind") == "project"]
 media_ones = [s for s in listed if s.get("kind") == "media"]
 check("/subjects.json lists courses, projects and media",
       status == 200 and got.get("ok")
       and "courses/Course" in by_id and "projects/Proj" in by_id
       and "media/Story-Manga" in by_id and "media/Story-Anime" in by_id
       and "media/Story-Show" in by_id)
-check("course and project records keep exactly id, kind, slug and name",
-      others and all(set(s) == base_keys for s in others))
+check("course records keep exactly id, kind, slug and name",
+      courses and all(set(s) == base_keys for s in courses))
+check("project records add current and next, null with no blueprint",
+      projects and all(set(s) == base_keys | {"current", "next"} for s in projects)
+      and all(s["current"] is None and s["next"] is None for s in projects))
 valid_media = [s for s in media_ones
                if s["id"] in ("media/Story-Manga", "media/Story-Anime",
                               "media/Story-Show")]

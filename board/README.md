@@ -88,8 +88,8 @@ A server started by hand or by a test sets neither variable, so it never pulls t
 | `tutorboard/lesson/` | cards, inbox, slate, turns, uploads, the save |
 | `tutorboard/course/` | a subject on disk: config, Repo, homework, library, reader pages, burn, book (the textbook index) |
 | `tutorboard/agents/` | the DeepSeek recipe, usage and cost, `board doctor`, speech |
-| `tutorboard/` (top level) | sessions, subjects, media (progress, guide and Story map store), mapbuild (Story map builder and chapter ask), artifacts, memo, mode, brief, sense, build, sync, code, gitops, audit |
-| `web/` | home, board, slate, library and story pages; reader; ink; `sw.js`; vendored KaTeX and math.js |
+| `tutorboard/` (top level) | sessions, subjects, media (progress, guide and Story map store), mapbuild (Story map builder and chapter ask), blueprint (a project's components, parts and progress), artifacts, memo, mode, brief, sense, build, sync, code, gitops, audit |
+| `web/` | home, board, slate, library, story and blueprint pages; reader; ink; `sw.js`; vendored KaTeX and math.js |
 | `COMPANION.md` | the media companion method, selected by subject kind media |
 | `tex/` | `board-macros.tex` (generated from `web/macros.js` by `tools/sync-macros.py`) and the write-up template |
 | `scripts/` | install, ship, save-and-push, reachability |
@@ -154,8 +154,9 @@ Beside it: `cards/`, `slate/`, `answers/`,
   and never past an unpushed commit of the owner's), recording the result in the session's
   `push.json` for the board's banner, then queues
   a wrap-up turn that brings `TUTOR.md` up to date with `board memo`. For a media subject End
-  commits its `guide.json`, `progress.json` and `map.json` with `TUTOR.md`. A second End retries
-  the commit and the push.
+  commits its `guide.json`, `progress.json` and `map.json` with `TUTOR.md`. For a project
+  subject End commits its `blueprint.json` with `TUTOR.md`. A second End retries the commit
+  and the push.
 - **The tutor's chip** in the header says whether DeepSeek is listening, working or gone. It
   chooses nothing: there is one assistant.
 - **Reopen.** A coding step for an ended session reopens it.
@@ -171,8 +172,10 @@ turn's own words. The brief is the method from `sense.py`, the subject's `RULES.
 HEAD, its `TUTOR.md`, and what the owner did away from the board. A subject's `README.md` never
 enters it. Courses and projects are taught from `board/TEACHING.md`; a media subject's brief
 names kind media, its medium, its ordered positions and current one, its guide's path and read
-command, the map's path and read command, and `board/COMPANION.md`. `board brief` and
-`board recap` print the same text.
+command, the map's path and read command, and `board/COMPANION.md`. A project subject's
+brief names kind project, its `blueprint.json` path, its current and next state when either
+is recorded, and the `board blueprint list` read command. `board brief` and `board recap`
+print the same text.
 
 **Uploads** land in the session's `uploads/` with a non-waking line. The tutor files them into
 the bound subject with `board file`, `materials/` by default, and their ink follows.
@@ -211,6 +214,25 @@ kind is its parent: course, project or media. No registry, no marker file.
   PDFs) and remove the old directory. `subjects.LEGACY` maps an old session id and write-up
   path forward, and a `LEGACY` directory with no `tutorboard.json` is residue, not a subject.
 - **Check.** `board check [<path>]` runs the subject's `check` from its root.
+- **Project blueprint.** `board blueprint` is the only writer of a project subject's tracked
+  `blueprint.json`. The file holds `components` (id, name, kind, summary, status planned,
+  active or done), `relations` (id, from, to, label, explanation) between two different
+  components, `parts` (id, component, name, kind, summary, status) inside one component,
+  `part_relations` (id, from, to, label, explanation) between two parts of the same component,
+  `progress` (seq, component, text), `next` (`{component, text}` or null) and `current` (a
+  component id or null). Subcommands are `list` (plain, or `--json` for the filtered store),
+  `add-component`, `update-component`, `add-relation`, `update-relation`, `add-part`,
+  `update-part`, `add-part-relation`, `add-progress`, `set-next` (`--clear` clears it),
+  `enter` and `leave`. An update changes only the fields it names and needs at least one. Ids
+  match `[a-z0-9][a-z0-9-]{0,63}` and are unique in their namespace. Text is trimmed: name
+  (80), kind (40), label (80) and next text (200) are single-line; summary (400), explanation
+  (800) and progress text (400) are bounded multi-line. An unknown id, duplicate, self-link,
+  cross-component part relation, bad status, over-cap or multi-line single-line value, unknown
+  option or option-shaped value (`--status --done`) is refused; usage errors exit 2 and
+  refusals exit 1, and a course or media subject is refused. Progress is append-only: the store
+  assigns its strictly ascending `seq` and no command edits or drops an entry. Reads filter
+  malformed rows out without raising, malformed top-level JSON is refused, and no reply carries
+  a path. End commits `blueprint.json` with `TUTOR.md` and pushes; the brief reads it live.
 - **Media progress.** `board progress <subject> "<position>"` appends one position the owner
   declared to a media subject's tracked `progress.json`; the positions stay in order and the
   last is current. It is append-only, with no edit or drop, and refuses a non-media subject,
@@ -361,7 +383,8 @@ existing tree gets a `doc.json` written in place, so its ids hold.
   sent PNG, moved by the lasso, rubbed out whole and undone like ink. Where an SVG would
   taint the canvas the slate draws the figure's dvipng PNG instead.
 - **Project documentation is Markdown; media has its Story.** A project holds no write-up, no
-  LaTeX and no PDF: it documents itself in `README.md` and its other `.md` files. A media
+  LaTeX and no PDF: it documents itself in `README.md` and its other `.md` files, and its
+  components, parts and progress live in `blueprint.json`, drawn on its Blueprint page. A media
   subject likewise holds no write-up and builds no LaTeX or PDF. The library never lists
   anything under `projects/*/docs` or `media/*/docs`, and neither shows a current write-up.
 - **Reader.** One reader (`web/reader.js`) shows every PDF as page pictures drawn on the Mac.
@@ -397,12 +420,13 @@ existing tree gets a `doc.json` written in place, so its ids hold.
   canvas given to the tutor), the Annotate a PDF action,
   the sync health, settings. A media row shows its title, medium, current position and recent
   use and opens its Story page; the search also finds a guide entry by title or alias in any
-  media subject and opens it at that entry. An open session can be hidden from Continue, and
-  shown again, without being ended or deleted. A script that did not load shows a Retry line,
-  and what breaks is posted to `/client-error`.
-- **Board** (`/s/<id>/board`): the session header (subject chip, mode, End, and a media
-  session's Story link), the cards, the answer box, the slate. **Slate** (`/s/<id>/slate`) is
-  the full-page writing surface.
+  media subject and opens it at that entry. A project row shows its next step or current
+  component when one is recorded (from `/subjects.json`) and opens its Blueprint page. An open
+  session can be hidden from Continue, and shown again, without being ended or deleted. A
+  script that did not load shows a Retry line, and what breaks is posted to `/client-error`.
+- **Board** (`/s/<id>/board`): the session header (subject chip, mode, End, a media session's
+  Story link and a project session's Blueprint link), the cards, the answer box, the slate.
+  **Slate** (`/s/<id>/slate`) is the full-page writing surface.
 - **Story** (`/story?subject=<id>`): a media subject's primary Story map in the house style:
   title and medium badge, the outer board-game book path (`#map-books`) with finished, current
   and future spaces (future books reveal no inner detail), the inner chapter path
@@ -419,6 +443,20 @@ existing tree gets a `doc.json` written in place, so its ids hold.
   and chat string is drawn as text with `textContent`/`createElement`/`createElementNS`, never
   as HTML. The ask conversation lives only in memory and the open panel, and closing discards
   it at once with no storage writes. `sw.js` precaches the story page, script and style.
+- **Blueprint** (`/blueprint?subject=<id>`): a project subject's blueprint page in the house
+  style. The master view draws the components as labelled boxes with their kind and status
+  (planned, active or done, with the current one marked) and the relations as labelled SVG
+  connectors. Tapping a relation shows its label and explanation. Tapping a component opens
+  its inner graph of parts and part relations, with a breadcrumb back to the master. The page
+  also shows the current component, the next recommendation (tapping it opens the named
+  component), the progress list (project-wide on the master, the component's own inside it),
+  and a link to the project's documents at `/library?subject=<id>`; `?component=<id>` opens a
+  component directly. It reads `GET /blueprint.json?subject=<id>` (the exact subject id in
+  `subjects.all()`, never a bare slug or path; a non-project or unknown id is 404), and a
+  failed read shows a plain error. Every payload string is drawn as text or SVG text, never as
+  HTML. The page is served at `/blueprint` and under `/s/<id>/blueprint`, the payload answers a
+  session's bound project under `/s/<id>/blueprint.json`, and `sw.js` precaches the page and
+  its script and style.
 - **Library** (`/library?subject=<id>`): every document of a subject (never anything under
   `projects/*/docs` or `media/*/docs`), the reader, and delete.
 - **Addresses** (`web/address.js`) have one grammar: `#/s/<session>`, then `/card/<nnnn>`,
@@ -449,6 +487,24 @@ existing tree gets a `doc.json` written in place, so its ids hold.
 - **`POST /client-error`** `{page, what, src, msg, stack, ua}` writes one `client:` line to
   the server's log, each field cut to 300 characters and at most 20 a minute. A request the
   proxy dropped never shows as a request line, so the page reports it.
+
+### On the glass
+
+On-device checks for the Blueprint page, tried on the iPad before the surface counts as used:
+
+- Home's Projects row and a project-bound session header open the Blueprint page beside home
+  and the library in the same typeface, colours, spacing and safe areas, with touch targets
+  comfortable for a finger.
+- On the master every component box and relation label is readable and tappable by finger,
+  the current component stands out, and tapping a relation opens its explanation.
+- Tapping a component opens its inner graph; the breadcrumb returns to the master in one tap,
+  and that component's progress list and the next line sit clear of the graph.
+- The next card opens the component it names, and the library link opens the project's
+  documents.
+- A project-bound session header shows the Blueprint link beside the subject chip; a course
+  or media session does not.
+- The page loads with no network from the worker's cache, and a reload keeps the open
+  component.
 
 ## Coding sessions
 
@@ -595,6 +651,9 @@ development only.
   failure, retry, interruption, injection and prompt boundaries.
   `map.js` covers the Story map frontend on jsdom: book and chapter paths, chapter view,
   transient ask, progress-widget states and injection.
+- `blueprint.py`, `blueprint_server.py` and `blueprint.js` cover the blueprint store and every
+  `board blueprint` refusal, the brief block, End's commit and push, the payload and page
+  routes by subject id, home's project rows, the session header link and the Blueprint page.
 
 Prove behaviour with fixtures: temp repositories, bare remotes, a fake `opencode` script
 (`TUTORBOARD_OPENCODE`) that writes a card. A test server never binds 8778 and never sets

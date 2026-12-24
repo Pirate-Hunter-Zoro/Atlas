@@ -146,6 +146,11 @@ class Hub:
                 "positions": positions,
                 "current": positions[-1] if positions else "",
             })
+        elif found and found.get("kind") == "project":
+            board_state.update({
+                "subject_id": found["id"],
+                "subject_kind": "project",
+            })
         # The session's mode; `stance_now` repeats it for the old busy
         # strip.
         board_state["mode"] = config.mode_of(board_state)

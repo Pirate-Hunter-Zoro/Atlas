@@ -342,6 +342,10 @@ DRIVE = {
         ("/map/build", {"book": "b", "event": "e"}, (404,))]),
     ("POST", "/map/ask", "story"): ("subject", [
         ("/map/ask", {"chapter": "c1", "question": "q"}, (404,))]),
+    # blueprint: a course or media subject is refused as not a project; the
+    # page itself is served by the handler's table, driven in part 3.
+    ("GET", "/blueprint.json", "blueprint"): ("subject", [
+        ("/blueprint.json", None, (404,))]),
     # library
     ("GET", "/library.json", "library"): ("subject", [("/library.json", None, OK)]),
     ("GET", "/library/view/", "library"): ("subject", [("/library/view/{doc}", None, OK)]),
@@ -808,6 +812,8 @@ check("an unbound session's document ink stays in the session",
 for path in ("/", "/sw.js", "/manifest.webmanifest", "/static/board.js", "/health",
              "/sessions.json", "/subjects.json", "/notices.json", "/library",
              "/story", "/stories.json",
+             "/blueprint", "/blueprint/",
+             "/blueprint.json?subject=projects/Delta",
              "/library.json?subject=courses/Alpha",
              "/paper/abcdef12-1.png"):
     named = path.split("subject=", 1)[1] + os.sep if "subject=" in path else None

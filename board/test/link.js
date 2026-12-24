@@ -2685,6 +2685,34 @@ async function headerFlow() {
   storyLink.hidden ? ok('and an unbound session hides it too')
     : fail('the Story link showed on an unbound session');
 
+  // A PROJECT-BOUND SESSION: the header offers its Blueprint page, and hides
+  // the link for a media, course or unbound session.
+  await fresh();
+  const bpLink = doc.getElementById('btn-blueprint');
+  es.onmessage({ data: frame({ subject: 'projects/Skirmish',
+    subject_id: 'projects/Skirmish', subject_kind: 'project' }) });
+  await sleep(20);
+  !bpLink.hidden && bpLink.getAttribute('href') === '/blueprint?subject=projects%2FSkirmish'
+    && /blueprint/.test(bpLink.textContent)
+    ? ok('a project-bound session header links to its Blueprint page')
+    : fail('project header link: hidden=' + bpLink.hidden + ' href='
+           + bpLink.getAttribute('href') + ' text=' + bpLink.textContent);
+  storyLink.hidden ? ok('and the Story link stays hidden on a project session')
+    : fail('the Story link showed on a project session');
+  es.onmessage({ data: frame({ subject: 'media/Story-Manga', subject_id: 'media/Story-Manga',
+    subject_kind: 'media', medium: 'manga', positions: ['ch 1', 'ch 2'], current: 'ch 2' }) });
+  await sleep(20);
+  bpLink.hidden ? ok('a media-bound session hides the Blueprint link')
+    : fail('the Blueprint link showed on a media session');
+  es.onmessage({ data: frame({ subject: 'courses/Linear-Algebra', course: 'Linear Algebra' }) });
+  await sleep(20);
+  bpLink.hidden ? ok('a course session hides the Blueprint link')
+    : fail('the Blueprint link showed on a course session');
+  es.onmessage({ data: frame({}) });
+  await sleep(20);
+  bpLink.hidden ? ok('and an unbound session hides it too')
+    : fail('the Blueprint link showed on an unbound session');
+
   // + NEW MEDIA: the medium is chosen in the form and posted with the kind.
   chip.click();
   await sleep(30);

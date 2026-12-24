@@ -2,7 +2,8 @@
 
 Every course, project and media subject I work on, in one public repository. Courses get a
 tutoring board that teaches them and writes the mathematics up; projects get a board that codes
-with me; media subjects get a companion whose guide is a Story page.
+with me and a Blueprint page of their components and progress; media subjects get a companion
+whose guide is a Story page.
 
 The board is `board/`. Its own README, [board/README.md](board/README.md), covers processes,
 sessions and the invariants. Courses and projects are taught by
@@ -63,6 +64,7 @@ Inside a subject:
 | `progress.json` | a media subject's ordered declared positions; the last one is current, appended only with `board progress` | yes |
 | `guide.json` | a media subject's structured guide: Cast, Places and factions, Terms, Timeline, Open questions, Previously; written only with `board guide` and holding only entries up to the current position | yes |
 | `map.json` | a media subject's Story map: books, chapters, summary bullets, characters and connections, holding only data up to the current position; written only with `board map` | yes |
+| `blueprint.json` | a project subject's tracked blueprint: components, relations, parts, append-only progress, next and current; written only with `board blueprint` and read live | yes |
 | `README.md` | the owner's own notes; never fed to a turn | yes |
 | `docs/<slug>/` | an artifact: `doc.json` plus its source | yes |
 | `materials/`, `.ink/` | uploaded and third-party files, and ink on documents | no |
@@ -73,7 +75,9 @@ Worked solutions, write-ups and the owner's handwritten answers are tracked. A c
 figure assets under `results/` stay tracked. A course write-up builds two PDFs -- an accessible
 reading copy and a formal turn-in copy -- and the board serves both. A project or media subject
 carries no write-up, no LaTeX and no PDF, and the library lists nothing under `projects/*/docs`
-or `media/*/docs`. A media subject's guide is its own Story page, written with `board guide`,
+or `media/*/docs`. A project subject's blueprint is its own Blueprint page, written with
+`board blueprint`; the brief names `blueprint.json` and the read command, and End commits it
+with `TUTOR.md`. A media subject's guide is its own Story page, written with `board guide`,
 and its primary surface is the Story map: a board-game path of every book in the series,
 distinguishing finished, current and future books, and inside each reached book a path of its
 chapters up to the current point. Tapping a chapter opens its character graph, with connections

@@ -759,6 +759,21 @@ function subjectLink(s, last) {
     a.appendChild(el("span", "row-last", at ? "at: " + at : "no position yet"));
     return a;
   }
+  if (s.kind === "project") {
+    a.href = "/blueprint?subject=" + enc(s.id);
+    a.setAttribute("data-subject", s.id);
+    a.setAttribute("data-kind", "project");
+    var ptop = el("span", "row-top");
+    ptop.appendChild(el("span", "row-name", subjectName(s)));
+    a.appendChild(ptop);
+    var pbits = [];
+    if (open) pbits.push(plural(open, "open session", "open sessions"));
+    if (last) pbits.push("last: " + day(last));
+    var step = projectStep(s);
+    if (step) pbits.push(step);
+    a.appendChild(el("span", "row-sub", pbits.length ? pbits.join("  ·  ") : s.id));
+    return a;
+  }
   a.href = "/library?subject=" + enc(s.id) + "&from=home";
   a.setAttribute("data-subject", s.id);
   a.appendChild(el("span", "row-name", subjectName(s)));
@@ -767,6 +782,19 @@ function subjectLink(s, last) {
   if (last) bits.push("last: " + day(last));
   a.appendChild(el("span", "row-sub", bits.length ? bits.join("  ·  ") : s.id));
   return a;
+}
+
+/* A project's blueprints step: its next line when one is set, else its current
+   component when one is named, else "". */
+function projectStep(s) {
+  if (s && s.next && typeof s.next === "object"
+      && typeof s.next.text === "string" && s.next.text.trim()) {
+    return "next: " + s.next.text.trim();
+  }
+  if (s && typeof s.current === "string" && s.current.trim()) {
+    return "current: " + s.current.trim();
+  }
+  return "";
 }
 
 function subjectName(s) { return s.name || s.slug || s.id; }

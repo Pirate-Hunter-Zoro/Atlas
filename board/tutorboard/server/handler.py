@@ -15,12 +15,13 @@ import time
 import urllib.parse
 from http.server import BaseHTTPRequestHandler
 
-from .. import media, paths, sessions, subjects, sync
+from .. import blueprint as blueprint_store, media, paths, sessions, subjects, sync
 from ..course import paper
 from .. import stamp as code_stamp
 from . import routes
-from .routes import (library, lesson, machines, pages, saving, speaking,   # noqa: F401
-                     story, taking, textbook, writing)
+from .routes import (blueprint as blueprint_api, library, lesson,        # noqa: F401
+                     machines, pages, saving, speaking, story, taking,
+                     textbook, writing)
 
 WEB = paths.WEB
 
@@ -68,6 +69,10 @@ UNPREFIXED = (
     ("GET", "/map/build.json", "subject"),
     ("POST", "/map/build", "subject"),
     ("POST", "/map/ask", "subject"),
+    # blueprint
+    ("GET", "/blueprint", "blueprint"),
+    ("GET", "/blueprint/", "blueprint"),
+    ("GET", "/blueprint.json", "subject"),
     # library
     ("GET", "/library.json", "subject"),
     ("GET", "/library/view/*", "subject"),
@@ -417,12 +422,15 @@ class Handler(BaseHTTPRequestHandler):
         # The Story page for media subjects, its own surface too.
         if path in ("/story", "/story/"):
             return self.send_file(os.path.join(WEB, "story.html"))
+        # The Blueprint page for project subjects, its own surface too.
+        if path in ("/blueprint", "/blueprint/"):
+            return self.send_file(os.path.join(WEB, "blueprint.html"))
         if re.match(r"^/slate/page-\d+\.png$", path):
             return self.send_file(os.path.join(repo.slate, os.path.basename(path)))
 
         for mod in (routes.pages, routes.taking, routes.library, routes.lesson,
                     routes.writing, routes.textbook, routes.machines,
-                    routes.speaking, routes.story):
+                    routes.speaking, routes.story, blueprint_api):
             answered = mod.get(self, repo, path)
             if answered is not routes.NOT_MINE:
                 return answered
@@ -506,6 +514,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_file(os.path.join(WEB, "library.html"))
         if how == "story":
             return self.send_file(os.path.join(WEB, "story.html"))
+        if how == "blueprint":
+            return self.send_file(os.path.join(WEB, "blueprint.html"))
         if how == "icon":
             return self.send_file(os.path.join(WEB, os.path.basename(path)), cache=True)
         if how == "pages":
@@ -537,7 +547,8 @@ class Handler(BaseHTTPRequestHandler):
         if how == "subjects":
             # `scratch`: the catch-all every picker offers first
             # (`subjects.SCRATCH`) when this tree has it, else null. A media
-            # subject also carries its medium and live progress; no paths.
+            # subject also carries its medium and live progress; a project
+            # carries its blueprint's current component and next item. No paths.
             listed = []
             for one in subjects.all(registry.atlas):
                 item = {k: one[k] for k in ("id", "kind", "slug", "name")}
@@ -548,6 +559,16 @@ class Handler(BaseHTTPRequestHandler):
                         item["medium_problem"] = one["medium_problem"]
                     item["positions"] = positions
                     item["current"] = positions[-1] if positions else ""
+                elif one["kind"] == "project":
+                    current, nxt = None, None
+                    try:
+                        store = blueprint_store.read_blueprint(one["root"])
+                        current = store.get("current")
+                        nxt = store.get("next")
+                    except (blueprint_store.Refused, OSError):
+                        current, nxt = None, None
+                    item["current"] = current
+                    item["next"] = nxt
                 listed.append(item)
             return self.send_json({
                 "ok": True,

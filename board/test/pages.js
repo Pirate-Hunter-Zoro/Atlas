@@ -21,6 +21,7 @@ const PAGES = [
   ['slate.html', ['keyguard.js', 'ink-clip.js', 'plane-core.js', 'ink-core.js', 'slate-core.js', 'slate.js']],
   ['library.html', ['keyguard.js', 'inkkeep.js', 'library.js']],
   ['story.html', ['keyguard.js', 'story.js']],
+  ['blueprint.html', ['keyguard.js', 'blueprint.js']],
 ];
 
 let fails = 0;
