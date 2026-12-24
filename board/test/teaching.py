@@ -87,6 +87,19 @@ check("board help lists progress, guide and bind --medium",
       "board progress" in HELP and "board guide" in HELP
       and "--medium" in HELP and "progress" in boardcli.COMMANDS
       and "guide" in boardcli.COMMANDS)
+check("board help lists blueprint, and TEACHING.md tells a project turn to read it",
+      "board blueprint" in HELP and "blueprint" in boardcli.COMMANDS
+      and "`board blueprint list" in text)
+_bp_cli = open(os.path.join(ROOT, "bin", "board"), encoding="utf-8").read()
+_bp_flags = _bp_cli[_bp_cli.index("\n_BLUEPRINT_FLAGS = {"):]
+_bp_flags = _bp_flags[:_bp_flags.index("\n}\n")]
+_BP_SUBS = set(re.findall(r'"([a-z][a-z-]+)":', _bp_flags)) | {"list"}
+_bp_named = sorted(set(re.findall(r"board blueprint ([a-z][a-z-]+)", text)))
+_missing_bp = [s for s in _bp_named if s not in _BP_SUBS]
+check("every `board blueprint` subcommand TEACHING.md names exists (%s)%s"
+      % (", ".join(_bp_named),
+         ": " + ", ".join(_missing_bp) if _missing_bp else ""),
+      bool(_bp_named) and not _missing_bp)
 
 # ---------------------------------------------------------------------------
 # THE DOCUMENT'S SHAPE

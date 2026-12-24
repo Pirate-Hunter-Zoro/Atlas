@@ -234,6 +234,34 @@ check("`board job`, `board colibri` and `board libr-ai` are not commands",
       not {"job", "colibri", "libr-ai"} & commands, sorted(commands))
 
 
+# ---- 5. The blueprint the documents describe is the one the tree ships -----
+#
+# `board blueprint` is the only writer of a project's tracked blueprint.json,
+# so the store, route module, page and every subcommand board/README.md names
+# have to exist in the tree it describes.
+bp_flags = cli[cli.index("\n_BLUEPRINT_FLAGS = {"):]
+bp_flags = bp_flags[:bp_flags.index("\n}\n")]
+bp_subs = sorted(set(re.findall(r'"([a-z][a-z-]+)":', bp_flags)))
+readme_text = dict(core_texts()).get("board/README.md", "")
+missing_subs = [s for s in bp_subs if "`%s`" % s not in readme_text]
+check("`board blueprint` is a command and board/README.md documents every "
+      "subcommand (%d)%s"
+      % (len(bp_subs), ": " + ", ".join(missing_subs) if missing_subs else ""),
+      "blueprint" in commands and len(bp_subs) >= 10 and not missing_subs)
+check("board help and board/README.md name `board blueprint`",
+      "board blueprint" in cli and "`board blueprint`" in readme_text)
+bp_files = [os.path.join(TOOL, "tutorboard", "blueprint.py"),
+            os.path.join(TOOL, "tutorboard", "server", "routes", "blueprint.py"),
+            os.path.join(TOOL, "web", "blueprint.html"),
+            os.path.join(TOOL, "web", "blueprint.css"),
+            os.path.join(TOOL, "web", "blueprint.js")]
+missing_files = [os.path.relpath(p, ROOT) for p in bp_files
+                 if not os.path.isfile(p)]
+check("the blueprint store, route module and page the documents name exist%s"
+      % (": " + ", ".join(missing_files) if missing_files else ""),
+      not missing_files)
+
+
 # ---- What is deliberately NOT checked here ---------------------------------
 #
 # Whether every source file a document names exists. It was written, it fired
