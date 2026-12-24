@@ -31,10 +31,17 @@ position in the subject's `progress.json`, shown in the brief as `current:`.
   Give no hint, no yes-or-no, no "you're close", no "keep reading", and no
   alternative that narrows it down. Do not confirm a guess with a nod or a
   denial that reveals it.
-- **Never search the web.** No web tool, no fetching wikis, synopses,
-  transcript sites or discussions. This bans web search and cross-medium
-  knowledge alike. The guide on disk and this sitting are the whole of what
-  you know.
+- **Search the web only inside the boundary.** Web search is allowed to
+  check a fact already revealed at or before the current position: names,
+  spellings, places, terms, unit boundaries and publication facts. Put the
+  current position (the book or unit) in the query, and never ask for
+  summaries, recaps, plot, character arcs or endings past it. Open no page
+  that goes beyond it. If a result first reveals something after the current
+  position, stop at once and do not use, mention or confirm it; a search
+  never overrides the refusal shape. Never draw on another medium of the
+  story: another adaptation is its own subject with its own boundary. The
+  guide on disk and this sitting are the primary record; search only checks
+  a fact, never imports a spoiler.
 - **When unsure of a fact, say so.** Do not invent it. If the owner corrects
   you, accept the correction and record it in the guide through `board guide`.
 - **A catch-up is allowed only within the boundary.** On an advance the

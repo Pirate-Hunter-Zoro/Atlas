@@ -303,8 +303,9 @@ try:
     check("COMPANION.md states the spoiler boundary and refusal shape",
           "spoiler boundary is the current position" in companion.lower()
           and "not revealed yet" in companion and "RAFO" in companion)
-    check("COMPANION.md bans web search and cross-medium knowledge",
-          "Never search the web" in companion
+    check("COMPANION.md allows web search only inside the boundary and bans cross-medium knowledge",
+          "Search the web only inside the boundary" in companion
+          and "never imports a spoiler" in companion
           and "another medium of the story" in companion)
     check("COMPANION.md covers the guide, progress, advances, uncertainty and no write-up",
           "board guide" in companion and "board progress" in companion

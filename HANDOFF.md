@@ -64,8 +64,9 @@ Rules that hold throughout:
     brief carries the medium, the positions, the current one, and the guide's path and read
     command; the turn reads the guide before answering.
   - The spoiler boundary is the current position. Nothing first revealed after it is said,
-    confirmed, hinted or written to disk. A media turn never searches the web and never
-    draws on another medium of the story. On an advance the tutor brings the guide forward
+    confirmed, hinted or written to disk. A media turn may search the web only for facts at
+    or before the current position, never for recaps beyond it, and never draws on another
+    medium of the story. On an advance the tutor brings the guide forward
     through the newly covered units and may answer a catch-up.
   - Each piece of media is its own subject exactly as a course or project is: its own
     directory, `tutorboard.json`, `TUTOR.md`, `RULES.md`, sessions, memory, materials,

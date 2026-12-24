@@ -224,8 +224,9 @@ kind is its parent: course, project or media. No registry, no marker file.
   current (`--json` prints the store); reads filter any entry ahead of current. End commits
   `guide.json` and `progress.json` with `TUTOR.md` and pushes.
 - **Media method and write-up.** A media subject's turns follow `board/COMPANION.md`, not
-  `TEACHING.md`: the spoiler boundary is the current position, web search and cross-medium
-  knowledge are banned, and the guide is kept to the current position. A media subject refuses
+  `TEACHING.md`: the spoiler boundary is the current position, web search is allowed only for
+  facts at or before the current position (never for recaps beyond it), cross-medium knowledge
+  is banned, and the guide is kept to the current position. A media subject refuses
   `board writeup` and `board build` as a project does, and builds no LaTeX or PDF; its guide is
   its own Story page.
 - **Tools.** `board tools add brew|cask|mise <name>` writes one line to the subject's or the
