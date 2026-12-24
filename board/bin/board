@@ -64,6 +64,12 @@ The assistant runs these. The student never does.
                                        <id> --title <text>; update <section>
                                        <id>; list prints it. `board guide
                                        --help` has every flag
+    board blueprint add|update|list <project> ...
+                                       a project subject's tracked blueprint:
+                                       components, relations, parts, progress,
+                                       next and current. `board blueprint list`
+                                       prints it; `board blueprint --help` has
+                                       every command
     board file <upload> [materials|<relpath>] [--session <id>]
                                        move an upload into the bound subject,
                                        materials/ by default; its ink follows
@@ -880,6 +886,355 @@ def cmd_guide(live, args):
         return 0
     except (sessions.Refused, media.Refused, subjects.Refused, ValueError) as exc:
         print("board guide: %s" % exc, file=sys.stderr)
+        return 1
+
+
+def _project_subject(want, who, base):
+    """The project subject `want` names, or `(None, exit code)` after printing
+    why. Reads discovery only; never builds a path from the argument."""
+    found = subjects.find(want, base) if want else None
+    if not found:
+        print("%s: no subject called %r: name it as projects/<Name>"
+              % (who, want), file=sys.stderr)
+        return None, 1
+    if found.get("kind") != "project":
+        print("%s: %s is a %s, not a project subject; the blueprint lives only "
+              "in a subject under projects/" % (who, found["id"],
+                                                found.get("kind")),
+              file=sys.stderr)
+        return None, 1
+    return found, 0
+
+
+# The value flags each `board blueprint` subcommand accepts; `--clear` is the
+# only boolean flag, for `set-next`.
+_BLUEPRINT_FLAGS = {
+    "add-component": ("--name", "--kind", "--summary", "--status"),
+    "update-component": ("--name", "--kind", "--summary", "--status"),
+    "add-relation": ("--from", "--to", "--label", "--explanation"),
+    "update-relation": ("--from", "--to", "--label", "--explanation"),
+    "add-part": ("--component", "--name", "--kind", "--summary", "--status"),
+    "update-part": ("--name", "--kind", "--summary", "--status"),
+    "add-part-relation": ("--from", "--to", "--label", "--explanation"),
+    "add-progress": ("--component", "--text"),
+    "set-next": ("--component", "--text", "--clear"),
+    "enter": (),
+    "leave": (),
+}
+
+_BLUEPRINT_ARITY = {
+    "add-component": 2, "update-component": 2,
+    "add-relation": 2, "update-relation": 2,
+    "add-part": 2, "update-part": 2,
+    "add-part-relation": 2,
+    "add-progress": 1, "set-next": 1,
+    "enter": 2, "leave": 1,
+}
+
+
+def _blueprint_parse(rest, allowed=()):
+    """`(positionals, opts, flags)` for flags anywhere after the subcommand,
+    or `(None, error message)`. Any unknown `--x`, a missing value or an
+    option-shaped value (`--status --done`) is refused."""
+    positionals, opts, flags = [], {}, set()
+    i = 0
+    while i < len(rest):
+        word = rest[i]
+        if word == "--clear":
+            if word not in allowed:
+                return None, "unknown option %s" % word
+            flags.add(word)
+            i += 1
+        elif word.startswith("--"):
+            if word not in allowed:
+                return None, "unknown option %s" % word
+            if i + 1 >= len(rest):
+                return None, "%s needs a value" % word
+            value = rest[i + 1]
+            if value.startswith("--"):
+                return None, "%s needs a value, not an option (%s)" % (
+                    word, value)
+            opts.setdefault(word, []).append(value)
+            i += 2
+        else:
+            positionals.append(word)
+            i += 1
+    return (positionals, opts, flags), None
+
+
+def _blueprint_required(sub, opts, names):
+    """Print and return False on the first missing required flag."""
+    for name in names:
+        if name not in opts:
+            print("board blueprint: %s is required for %s" % (name, sub),
+                  file=sys.stderr)
+            return False
+    return True
+
+
+def _print_blueprint(subject, doc):
+    """A readable plain-text summary of the filtered blueprint store."""
+    print("%s: project blueprint" % subject)
+    print("current: %s" % (doc["current"] or "none"))
+    nxt = doc["next"]
+    print("next: %s" % (("%s -- %s" % (nxt["component"], nxt["text"]))
+                        if nxt else "none"))
+    print("components (%d):" % len(doc["components"]))
+    for c in doc["components"]:
+        print("  [%s] %s — %s (%s)" % (c["status"], c["id"], c["name"],
+                                       c["kind"]))
+        for line in c["summary"].splitlines():
+            print("    " + line)
+    print("relations (%d):" % len(doc["relations"]))
+    for r in doc["relations"]:
+        print("  %s: %s -> %s — %s" % (r["id"], r["from"], r["to"],
+                                       r["label"]))
+        for line in r["explanation"].splitlines():
+            print("    " + line)
+    print("parts (%d):" % len(doc["parts"]))
+    for p in doc["parts"]:
+        print("  [%s] %s — %s in %s (%s)" % (p["status"], p["id"], p["name"],
+                                             p["component"], p["kind"]))
+        for line in p["summary"].splitlines():
+            print("    " + line)
+    print("part relations (%d):" % len(doc["part_relations"]))
+    for r in doc["part_relations"]:
+        print("  %s: %s -> %s — %s" % (r["id"], r["from"], r["to"],
+                                       r["label"]))
+        for line in r["explanation"].splitlines():
+            print("    " + line)
+    print("progress (%d):" % len(doc["progress"]))
+    for p in doc["progress"]:
+        print("  #%d %s: %s" % (p["seq"], p["component"], p["text"]))
+
+
+def cmd_blueprint(live, args):
+    """A project subject's tracked blueprint.
+
+        board blueprint list <project> [--json]
+        board blueprint add-component <project> <id> --name <name> --kind <kind>
+                        --summary <summary> [--status planned|active|done]
+        board blueprint update-component <project> <id> [--name ...]
+                        [--kind ...] [--summary ...] [--status ...]
+        board blueprint add-relation <project> <id> --from <component>
+                        --to <component> --label <label> --explanation <text>
+        board blueprint update-relation <project> <id> [--from ...] [--to ...]
+                        [--label ...] [--explanation ...]
+        board blueprint add-part <project> <id> --component <component>
+                        --name <name> --kind <kind> --summary <summary>
+                        [--status planned|active|done]
+        board blueprint update-part <project> <id> [--name ...] [--kind ...]
+                        [--summary ...] [--status ...]
+        board blueprint add-part-relation <project> <id> --from <part>
+                        --to <part> --label <label> --explanation <text>
+        board blueprint add-progress <project> --component <component>
+                        --text <text>
+        board blueprint set-next <project> --component <component>
+                        --text <text>
+        board blueprint set-next <project> --clear
+        board blueprint enter <project> <component>
+        board blueprint leave <project>
+
+    <project> resolves through discovery (projects/<Name>, or its slug) and
+    must be a project subject. IDs match [a-z0-9][a-z0-9-]* (up to 64
+    characters) and are unique per namespace. Components are the major pieces;
+    relations join two different components. Parts belong to one component,
+    and a part relation joins two different parts of the same component.
+    Progress is append-only with a store-assigned ascending seq; no command
+    edits or drops a progress entry. `list` prints the filtered store, and
+    `--json` prints it whole.
+    """
+    from tutorboard import blueprint
+    try:
+        _sid, base, rest = _session_flag(args, "board blueprint")
+        if not rest or (rest[0] != "list" and rest[0] not in _BLUEPRINT_FLAGS):
+            print("board blueprint: usage: board blueprint list|add-component|"
+                  "update-component|add-relation|update-relation|add-part|"
+                  "update-part|add-part-relation|add-progress|set-next|enter|"
+                  "leave <project> ... (`board blueprint --help`)",
+                  file=sys.stderr)
+            return 2
+        sub, rest = rest[0], rest[1:]
+        if sub == "list":
+            positionals, as_json = [], False
+            for word in rest:
+                if word == "--json":
+                    as_json = True
+                elif word.startswith("--"):
+                    print("board blueprint: list: unknown option %s" % word,
+                          file=sys.stderr)
+                    return 2
+                else:
+                    positionals.append(word)
+            if len(positionals) != 1:
+                print("board blueprint: usage: board blueprint list <project> "
+                      "[--json]", file=sys.stderr)
+                return 2
+            found, code = _project_subject(positionals[0], "board blueprint",
+                                           base)
+            if not found:
+                return code
+            doc = blueprint.read_blueprint(found["root"])
+            if as_json:
+                print(json.dumps(doc, indent=2, ensure_ascii=False))
+            else:
+                _print_blueprint(found["id"], doc)
+            return 0
+        parsed, why = _blueprint_parse(rest, _BLUEPRINT_FLAGS.get(sub, ()))
+        if why:
+            print("board blueprint: %s" % why, file=sys.stderr)
+            return 2
+        positionals, opts, flags = parsed
+        want = _BLUEPRINT_ARITY.get(sub, 0)
+        if len(positionals) != want:
+            print("board blueprint: %s expected %d argument%s, got %d "
+                  "(`board blueprint --help`)" % (sub, want,
+                                                  "" if want == 1 else "s",
+                                                  len(positionals)),
+                  file=sys.stderr)
+            return 2
+        found, code = _project_subject(positionals[0], "board blueprint", base)
+        if not found:
+            return code
+        root = found["root"]
+
+        if sub == "add-component":
+            if not _blueprint_required(sub, opts, ("--name", "--kind",
+                                                   "--summary")):
+                return 2
+            blueprint.add_component(
+                root, positionals[1], opts["--name"][-1], opts["--kind"][-1],
+                opts["--summary"][-1],
+                status=(opts["--status"][-1] if "--status" in opts
+                        else "planned"))
+            print("added component %s to %s" % (positionals[1], found["id"]))
+            return 0
+
+        if sub == "update-component":
+            changes = {}
+            for flag, key in (("--name", "name"), ("--kind", "kind"),
+                              ("--summary", "summary"),
+                              ("--status", "status")):
+                if flag in opts:
+                    changes[key] = opts[flag][-1]
+            if not changes:
+                print("board blueprint: update-component: name a field to "
+                      "change (--name, --kind, --summary, --status)",
+                      file=sys.stderr)
+                return 2
+            blueprint.update_component(root, positionals[1], **changes)
+            print("updated component %s" % positionals[1])
+            return 0
+
+        if sub == "add-relation":
+            if not _blueprint_required(sub, opts, ("--from", "--to", "--label",
+                                                   "--explanation")):
+                return 2
+            blueprint.add_relation(
+                root, positionals[1], opts["--from"][-1], opts["--to"][-1],
+                opts["--label"][-1], opts["--explanation"][-1])
+            print("added relation %s to %s" % (positionals[1], found["id"]))
+            return 0
+
+        if sub == "update-relation":
+            changes = {}
+            for flag, key in (("--from", "src"), ("--to", "to"),
+                              ("--label", "label"),
+                              ("--explanation", "explanation")):
+                if flag in opts:
+                    changes[key] = opts[flag][-1]
+            if not changes:
+                print("board blueprint: update-relation: name a field to change "
+                      "(--from, --to, --label, --explanation)",
+                      file=sys.stderr)
+                return 2
+            blueprint.update_relation(root, positionals[1], **changes)
+            print("updated relation %s" % positionals[1])
+            return 0
+
+        if sub == "add-part":
+            if not _blueprint_required(sub, opts, ("--component", "--name",
+                                                   "--kind", "--summary")):
+                return 2
+            blueprint.add_part(
+                root, positionals[1], opts["--component"][-1],
+                opts["--name"][-1], opts["--kind"][-1],
+                opts["--summary"][-1],
+                status=(opts["--status"][-1] if "--status" in opts
+                        else "planned"))
+            print("added part %s to %s" % (positionals[1], found["id"]))
+            return 0
+
+        if sub == "update-part":
+            changes = {}
+            for flag, key in (("--name", "name"), ("--kind", "kind"),
+                              ("--summary", "summary"),
+                              ("--status", "status")):
+                if flag in opts:
+                    changes[key] = opts[flag][-1]
+            if not changes:
+                print("board blueprint: update-part: name a field to change "
+                      "(--name, --kind, --summary, --status)",
+                      file=sys.stderr)
+                return 2
+            blueprint.update_part(root, positionals[1], **changes)
+            print("updated part %s" % positionals[1])
+            return 0
+
+        if sub == "add-part-relation":
+            if not _blueprint_required(sub, opts, ("--from", "--to", "--label",
+                                                   "--explanation")):
+                return 2
+            blueprint.add_part_relation(
+                root, positionals[1], opts["--from"][-1], opts["--to"][-1],
+                opts["--label"][-1], opts["--explanation"][-1])
+            print("added part relation %s to %s" % (positionals[1],
+                                                    found["id"]))
+            return 0
+
+        if sub == "add-progress":
+            if not _blueprint_required(sub, opts, ("--component", "--text")):
+                return 2
+            doc = blueprint.add_progress(root, opts["--component"][-1],
+                                         opts["--text"][-1])
+            got = doc["progress"][-1]
+            print("recorded progress #%d for %s in %s"
+                  % (got["seq"], got["component"], found["id"]))
+            return 0
+
+        if sub == "set-next":
+            if "--clear" in flags:
+                if "--component" in opts or "--text" in opts:
+                    print("board blueprint: set-next: --clear takes no "
+                          "--component or --text", file=sys.stderr)
+                    return 2
+                blueprint.clear_next(root)
+                print("cleared the next recommendation in %s" % found["id"])
+                return 0
+            if not _blueprint_required(sub, opts, ("--component", "--text")):
+                return 2
+            blueprint.set_next(root, opts["--component"][-1],
+                               opts["--text"][-1])
+            print("set next to %s in %s" % (opts["--component"][-1],
+                                            found["id"]))
+            return 0
+
+        if sub == "enter":
+            blueprint.enter(root, positionals[1])
+            print("entered component %s in %s" % (positionals[1], found["id"]))
+            return 0
+
+        if sub == "leave":
+            blueprint.leave(root)
+            print("left the current component in %s" % found["id"])
+            return 0
+
+        print("board blueprint: usage: unknown subcommand %s" % sub,
+              file=sys.stderr)
+        return 2
+    except (sessions.Refused, blueprint.Refused, subjects.Refused,
+            ValueError) as exc:
+        print("board blueprint: %s" % exc, file=sys.stderr)
         return 1
 
 
@@ -2579,6 +2934,7 @@ COMMANDS = {
     "session": cmd_session, "bind": cmd_bind, "file": cmd_file,
     "open": cmd_open, "tools": cmd_tools,
     "progress": cmd_progress, "guide": cmd_guide,
+    "blueprint": cmd_blueprint,
 }
 
 # Retired commands, refused by name with what replaced each.
@@ -2595,7 +2951,7 @@ GONE = {
 # Commands about a path they are given: no `live/` is made for them.
 NO_LIVE = ("textbook", "build", "session", "bind", "file", "open", "code",
            "pull", "cost", "doctor", "vpn", "egress", "limit", "hear", "tools",
-           "progress", "guide")
+           "progress", "guide", "blueprint")
 # Commands that touch only the subject: outside a session they run on a
 # sessionless Repo.
 SUBJECT_ONLY = ("check", "init", "see", "memo")

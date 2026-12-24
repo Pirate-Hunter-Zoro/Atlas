@@ -78,6 +78,11 @@ A session starts unbound, in teach mode. A subject is a directory directly under
   keeps the spoiler boundary at the current position, reads and writes the
   guide only through `board guide`, and records positions only through
   `board progress`.
+- **A project subject has a blueprint.** Read it before answering with
+  `board blueprint list <project>`: it holds the components, parts, their
+  relations, append-only progress, the next step and the current component.
+  Change it only with `board blueprint` (`--help` lists every subcommand); the
+  owner reads it on the Blueprint page.
 - **An unbound session refuses** `board writeup`, `board file` and `board memo`.
 - **The brief names the other open sessions on the same subject**, each with
   its write-up and newest card, so a new lecture starts from where they are.
@@ -435,6 +440,10 @@ subject's check. The Mac wakes your turn with a `[code] step N` line.
   turn ends; a `[stepped]` line says so and wakes nothing.
 - **The check is yours to write only where the subject declares none**, as a
   tracked script.
+- **A project subject's blueprint is part of the work.** Read it with
+  `board blueprint list`, record progress with `board blueprint add-progress`,
+  set next with `board blueprint set-next` and enter the component with
+  `board blueprint enter` as the code moves.
 
 ### A canvas
 
@@ -523,7 +532,8 @@ in the same turn**, and the card says the file now has it.
 **⤓ save** commits and the lesson carries on; `board finish` raises the same
 offer. Sessions are abandoned more often than ended, so nothing waits for the
 end: never hurry an exercise, leave it in `TUTOR.md`. Never paste a lesson or a
-compiled sheet into a card.
+compiled sheet into a card. End commits a project subject's `blueprint.json`
+with `TUTOR.md`.
 
 ## Do mode: the work is yours
 

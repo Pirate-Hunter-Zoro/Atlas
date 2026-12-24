@@ -200,6 +200,19 @@ function ask(handlers, url, init) {
     ? ok('and is listed in the shell with its script and style')
     : fail('/story or its assets are not in SHELL');
 
+  //    The Blueprint page is shell too: a project's blueprint opens on an iPad
+  //    that cannot reach the board yet, with its script and style precached.
+  ({ handlers } = scope({ '/blueprint': new Response('<html>the blueprint</html>', {
+    headers: { 'Content-Type': 'text/html' } }) }));
+  res = await ask(handlers, base + '/blueprint?subject=projects%2FSkirmish', { navigate: true });
+  /the blueprint/.test(res ? await res.text() : '')
+    ? ok('while the Blueprint page itself is cached, like home and the story')
+    : fail('the Blueprint page is not part of the shell');
+  /"\/blueprint"/.test(SRC) && /"\/static\/blueprint\.html"/.test(SRC)
+    && /"\/static\/blueprint\.js"/.test(SRC) && /"\/static\/blueprint\.css"/.test(SRC)
+    ? ok('and is listed in the shell with its page, script and style')
+    : fail('/blueprint or its assets are not in SHELL');
+
   // 8. AN ALLOWLIST: only an exact SHELL path, a font or KaTeX is ever matched
   //    against the cache. Anything else is the network's, even with a copy of
   //    it sitting in the cache and the network gone.

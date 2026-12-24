@@ -93,9 +93,12 @@ async function stubbed() {
   const SUBJECTS = [
     { id: 'courses/Galois-Theory', kind: 'course', slug: 'Galois-Theory', name: 'Galois Theory' },
     { id: 'courses/Probability', kind: 'course', slug: 'Probability', name: 'Probability' },
-    { id: 'projects/Mosaic', kind: 'project', slug: 'Mosaic', name: 'Mosaic' },
-    { id: 'projects/Cohort-Study', kind: 'project', slug: 'Cohort-Study', name: 'Cohort-Study' },
-    { id: 'projects/local-models', kind: 'project', slug: 'local-models', name: 'Local LLM' }];
+    { id: 'projects/Mosaic', kind: 'project', slug: 'Mosaic', name: 'Mosaic',
+      current: 'board', next: null },
+    { id: 'projects/Cohort-Study', kind: 'project', slug: 'Cohort-Study', name: 'Cohort-Study',
+      current: 'knn', next: { component: 'knn', text: 'Draft the KNN section' } },
+    { id: 'projects/local-models', kind: 'project', slug: 'local-models', name: 'Local LLM',
+      current: null, next: null }];
   // GET /subject/delete?subject=, by subject: what the check says.
   const CHECKS = {
     'courses/Probability': { why: '', blocker: '', sessions: [] },
@@ -366,12 +369,20 @@ async function stubbed() {
         && names('#course-list').join('|') === 'Galois Theory|Probability');
   const sub = (id) => (d.querySelector('[data-subject="' + id + '"] .row-sub') || {}).textContent;
   check('a row says when it was last used, when it has been',
-        sub('projects/Cohort-Study') === 'last: 2026-09-02'
+        sub('projects/Cohort-Study')
+            === 'last: 2026-09-02  ·  next: Draft the KNN section'
+        && sub('projects/Mosaic') === 'current: board'
+        && sub('projects/local-models') === 'projects/local-models'
         && sub('courses/Galois-Theory') === '2 open sessions  ·  last: 2026-10-08'
         && sub('courses/Probability') === 'courses/Probability');
-  check('a subject row opens its page, the library for that subject',
+  check('a course row opens the library for that subject',
         courses[0].getAttribute('href')
         === '/library?subject=courses%2FGalois-Theory&from=home');
+  check('a project row opens its blueprint page',
+        d.querySelector('[data-subject="projects/Cohort-Study"]').getAttribute('href')
+          === '/blueprint?subject=projects%2FCohort-Study'
+        && d.querySelector('[data-subject="projects/Cohort-Study"]')
+          .getAttribute('data-kind') === 'project');
 
   // No subject row makes a paper or a presentation.
   check('a subject row carries no paper or deck button',

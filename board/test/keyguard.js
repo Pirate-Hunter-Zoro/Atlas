@@ -322,12 +322,12 @@ const locked = (el) => el.hasAttribute('readonly');
   }
 
   // --------------------------------------------------- loaded on every page
-  for (const f of ['board.html', 'home.html', 'library.html', 'slate.html', 'story.html']) {
+  for (const f of ['board.html', 'home.html', 'library.html', 'slate.html', 'story.html', 'blueprint.html']) {
     const html = fs.readFileSync(path.join(WEB, f), 'utf8');
     const srcs = [];
     html.replace(/<script src="\/static\/([^"]+)"/g, (_, s) => srcs.push(s));
     const at = srcs.indexOf('keyguard.js');
-    const firstPage = srcs.findIndex((s) => /^(board|home|library|slate|story|annotate|slate-core)\.js$/.test(s));
+    const firstPage = srcs.findIndex((s) => /^(board|home|library|slate|story|blueprint|annotate|slate-core)\.js$/.test(s));
     check(at >= 0 && at < firstPage, f + ' loads keyguard.js before its page scripts',
           f + ' does not load keyguard.js before its page scripts');
   }

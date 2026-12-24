@@ -230,6 +230,49 @@ def media_sense(repo, st):
     return "\n".join(out)
 
 
+def _project_state(doc):
+    """A compact one-line state for the project blueprint: the current
+    component and the next recommendation when either is recorded."""
+    bits = []
+    current = doc.get("current")
+    if current:
+        bits.append("current: %s" % current)
+    nxt = doc.get("next")
+    if (isinstance(nxt, dict) and nxt.get("component")
+            and nxt.get("text")):
+        bits.append("next: %s -- %s" % (nxt["component"], nxt["text"]))
+    return "; ".join(bits) if bits else "nothing recorded yet"
+
+
+def project_sense(repo, st):
+    """A project subject's brief: kind, the blueprint's path and read command,
+    and its current/next state. Every value is read live from the working tree
+    (never from git); a bad file becomes a one-line problem note instead of an
+    error."""
+    from . import blueprint                                   # local: light
+    root = repo.root
+    base = getattr(repo, "atlas", None)
+    subject = str((st or {}).get("subject") or "").strip().strip("/")
+    try:
+        if subject:
+            subject = subjects.canonical(subject, base)
+        else:
+            found = subjects.find(root, base)
+            subject = (found or {}).get("id") or subjects.identify(root)
+    except Exception:                                        # noqa: BLE001
+        subject = subject or "unknown"
+    try:
+        state = _project_state(blueprint.read_blueprint(root))
+    except Exception as exc:                                 # noqa: BLE001
+        state = "unreadable: %s" % " ".join(str(exc).split())
+    out = ["", "--- the project blueprint: kind project ---", "kind: project",
+           "blueprint: %s/blueprint.json (%s; read live from the working tree)"
+           % (subject, state),
+           "read the blueprint before answering: `board blueprint list %s`"
+           % subject]
+    return "\n".join(out)
+
+
 def subjects_sense(repo):
     """The existing subjects, as one line of `id (name)`, at most SUBJECTS
     of them, or ""."""
@@ -406,6 +449,8 @@ def briefing(repo, sense, chapter=None):
         out.append(canvas)
     if kind == "media":
         out.append(media_sense(repo, st))
+    elif kind == "project":
+        out.append(project_sense(repo, st))
     # The write-up's counts every turn: a debt on the brief gets paid. In do
     # mode the counts stay, without the next problem or the call to pay them:
     # a request there is the scope, and a write-up is made only when asked for.

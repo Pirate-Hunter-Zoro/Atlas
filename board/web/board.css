@@ -1885,14 +1885,17 @@ body.reading #calc, body.viewing #calc { z-index: 96; }
 /* The session's four controls: the subject chip, the teach/do toggle, Make
    and End. Chips with a rule round them, because nothing on glass hovers. */
 #bar .sess-ctl { border-color: var(--rule); }
-/* A media-bound session's link to its Story page: a house touch target. */
-#bar .story-link {
+/* A media-bound session's link to its Story page, and a project-bound
+   session's link to its Blueprint page: house touch targets. */
+#bar .story-link, #bar .blueprint-link {
   display: inline-flex; align-items: center;
   min-height: 2.2rem; padding: .4rem .6rem;
   border: 1px solid var(--rule); border-radius: .4rem;
   color: var(--accent); font-weight: 650; text-decoration: none;
 }
-#bar .story-link:hover { background: var(--paper-2); color: var(--accent); }
+#bar .story-link:hover, #bar .blueprint-link:hover {
+  background: var(--paper-2); color: var(--accent);
+}
 #bar .subject-chip {
   display: inline-flex; align-items: center; gap: 0;
   flex: 0 1 auto; min-width: 7.5em; max-width: 22rem; overflow: hidden;

@@ -175,6 +175,7 @@ var els = {
   barmenu: document.getElementById("barmenu"),
   subjectBtn: document.getElementById("btn-subject"),
   storyLink: document.getElementById("btn-story"),
+  blueprintLink: document.getElementById("btn-blueprint"),
   modeBtn: document.getElementById("btn-mode"),
   makeBtn: document.getElementById("btn-make"),
   endBtn: document.getElementById("btn-end"),
@@ -4579,6 +4580,17 @@ function paintHeader(state) {
       els.storyLink.href = "/story?subject=" + encodeURIComponent(mediaId);
       els.storyLink.textContent = "story" + (st.medium ? " · " + st.medium : "");
       els.storyLink.dataset.medium = st.medium || "";
+    }
+  }
+  /* A PROJECT-BOUND SESSION links to its Blueprint page; every other kind
+     hides it. */
+  if (els.blueprintLink) {
+    var projectId = st.subject_id || st.subject || "";
+    var isProject = st.subject_kind === "project";
+    els.blueprintLink.hidden = !isProject;
+    if (isProject) {
+      els.blueprintLink.href = "/blueprint?subject=" + encodeURIComponent(projectId);
+      els.blueprintLink.textContent = "blueprint";
     }
   }
   paintMode(modeAsked || (st.mode === "do" ? "do" : "teach"));

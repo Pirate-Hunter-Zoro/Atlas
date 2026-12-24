@@ -281,6 +281,13 @@ def end(sid, base=None, now=None):
             if rel not in keep and os.path.isfile(
                     os.path.join(base, subject, name)):
                 keep.append(rel)
+    if found.get("kind") == "project":
+        # A project subject's tracked blueprint travels with TUTOR.md when it
+        # exists in the working tree.
+        rel = "%s/blueprint.json" % subject
+        if rel not in keep and os.path.isfile(
+                os.path.join(base, subject, "blueprint.json")):
+            keep.append(rel)
     if not keep:
         said = "ended; nothing of %s to commit" % subject
         _remember_push(where, True, subject, said)

@@ -149,15 +149,24 @@ check("nothing refused moved or committed",
       and not os.path.isdir(TRASH))
 
 # /subjects.json carries each subject's id, kind, slug and name; a media
-# subject adds its medium and live progress. Courses and projects keep the
-# four, and every reply carries no path.
+# subject adds its medium and live progress; a project adds its blueprint's
+# current and next (null when it has no blueprint). Courses keep the four,
+# and every reply carries no path.
 status, got = ask("GET", "/subjects.json")
 base_keys = {"id", "kind", "slug", "name"}
-others = [one for one in got.get("subjects", []) if one.get("kind") != "media"]
+project_keys = base_keys | {"current", "next"}
+courses = [one for one in got.get("subjects", []) if one.get("kind") == "course"]
+projects = [one for one in got.get("subjects", []) if one.get("kind") == "project"]
 media_ones = [one for one in got.get("subjects", []) if one.get("kind") == "media"]
-check("/subjects.json carries id, kind, slug and name per course and project",
-      status == 200 and others
-      and all(set(one) == base_keys for one in others))
+check("/subjects.json carries exactly id, kind, slug and name per course",
+      status == 200 and courses
+      and all(set(one) == base_keys for one in courses))
+check("/subjects.json adds current and next to a project, null when no blueprint",
+      projects
+      and all(set(one) == project_keys for one in projects)
+      and any(one["id"] == "projects/Plain"
+              and one["current"] is None and one["next"] is None
+              for one in projects))
 check("/subjects.json adds medium, positions and current to a media subject",
       len(media_ones) == 1
       and set(media_ones[0]) == base_keys | {"medium", "positions", "current"}
