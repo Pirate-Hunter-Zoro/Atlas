@@ -158,8 +158,18 @@ const tabFor = (d, sec) => Array.from(d.querySelectorAll('#story-tabs button'))
     check('the current position and the full trail are shown, current last',
           trail.length === 2 && trail.map((e) => e.textContent).join('|') === 'ch 1|ch 2'
           && trail[0].className === 'trail-pos' && trail[1].className === 'trail-pos current'
-          && trail[1].getAttribute('aria-current') === 'true'
-          && /\u2192/.test(d.getElementById('story-progress').textContent));
+          && trail[1].getAttribute('aria-current') === 'true');
+    const stops = Array.from(d.querySelectorAll('#story-progress .trail-board .trail-stop'));
+    check('the trail is a winding board path of numbered spaces with a pawn on current',
+          stops.length === 2
+          && stops[0].classList.contains('start')
+          && stops[0].classList.contains('done')
+          && stops[1].classList.contains('current')
+          && stops.map((s) => s.querySelector('.trail-num').textContent).join('|') === '1|2'
+          && !!stops[1].querySelector('.trail-pawn')
+          && !stops[0].querySelector('.trail-pawn')
+          && !!d.querySelector('#story-progress .trail-board .trail-road')
+          && !!d.querySelector('#story-progress .trail-board .trail-road .trail-arrow-head'));
     const tabs = Array.from(d.querySelectorAll('#story-tabs button'));
     check('all six fixed section tabs are offered, in order',
           tabs.length === 6

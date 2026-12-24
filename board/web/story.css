@@ -129,21 +129,80 @@ h2 {
   font-size: .92rem;
 }
 
-/* ---------- position trail ---------- */
-.trail { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; }
-.trail-pos {
-  display: inline-flex; align-items: center;
-  min-height: 2.2rem; padding: .3rem .7rem;
-  border: 1px solid var(--rule); border-radius: 1.2rem;
-  background: var(--paper-2);
-  font-family: var(--ui); font-size: .84rem; color: var(--ink-2);
-  overflow-wrap: anywhere;
+/* ---------- position trail: a winding board-game path ---------- */
+.trail { display: block; }
+.trail-board {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1.05rem .95rem;
+  margin: .15rem 0 .5rem;
+  padding: 1.05rem 0 .2rem;
+  list-style: none;
 }
-.trail-sep { color: var(--ink-3); font-size: .78rem; }
-.trail-pos.current {
-  border-color: var(--accent); color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 10%, transparent);
-  font-weight: 700;
+.trail-stop {
+  position: relative; z-index: 1;
+  display: flex; flex-direction: column; align-items: flex-start; gap: .35rem;
+  min-height: 4.3rem; min-width: 0;
+  padding: .55rem .65rem .65rem;
+  border: 1px solid var(--rule); border-radius: .9rem;
+  background: var(--paper-2);
+  box-shadow: 0 1px 0 color-mix(in srgb, var(--ink) 5%, transparent);
+}
+.trail-stop.done { border-color: color-mix(in srgb, var(--accent) 28%, var(--rule)); }
+.trail-stop.start::after {
+  content: "";
+  position: absolute; left: .55rem; bottom: .55rem;
+  width: .32rem; height: .32rem; border-radius: 50%;
+  background: var(--rule);
+}
+.trail-num {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: 1.6rem; height: 1.6rem; padding: 0 .3rem;
+  font-family: var(--ui); font-size: .7rem; font-weight: 700;
+  color: var(--ink-2); background: var(--paper);
+  border: 1px solid var(--rule); border-radius: .55rem;
+}
+.trail-stop.done .trail-num { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 35%, var(--rule)); }
+.trail-pos {
+  font-family: var(--ui); font-size: .84rem; line-height: 1.3;
+  color: var(--ink-2); overflow-wrap: anywhere;
+}
+.trail-stop.current {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 9%, var(--paper));
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 16%, transparent),
+              0 2px 0 color-mix(in srgb, var(--accent) 12%, transparent);
+}
+.trail-stop.current .trail-num {
+  color: var(--accent); border-color: var(--accent);
+  background: var(--paper);
+}
+.trail-pos.current { color: var(--accent); font-weight: 700; }
+.trail-pawn {
+  position: absolute; z-index: 2;
+  top: -.92rem; right: .5rem;
+  width: 1.05rem; height: 1.48rem;
+  filter: drop-shadow(0 1px 0 color-mix(in srgb, var(--paper) 80%, transparent));
+}
+.trail-pawn-body { fill: var(--accent); stroke: var(--paper); stroke-width: 1.1; }
+.trail-road {
+  position: absolute; inset: 0; z-index: 0;
+  width: 100%; height: 100%;
+  overflow: visible; pointer-events: none;
+}
+.trail-road-line {
+  fill: none;
+  stroke: color-mix(in srgb, var(--accent) 55%, var(--rule));
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-dasharray: 1 8;
+}
+.trail-arrow-head { fill: color-mix(in srgb, var(--accent) 68%, var(--ink-2)); }
+@media (max-width: 23rem) {
+  .trail-board { gap: .95rem .6rem; }
+  .trail-stop { padding: .5rem .55rem .6rem; }
+  .trail-pos { font-size: .8rem; }
 }
 
 /* ---------- section tabs ---------- */

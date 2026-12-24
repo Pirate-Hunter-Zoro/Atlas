@@ -199,6 +199,133 @@ function paintHead() {
   document.title = subj.name + (subj.medium ? " (" + subj.medium + ")" : "") + " · Story";
 }
 
+var svgNS = "http://www.w3.org/2000/svg";
+var TRAIL_TILE_MIN = 132;
+var TRAIL_TILE_GAP = 22;
+
+function svgEl(tag, cls) {
+  var e = document.createElementNS(svgNS, tag);
+  if (cls) e.setAttribute("class", cls);
+  return e;
+}
+
+function pawnSvg() {
+  var svg = svgEl("svg", "trail-pawn");
+  svg.setAttribute("viewBox", "0 0 24 34");
+  svg.setAttribute("aria-hidden", "true");
+  svg.setAttribute("focusable", "false");
+  var head = svgEl("circle", "trail-pawn-body");
+  head.setAttribute("cx", "12");
+  head.setAttribute("cy", "7");
+  head.setAttribute("r", "5");
+  var body = svgEl("path", "trail-pawn-body");
+  body.setAttribute("d", "M12 11.5 C8 11.5 6 15 6 19 L4 30 C4 31.5 5 32.5 6 32.5 L18 32.5 C19 32.5 20 31.5 20 30 L18 19 C18 15 16 11.5 12 11.5 Z");
+  svg.appendChild(head);
+  svg.appendChild(body);
+  return svg;
+}
+
+function trailBoard() {
+  return els.progress ? els.progress.querySelector(".trail-board") : null;
+}
+
+function trailCols(board) {
+  var stops = board.querySelectorAll(".trail-stop").length;
+  if (!stops) return 1;
+  var width = els.progress.clientWidth || 0;
+  if (!width && els.progress.getBoundingClientRect) {
+    width = els.progress.getBoundingClientRect().width || 0;
+  }
+  if (!width) return Math.min(stops, 3);
+  var fit = Math.floor((width + TRAIL_TILE_GAP) / (TRAIL_TILE_MIN + TRAIL_TILE_GAP));
+  return Math.max(1, Math.min(stops, fit));
+}
+
+function edgePoint(a, b) {
+  var dx = b.x - a.x, dy = b.y - a.y;
+  var len = Math.sqrt(dx * dx + dy * dy);
+  if (!len) return { x: a.x, y: a.y };
+  var ux = dx / len, uy = dy / len;
+  var tx = ux ? (a.w / 2 + 9) / Math.abs(ux) : Infinity;
+  var ty = uy ? (a.h / 2 + 9) / Math.abs(uy) : Infinity;
+  var t = Math.min(tx, ty);
+  return { x: a.x + ux * t, y: a.y + uy * t };
+}
+
+function drawTrailRoad(board, stops) {
+  var old = board.querySelector(".trail-road");
+  if (old) old.parentNode.removeChild(old);
+  var svg = svgEl("svg", "trail-road");
+  svg.setAttribute("aria-hidden", "true");
+  svg.setAttribute("focusable", "false");
+  var defs = svgEl("defs");
+  var marker = svgEl("marker", "trail-arrow");
+  marker.setAttribute("id", "trail-road-arrow");
+  marker.setAttribute("viewBox", "0 0 10 10");
+  marker.setAttribute("refX", "7");
+  marker.setAttribute("refY", "5");
+  marker.setAttribute("markerWidth", "5");
+  marker.setAttribute("markerHeight", "5");
+  marker.setAttribute("orient", "auto");
+  var head = svgEl("path", "trail-arrow-head");
+  head.setAttribute("d", "M 0 0 L 10 5 L 0 10 Z");
+  marker.appendChild(head);
+  defs.appendChild(marker);
+  svg.appendChild(defs);
+  var br = board.getBoundingClientRect ? board.getBoundingClientRect() : null;
+  if (!br || !br.width || !br.height) {
+    board.insertBefore(svg, board.firstChild);
+    return;
+  }
+  svg.setAttribute("viewBox", "0 0 " + br.width + " " + br.height);
+  var rects = stops.map(function (s) { return s.getBoundingClientRect(); });
+  function center(r) {
+    return {
+      x: r.left - br.left + r.width / 2,
+      y: r.top - br.top + r.height / 2,
+      w: r.width, h: r.height
+    };
+  }
+  for (var i = 0; i + 1 < stops.length; i++) {
+    var a = center(rects[i]), b = center(rects[i + 1]);
+    var p1 = edgePoint(a, b), p2 = edgePoint(b, a);
+    var dx = p2.x - p1.x, dy = p2.y - p1.y;
+    var c1x, c1y, c2x, c2y;
+    if (Math.abs(dx) >= Math.abs(dy)) {
+      c1x = p1.x + dx * 0.45; c1y = p1.y;
+      c2x = p2.x - dx * 0.45; c2y = p2.y;
+    } else {
+      c1x = p1.x; c1y = p1.y + dy * 0.45;
+      c2x = p2.x; c2y = p2.y - dy * 0.45;
+    }
+    var path = svgEl("path", "trail-road-line");
+    path.setAttribute("d", "M " + p1.x.toFixed(1) + " " + p1.y.toFixed(1) +
+      " C " + c1x.toFixed(1) + " " + c1y.toFixed(1) + " " +
+      c2x.toFixed(1) + " " + c2y.toFixed(1) + " " +
+      p2.x.toFixed(1) + " " + p2.y.toFixed(1));
+    path.setAttribute("marker-end", "url(#trail-road-arrow)");
+    svg.appendChild(path);
+  }
+  board.insertBefore(svg, board.firstChild);
+}
+
+function layoutTrail() {
+  var board = trailBoard();
+  if (!board) return;
+  var stops = Array.prototype.slice.call(board.querySelectorAll(".trail-stop"));
+  if (!stops.length) return;
+  var cols = trailCols(board);
+  board.style.gridTemplateColumns = "repeat(" + cols + ", minmax(0, 1fr))";
+  stops.forEach(function (stop, i) {
+    var row = Math.floor(i / cols);
+    var col = i % cols;
+    if (row % 2 === 1) col = cols - 1 - col;
+    stop.style.gridRow = String(row + 1);
+    stop.style.gridColumn = String(col + 1);
+  });
+  drawTrailRoad(board, stops);
+}
+
 function paintProgress() {
   if (!els.progress) return;
   els.progress.textContent = "";
@@ -208,15 +335,26 @@ function paintProgress() {
     return;
   }
   if (els.progressNone) els.progressNone.hidden = true;
+  var board = el("ol", "trail-board");
+  board.setAttribute("aria-label", "the path so far");
   pos.forEach(function (p, i) {
-    if (i) els.progress.appendChild(el("span", "trail-sep", "\u2192"));
     var last = i === pos.length - 1;
     var isCurrent = last && (p === state.current || !state.current);
-    var chip = el("span", "trail-pos" + (isCurrent ? " current" : ""), p);
-    if (isCurrent) chip.setAttribute("aria-current", "true");
-    chip.setAttribute("data-pos", p);
-    els.progress.appendChild(chip);
+    var li = el("li", "trail-stop" + (isCurrent ? " current" : last ? "" : " done"));
+    if (!i) li.classList.add("start");
+    if (isCurrent) li.setAttribute("aria-current", "true");
+    var num = el("span", "trail-num", String(i + 1));
+    num.setAttribute("aria-hidden", "true");
+    var label = el("span", "trail-pos" + (isCurrent ? " current" : ""), p);
+    if (isCurrent) label.setAttribute("aria-current", "true");
+    label.setAttribute("data-pos", p);
+    li.appendChild(num);
+    li.appendChild(label);
+    if (isCurrent) li.appendChild(pawnSvg());
+    board.appendChild(li);
   });
+  els.progress.appendChild(board);
+  layoutTrail();
 }
 
 function paintTabs() {
@@ -465,6 +603,17 @@ if (els.switcher) {
 }
 if (els.reload) {
   els.reload.onclick = function () { window.location.reload(); };
+}
+
+var trailResizeTimer = null;
+window.addEventListener("resize", function () {
+  if (!trailBoard()) return;
+  if (trailResizeTimer) clearTimeout(trailResizeTimer);
+  trailResizeTimer = setTimeout(layoutTrail, 120);
+});
+if (document.fonts && document.fonts.ready && document.fonts.ready.then) {
+  document.fonts.ready.then(function () { if (trailBoard()) layoutTrail(); })
+    .catch(function () { /* the trail still lays out on the next resize */ });
 }
 
 window.addEventListener("popstate", function () {

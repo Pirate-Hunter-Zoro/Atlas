@@ -345,7 +345,8 @@ existing tree gets a `doc.json` written in place, so its ids hold.
   session's Story link), the cards, the answer box, the slate. **Slate** (`/s/<id>/slate`) is
   the full-page writing surface.
 - **Story** (`/story?subject=<id>`): a media subject's guide page in the house style: title and
-  medium badge, current position with its full trail, the six section tabs, an entry list
+  medium badge, current position with its full trail (a winding board-game path of numbered
+  spaces and connecting arrows, with a pawn on the current position), the six section tabs, an entry list
   searching titles and aliases, entry detail with revealing position and working cross-links,
   and a story-to-story switcher. It reads `GET /story.json?subject=<id>` (by subject id, never
   a path); `GET /stories.json` is the index for home's search. It draws all guide text as text,
