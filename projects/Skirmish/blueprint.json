@@ -1,0 +1,653 @@
+{
+  "components": [
+    {
+      "id": "rules-engine",
+      "name": "Rust rules engine and deterministic clash",
+      "kind": "rust-engine",
+      "summary": "The First clash path: one attacker, one target, a deterministic transition in Rust. Integer rules over ordered maps, an owned PRNG (SplitMix64 or PCG32), every roll reproducible from a seed, damage an integer function of the sheet stats, and invalid actions rejected unchanged.",
+      "status": "active"
+    },
+    {
+      "id": "axum-server",
+      "name": "axum server and WebSocket boundary",
+      "kind": "server",
+      "summary": "Versioned HTTP/JSON and WebSocket boundary holding one battle state. Validates every action before the rules engine resolves it, serves the Flutter web build, and pushes live events to joining devices; the client never decides an outcome.",
+      "status": "planned"
+    },
+    {
+      "id": "flutter-client",
+      "name": "Flutter client and stage",
+      "kind": "client",
+      "summary": "iPad-first Flutter/Dart client: battle stage, team builder, join by code or QR, reconnect after sleep, touch-first controls, both orientations, safe areas and accessibility. Flutter web in Safari is the first target; native iOS later.",
+      "status": "planned"
+    },
+    {
+      "id": "content-store",
+      "name": "SQLite content and history store",
+      "kind": "store",
+      "summary": "SQLite through rusqlite with its bundled C source. Declarative schema for characters, abilities, tags, synergies, leader skills and battle history; views and queries declare derived facts such as team stats, active synergies and team legality.",
+      "status": "planned"
+    },
+    {
+      "id": "warden",
+      "name": "Zig warden and content compiler",
+      "kind": "warden",
+      "summary": "Static Zig tool: backup, restore and check (SQLite online backup then PRAGMA integrity_check) work while the server is stopped or hung, and probe (GET /v1/health) is the only health check a shell-less image can run. The content compiler rejects missing references and emits one compact binary for server and client.",
+      "status": "planned"
+    },
+    {
+      "id": "lean-spec",
+      "name": "Lean 4 specification",
+      "kind": "spec",
+      "summary": "Lean 4 without Mathlib, Lake at the subject root with sources in spec/. A versioned JSON trace bridges to Rust and never re-implements the PRNG; lake exe oracle replays traces. State, bounds and termination properties. Lean starts after The sheet works in Rust.",
+      "status": "planned"
+    },
+    {
+      "id": "k8s-arena",
+      "name": "Kubernetes arena",
+      "kind": "k8s",
+      "summary": "Ships the arena: owner-written Containerfile and manifests, coach-written scripts/ship.sh. FROM scratch image with server, warden and web client for arm64 and amd64; StatefulSet with PVC, Service, readiness and liveness through warden probe. Local k3s in Lima or kind; no paid container desktop.",
+      "status": "planned"
+    },
+    {
+      "id": "art-pipeline",
+      "name": "Offline art pipeline",
+      "kind": "art",
+      "summary": "Hosted image model called offline with a token read from the environment and never committed. One prompt template and fixed seed per character, reference portrait plus idle, attack, hit and defeat frames, and a manifest mapping files to character ids. Never a runtime dependency.",
+      "status": "planned"
+    },
+    {
+      "id": "checks",
+      "name": "Checks and test harness",
+      "kind": "checks",
+      "summary": "scripts/check.sh runs cargo fmt --check, cargo clippy --locked -- -D warnings, cargo test --locked with golden-trace replay and SQL content queries, zig fmt --check and zig build test, flutter analyze and test, and lake build --wfail with the oracle. scripts/ship.sh holds cross-build, image manifest, cluster replay and restore drill.",
+      "status": "planned"
+    },
+    {
+      "id": "toolchain",
+      "name": "Toolchain",
+      "kind": "toolchain",
+      "summary": "Rust, Flutter and Dart, Zig, Lean 4, SQLite and the Kubernetes tools. Each installable tool arrives as a line in mise.toml or Brewfile in the lesson that introduces it; no preinstalled stack and no placeholder check.",
+      "status": "planned"
+    }
+  ],
+  "relations": [
+    {
+      "id": "server-authority",
+      "from": "axum-server",
+      "to": "rules-engine",
+      "label": "authoritative over",
+      "explanation": "The axum v1 server holds one battle state and validates every action. The Rust rules engine decides every outcome and a rejected action leaves state unchanged; the client never decides an outcome."
+    },
+    {
+      "id": "client-renders-events",
+      "from": "flutter-client",
+      "to": "axum-server",
+      "label": "renders live events from",
+      "explanation": "The Flutter client joins over the versioned HTTP/JSON and WebSocket boundary, renders the shared battle log and live events, caches content and battle state, and reconnects after the device sleeps."
+    },
+    {
+      "id": "engine-reads-store",
+      "from": "rules-engine",
+      "to": "content-store",
+      "label": "reads content from",
+      "explanation": "Rust reads declarative content and saves from the SQLite store through rusqlite with its bundled C source. SQL declares derived facts such as team stats, active synergies and team legality."
+    },
+    {
+      "id": "engine-uses-compiled",
+      "from": "rules-engine",
+      "to": "warden",
+      "label": "loads compiled content from",
+      "explanation": "The Zig content compiler emits one compact binary that the Rust server and Flutter client both load, so the rules data has one checked origin from the SQLite content store."
+    },
+    {
+      "id": "client-uses-compiled",
+      "from": "flutter-client",
+      "to": "warden",
+      "label": "loads compiled content from",
+      "explanation": "The Flutter client loads the same compact binary the content compiler emits for the Rust server, keeping presentation consistent with the authoritative rules data."
+    },
+    {
+      "id": "warden-backs-up-store",
+      "from": "warden",
+      "to": "content-store",
+      "label": "backs up and checks",
+      "explanation": "warden backup, restore and check use SQLite online backup and PRAGMA integrity_check while the server is stopped or hung, and warden probe checks health through GET /v1/health."
+    },
+    {
+      "id": "lean-proves-traces",
+      "from": "lean-spec",
+      "to": "rules-engine",
+      "label": "proves properties of",
+      "explanation": "Lean reads rolls from a versioned JSON trace, never re-implements the PRNG, and lake exe oracle replays Rust traces stopping at the first divergence. Properties include rejected action unchanged, bounds and every battle ends."
+    },
+    {
+      "id": "k8s-runs-server",
+      "from": "k8s-arena",
+      "to": "axum-server",
+      "label": "runs in cluster",
+      "explanation": "The FROM scratch image holds the server, warden and web client; a StatefulSet with a PersistentVolumeClaim and a Service runs the arena, with readiness and liveness through warden probe on a local k3s in Lima or kind."
+    },
+    {
+      "id": "art-feeds-client",
+      "from": "art-pipeline",
+      "to": "flutter-client",
+      "label": "feeds frames to",
+      "explanation": "Generated portraits and idle, attack, hit and defeat frames are reviewed and committed assets that the Flutter stage and battle animation rigs load with no network call at runtime."
+    },
+    {
+      "id": "checks-verifies-engine",
+      "from": "checks",
+      "to": "rules-engine",
+      "label": "verifies",
+      "explanation": "scripts/check.sh runs cargo fmt --check, cargo clippy --locked -- -D warnings and cargo test --locked with the golden-trace replay, alongside Zig, Flutter and Lean checks. The oracle plays traces through the rules engine."
+    },
+    {
+      "id": "checks-verifies-store",
+      "from": "checks",
+      "to": "content-store",
+      "label": "checks SQL queries",
+      "explanation": "The project check contract includes the SQL content queries in cargo test --locked, guarding the views and queries that declare derived facts in the content and history store."
+    },
+    {
+      "id": "toolchain-builds-engine",
+      "from": "toolchain",
+      "to": "rules-engine",
+      "label": "builds",
+      "explanation": "Rust and SQLite build the deterministic rules engine and server: BTreeMap, the owner PRNG, rusqlite with bundled C, axum v1 and proptest, pinned in mise.toml or Brewfile when introduced."
+    },
+    {
+      "id": "toolchain-builds-client",
+      "from": "toolchain",
+      "to": "flutter-client",
+      "label": "builds",
+      "explanation": "Flutter and Dart build the client; Flutter web in Safari on the iPad is the first target, checked by flutter analyze and flutter test where a pubspec sits."
+    },
+    {
+      "id": "toolchain-builds-warden",
+      "from": "toolchain",
+      "to": "warden",
+      "label": "builds",
+      "explanation": "Zig builds warden and the content compiler, with hand-declared SQLite externs and build.zig compiling the SQLite amalgamation; zig cc through cargo-zigbuild cross-builds the server to musl."
+    },
+    {
+      "id": "toolchain-builds-lean",
+      "from": "toolchain",
+      "to": "lean-spec",
+      "label": "builds",
+      "explanation": "Lean 4 with Lake builds the specification from spec/ and runs lake build --wfail plus lake exe oracle. Lean starts after The sheet works in Rust."
+    }
+  ],
+  "parts": [
+    {
+      "id": "engine-stats",
+      "component": "rules-engine",
+      "name": "Stats and derived values",
+      "kind": "rule",
+      "summary": "Health, attack, defence, speed, energy, ability cooldowns, tags and status effects. Explain which values are derived and which are stored, and why a status effect is a set rather than a counter.",
+      "status": "planned"
+    },
+    {
+      "id": "engine-turn-order",
+      "component": "rules-engine",
+      "name": "Turn order and tie-breaking",
+      "kind": "rule",
+      "summary": "Turn order comes from speed with explicit tie-breaking and stable ordering; heaps, arrays and queues earn the work. The owner can explain and reproduce the order.",
+      "status": "planned"
+    },
+    {
+      "id": "engine-actions",
+      "component": "rules-engine",
+      "name": "Actions and their effects",
+      "kind": "rule",
+      "summary": "First clash: one character, one attack, one target, a terminal result. The owner describes valid states and builds a deterministic transition, with invalid actions rejected and state unchanged.",
+      "status": "planned"
+    },
+    {
+      "id": "engine-rolls",
+      "component": "rules-engine",
+      "name": "Rolls and reproducible PRNG",
+      "kind": "rule",
+      "summary": "Every roll reproducible from a seed using an owner-written SplitMix64 or PCG32 checked against reference vectors. Damage is an integer function of the sheet stats; the same seed replays identically.",
+      "status": "planned"
+    },
+    {
+      "id": "engine-damage-probability",
+      "component": "rules-engine",
+      "name": "Damage probability and crit risk",
+      "kind": "analysis",
+      "summary": "Probability, expected value, combinatorics and simulation for damage and crit risk. Distinguish a calculated guarantee from an empirical estimate.",
+      "status": "planned"
+    },
+    {
+      "id": "engine-battle-log-analysis",
+      "component": "rules-engine",
+      "name": "Battle-log analysis",
+      "kind": "analysis",
+      "summary": "Prefix sums and range aggregates over stored battles when the history creates a measurable need. Benchmark before replacing a simple query.",
+      "status": "planned"
+    },
+    {
+      "id": "engine-synergies",
+      "component": "rules-engine",
+      "name": "Synergies and leader abilities",
+      "kind": "rule",
+      "summary": "A team has a leader whose leader ability is always on, and shared tags activate synergies. Dependency graphs, union-find tag grouping and topological ordering for effects that stack, expire or depend on one another.",
+      "status": "planned"
+    },
+    {
+      "id": "client-battle-stage",
+      "component": "flutter-client",
+      "name": "Battle stage",
+      "kind": "ui",
+      "summary": "Sprites on a stage, animation rigs driven by frame sets, hit sparks and damage numbers, a turn-order bar and a result screen. 60 frames per second on the iPad, tested on the real device in Safari.",
+      "status": "planned"
+    },
+    {
+      "id": "client-team-builder",
+      "component": "flutter-client",
+      "name": "Team builder",
+      "kind": "ui",
+      "summary": "Constrained selection over tags and sizes for any number against any number. Derive dynamic programming states and recurrences by hand and compare against exhaustive search on tiny cases.",
+      "status": "planned"
+    },
+    {
+      "id": "client-join-flow",
+      "component": "flutter-client",
+      "name": "Join flow",
+      "kind": "ui",
+      "summary": "One device hosts a battle and shows a join code; a second device joins from the browser by code or QR, with no account or internet required.",
+      "status": "planned"
+    },
+    {
+      "id": "client-reconnect",
+      "component": "flutter-client",
+      "name": "Reconnect and offline cache",
+      "kind": "net",
+      "summary": "The client caches its content and battle state and reconnects after the device sleeps; offline by default on the local network.",
+      "status": "planned"
+    },
+    {
+      "id": "client-accessibility",
+      "component": "flutter-client",
+      "name": "Accessibility and layout",
+      "kind": "ui",
+      "summary": "Touch-first fingertip controls, no hover-only state, both orientations and Split View, safe-area insets, VoiceOver labels, Dynamic Type, colour-blind-safe tokens and a high-contrast theme. Audio starts only inside a tap.",
+      "status": "planned"
+    },
+    {
+      "id": "server-http-api",
+      "component": "axum-server",
+      "name": "HTTP/JSON API",
+      "kind": "api",
+      "summary": "Versioned HTTP/JSON boundary for the minimal v1 server: hosts a battle, serves the Flutter web build, and shares the battle log with a joining device.",
+      "status": "planned"
+    },
+    {
+      "id": "server-websocket-events",
+      "component": "axum-server",
+      "name": "WebSocket live events",
+      "kind": "api",
+      "summary": "WebSocket for live events: the server holds one battle state, pushes accepted events to each connected client, and one device sees the same battle log as the host.",
+      "status": "planned"
+    },
+    {
+      "id": "server-action-validation",
+      "component": "axum-server",
+      "name": "Action validation",
+      "kind": "rule",
+      "summary": "The server validates every action and rejects an action it did not authorise; the client never decides an outcome and the rules engine resolves accepted actions.",
+      "status": "planned"
+    },
+    {
+      "id": "store-schema",
+      "component": "content-store",
+      "name": "Schema, views and queries",
+      "kind": "sql",
+      "summary": "SQLite schema for characters, abilities, tags, synergies, leader skills and battle history. Views and queries declare derived facts such as team total stats, active synergies and team legality; keys, joins, aggregates, transactions, migrations and query plans.",
+      "status": "planned"
+    },
+    {
+      "id": "store-history",
+      "component": "content-store",
+      "name": "Battle history",
+      "kind": "store",
+      "summary": "Stored battles and history, with prefix sums and range aggregates when a measurable need appears and a benchmark before replacing a simple query.",
+      "status": "planned"
+    },
+    {
+      "id": "store-export-restore",
+      "component": "content-store",
+      "name": "Export, restore and recovery",
+      "kind": "ops",
+      "summary": "An export the owner can inspect and restore, interrupted-save recovery, and reading a query plan when a query is slow.",
+      "status": "planned"
+    },
+    {
+      "id": "warden-backup",
+      "component": "warden",
+      "name": "Backup and restore",
+      "kind": "command",
+      "summary": "warden backup and restore use SQLite online backup so a save can be backed up and restored while the server is stopped or hung. Finish with a drill: delete the save, restore it, and battle on.",
+      "status": "planned"
+    },
+    {
+      "id": "warden-check",
+      "component": "warden",
+      "name": "Integrity check",
+      "kind": "command",
+      "summary": "warden check runs PRAGMA integrity_check against a save while the server is stopped or hung.",
+      "status": "planned"
+    },
+    {
+      "id": "warden-probe",
+      "component": "warden",
+      "name": "Health probe",
+      "kind": "command",
+      "summary": "warden probe issues GET /v1/health, the only health check an image with no shell can run; Kubernetes readiness and liveness use it.",
+      "status": "planned"
+    },
+    {
+      "id": "warden-compiler",
+      "component": "warden",
+      "name": "Content compiler",
+      "kind": "compiler",
+      "summary": "Reads the SQLite content store, rejects missing references and emits one compact binary both the Rust server and Flutter client load. Hand-declared SQLite externs, build.zig compiles the amalgamation at the rusqlite version.",
+      "status": "planned"
+    },
+    {
+      "id": "lean-trace-bridge",
+      "component": "lean-spec",
+      "name": "JSON trace bridge",
+      "kind": "bridge",
+      "summary": "Versioned JSON trace bridges Lean to Rust and never uses bindings. Lean reads the rolls from the trace and never re-implements the PRNG.",
+      "status": "planned"
+    },
+    {
+      "id": "lean-oracle-replay",
+      "component": "lean-spec",
+      "name": "Oracle replay judge",
+      "kind": "command",
+      "summary": "lake exe oracle replays traces from Rust and stops at the first divergence. The oracle runs over traces/*.jsonl in scripts/check.sh.",
+      "status": "planned"
+    },
+    {
+      "id": "lean-properties",
+      "component": "lean-spec",
+      "name": "Specification properties",
+      "kind": "proof",
+      "summary": "A rejected action leaves the state unchanged, health, energy and cooldowns stay in bounds, and every battle ends. Verified means lake build --wfail is green with no sorry.",
+      "status": "planned"
+    },
+    {
+      "id": "art-prompt",
+      "component": "art-pipeline",
+      "name": "Prompt template and fixed seed",
+      "kind": "asset",
+      "summary": "One prompt template and fixed seed per character. The hosted image model is called offline with a token read from the environment; the token never touches the repository.",
+      "status": "planned"
+    },
+    {
+      "id": "art-manifest",
+      "component": "art-pipeline",
+      "name": "Frame manifest",
+      "kind": "data",
+      "summary": "Manifest maps generated files to character ids. The coach reviews each output against the reference portrait before it is committed; rejected frames are regenerated with a changed prompt or seed.",
+      "status": "planned"
+    },
+    {
+      "id": "art-frames",
+      "component": "art-pipeline",
+      "name": "Portrait and animation frames",
+      "kind": "asset",
+      "summary": "Reference portrait plus idle, attack, hit and defeat animation frames, committed as assets in the repository and never a runtime dependency.",
+      "status": "planned"
+    },
+    {
+      "id": "checks-check-sh",
+      "component": "checks",
+      "name": "scripts/check.sh",
+      "kind": "script",
+      "summary": "Runs cargo fmt --check, cargo clippy --locked -- -D warnings, cargo test --locked with golden-trace replay and SQL content queries, zig fmt --check warden/, zig build test in warden/, flutter analyze and test where a pubspec sits, then lake build --wfail and the oracle over traces/*.jsonl.",
+      "status": "planned"
+    },
+    {
+      "id": "checks-ship-sh",
+      "component": "checks",
+      "name": "scripts/ship.sh",
+      "kind": "script",
+      "summary": "Holds the cross-build, image manifest, cluster replay and restore drill. Never in the board check because those steps need the cluster.",
+      "status": "planned"
+    },
+    {
+      "id": "tool-rust",
+      "component": "toolchain",
+      "name": "Rust",
+      "kind": "tool",
+      "summary": "Rust for the deterministic rules and authoritative server: BTreeMap, owner PRNG SplitMix64 or PCG32, rusqlite with bundled C, axum v1 and proptest.",
+      "status": "planned"
+    },
+    {
+      "id": "tool-flutter",
+      "component": "toolchain",
+      "name": "Flutter and Dart",
+      "kind": "tool",
+      "summary": "Flutter and Dart client teaching classes, composition, state, input, accessibility and layout. Flutter web in Safari on the iPad first; native iOS when a device target is chosen.",
+      "status": "planned"
+    },
+    {
+      "id": "tool-zig",
+      "component": "toolchain",
+      "name": "Zig",
+      "kind": "tool",
+      "summary": "Zig for warden, the content compiler and the cross toolchain: hand-written SQLite externs because Zig 0.17 removed @cImport, build.zig compiles the amalgamation, and zig cc through cargo-zigbuild cross-builds the server.",
+      "status": "planned"
+    },
+    {
+      "id": "tool-lean",
+      "component": "toolchain",
+      "name": "Lean 4",
+      "kind": "tool",
+      "summary": "Lean 4 without Mathlib: Lake at the subject root, sources in spec/, lake build --wfail with no sorry, and lake exe oracle. Arrives after The sheet works in Rust.",
+      "status": "planned"
+    },
+    {
+      "id": "tool-sqlite",
+      "component": "toolchain",
+      "name": "SQLite and SQL",
+      "kind": "tool",
+      "summary": "SQLite declarative content and history store through rusqlite with bundled C. Views and queries declare derived facts; a server database is selected only when a quest needs transactions or concurrent access.",
+      "status": "planned"
+    }
+  ],
+  "part_relations": [
+    {
+      "id": "pr-actions-rolls",
+      "from": "engine-actions",
+      "to": "engine-rolls",
+      "label": "draws reproducible rolls from",
+      "explanation": "Actions resolve with rolls reproducible from a seed; damage is an integer function of the sheet stats, and the same seed replays identically."
+    },
+    {
+      "id": "pr-rolls-stats",
+      "from": "engine-rolls",
+      "to": "engine-stats",
+      "label": "computes damage from",
+      "explanation": "Damage is an integer function of the stats on the sheet; crit risk is analysed by damage probability."
+    },
+    {
+      "id": "pr-turn-order-actions",
+      "from": "engine-turn-order",
+      "to": "engine-actions",
+      "label": "orders",
+      "explanation": "Turn order comes from speed with explicit tie-breaking and decides whose action runs next."
+    },
+    {
+      "id": "pr-probability-rolls",
+      "from": "engine-damage-probability",
+      "to": "engine-rolls",
+      "label": "analyses",
+      "explanation": "Damage and crit probability analyse the same rolls and sheet stats the deterministic transition uses."
+    },
+    {
+      "id": "pr-synergies-stats",
+      "from": "engine-synergies",
+      "to": "engine-stats",
+      "label": "modifies",
+      "explanation": "Leader abilities and shared-tag synergies alter the stats a character brings into a turn."
+    },
+    {
+      "id": "pr-join-stage",
+      "from": "client-join-flow",
+      "to": "client-battle-stage",
+      "label": "hands off to",
+      "explanation": "After joining by code or QR, the client renders the shared battle log and live events on the battle stage."
+    },
+    {
+      "id": "pr-stage-reconnect",
+      "from": "client-battle-stage",
+      "to": "client-reconnect",
+      "label": "resumes through",
+      "explanation": "After the device sleeps, reconnect restores the cached content and battle state so the stage continues from the server state."
+    },
+    {
+      "id": "pr-builder-stage",
+      "from": "client-team-builder",
+      "to": "client-battle-stage",
+      "label": "selects the team for",
+      "explanation": "The team builder constrains selection over tags and sizes before the battle stage begins."
+    },
+    {
+      "id": "pr-accessibility-stage",
+      "from": "client-accessibility",
+      "to": "client-battle-stage",
+      "label": "applies to",
+      "explanation": "Touch targets, orientation and safe areas, VoiceOver, Dynamic Type and colour-blind-safe tokens govern the stage and the other screens."
+    },
+    {
+      "id": "pr-http-validation",
+      "from": "server-http-api",
+      "to": "server-action-validation",
+      "label": "submits actions to",
+      "explanation": "The HTTP/JSON boundary hands every incoming action to server-side validation before the rules engine resolves it."
+    },
+    {
+      "id": "pr-validation-events",
+      "from": "server-action-validation",
+      "to": "server-websocket-events",
+      "label": "publishes accepted events to",
+      "explanation": "Accepted actions produce authoritative live events broadcast over the WebSocket boundary to every connected device."
+    },
+    {
+      "id": "pr-events-api",
+      "from": "server-websocket-events",
+      "to": "server-http-api",
+      "label": "updates state behind",
+      "explanation": "The WebSocket live events carry state changes behind the versioned HTTP/JSON boundary that serves the battle log and the web build."
+    },
+    {
+      "id": "pr-schema-history",
+      "from": "store-schema",
+      "to": "store-history",
+      "label": "declares",
+      "explanation": "The schema defines characters, abilities, tags, synergies, leader skills and battle history, with views and queries declaring derived facts."
+    },
+    {
+      "id": "pr-export-schema",
+      "from": "store-export-restore",
+      "to": "store-schema",
+      "label": "exports and restores",
+      "explanation": "Export, restore and interrupted-save recovery protect the content and history store written through rusqlite."
+    },
+    {
+      "id": "pr-history-analysis",
+      "from": "store-history",
+      "to": "store-schema",
+      "label": "queried through",
+      "explanation": "Battle history is stored in the schema and analysed by queries and range aggregates when the history creates a measurable need."
+    },
+    {
+      "id": "pr-backup-check",
+      "from": "warden-backup",
+      "to": "warden-check",
+      "label": "pairs with",
+      "explanation": "Backup and restore use SQLite online backup and check verifies with PRAGMA integrity_check; both work while the server is stopped or hung."
+    },
+    {
+      "id": "pr-compiler-probe",
+      "from": "warden-compiler",
+      "to": "warden-probe",
+      "label": "ships beside",
+      "explanation": "warden and the content compiler are static Zig tools the arena depends on; probe checks a running server health while the compiler prepares checked content."
+    },
+    {
+      "id": "pr-trace-oracle",
+      "from": "lean-trace-bridge",
+      "to": "lean-oracle-replay",
+      "label": "feeds traces to",
+      "explanation": "The versioned JSON trace carries rolls and steps from Rust; lake exe oracle replays it and stops at the first divergence."
+    },
+    {
+      "id": "pr-oracle-properties",
+      "from": "lean-oracle-replay",
+      "to": "lean-properties",
+      "label": "checks",
+      "explanation": "The replay judge runs the trace against the pure Lean step function and the stated properties, where a rejected action leaves the state unchanged."
+    },
+    {
+      "id": "pr-prompt-frames",
+      "from": "art-prompt",
+      "to": "art-frames",
+      "label": "generates",
+      "explanation": "One prompt template and fixed seed per character drive the reference portrait and the idle, attack, hit and defeat frames."
+    },
+    {
+      "id": "pr-frames-manifest",
+      "from": "art-frames",
+      "to": "art-manifest",
+      "label": "recorded in",
+      "explanation": "Agreed reviewed files are recorded in the manifest mapping generated files to character ids."
+    },
+    {
+      "id": "pr-ship-check",
+      "from": "checks-ship-sh",
+      "to": "checks-check-sh",
+      "label": "stays separate from",
+      "explanation": "The board check runs the routine Rust, Zig, Flutter, Lean and SQL checks; scripts/ship.sh alone holds the cluster-dependent cross-build, image manifest, cluster replay and restore drill."
+    },
+    {
+      "id": "pr-rust-sqlite",
+      "from": "tool-rust",
+      "to": "tool-sqlite",
+      "label": "saves through",
+      "explanation": "Rust saves and content go through rusqlite with its bundled C source; SQL declares content and answers questions about it."
+    },
+    {
+      "id": "pr-zig-rust",
+      "from": "tool-zig",
+      "to": "tool-rust",
+      "label": "cross-compiles",
+      "explanation": "zig cc through cargo-zigbuild cross-compiles the Rust server and its SQLite C to static aarch64 and x86_64 musl binaries."
+    },
+    {
+      "id": "pr-zig-sqlite",
+      "from": "tool-zig",
+      "to": "tool-sqlite",
+      "label": "compiles the amalgamation for",
+      "explanation": "build.zig compiles the SQLite amalgamation at the version rusqlite bundles, with SQLite externs declared by hand."
+    },
+    {
+      "id": "pr-lean-rust",
+      "from": "tool-lean",
+      "to": "tool-rust",
+      "label": "specifies traces from",
+      "explanation": "The Lean 4 specification reads a versioned JSON trace produced by Rust and never uses bindings or re-implements the PRNG."
+    }
+  ],
+  "progress": [],
+  "next": {
+    "component": "rules-engine",
+    "text": "Begin by asking about Rust experience and the first character and attack the owner wants in the clash on a phone-sized screen; agree one tiny encounter before any tool installation or code."
+  },
+  "current": "rules-engine"
+}
