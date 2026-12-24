@@ -64,6 +64,15 @@ The assistant runs these. The student never does.
                                        <id> --title <text>; update <section>
                                        <id>; list prints it. `board guide
                                        --help` has every flag
+    board map list|add-book|update-book|add-chapter|update-chapter
+              add-bullet|add-character|update-character|add-connection <subject> ...
+                                       a media subject's Story map: books,
+                                       chapters, bullets, characters and
+                                       connections, all inside the spoiler
+                                       boundary. `board map --help` has every
+                                       flag. A later connection explanation is
+                                       added as a new connection record with a
+                                       new id
     board blueprint add|update|list <project> ...
                                        a project subject's tracked blueprint:
                                        components, relations, parts, progress,
@@ -886,6 +895,316 @@ def cmd_guide(live, args):
         return 0
     except (sessions.Refused, media.Refused, subjects.Refused, ValueError) as exc:
         print("board guide: %s" % exc, file=sys.stderr)
+        return 1
+
+
+# Flags of `board map`, each taking one value; plus the switches.
+_MAP_FLAGS = ("--title", "--revealed", "--book", "--text", "--name",
+              "--aliases", "--chapter", "--between", "--explanation")
+_MAP_SWITCHES = ("--future", "--json")
+_MAP_SUBS = {
+    "list": ("--json",),
+    "add-book": ("--title", "--revealed", "--future"),
+    "update-book": ("--title", "--revealed"),
+    "add-chapter": ("--book", "--title", "--revealed"),
+    "update-chapter": ("--title", "--revealed"),
+    "add-bullet": ("--text", "--revealed"),
+    "add-character": ("--name", "--chapter", "--aliases", "--revealed"),
+    "update-character": ("--name", "--aliases", "--revealed"),
+    "add-connection": ("--between", "--explanation", "--chapter",
+                       "--revealed"),
+}
+
+
+def _map_list_flag(values):
+    """`--aliases` / `--between` values (each comma-separated, or repeated) as
+    a clean list of strings."""
+    out = []
+    for value in values:
+        for part in str(value).split(","):
+            part = part.strip()
+            if part:
+                out.append(part)
+    return out
+
+
+def _map_parse(rest):
+    """`(positionals, opts)` for flags anywhere after the subject, or
+    `(None, error message)`."""
+    positionals, opts = [], {}
+    i = 0
+    while i < len(rest):
+        word = rest[i]
+        if word in _MAP_SWITCHES:
+            opts[word] = True
+            i += 1
+        elif word in _MAP_FLAGS:
+            if i + 1 >= len(rest):
+                return None, "%s needs a value" % word
+            opts.setdefault(word, []).append(rest[i + 1])
+            i += 2
+        elif word.startswith("--"):
+            return None, "unknown option %s" % word
+        else:
+            positionals.append(word)
+            i += 1
+    return (positionals, opts), None
+
+
+def _map_bad_opts(sub, opts):
+    allowed = _MAP_SUBS[sub]
+    for key in opts:
+        if key not in allowed:
+            return "unknown option %s" % key
+    return ""
+
+
+def cmd_map(live, args):
+    """A media subject's Story map: books, chapters, bullets, characters,
+    connections -- all inside the spoiler boundary.
+
+        board map list <subject> [--json]
+        board map add-book <subject> <id> --title <text>
+                            [--revealed <position>] [--future]
+        board map update-book <subject> <id>
+                            [--title <text>] [--revealed <position>]
+        board map add-chapter <subject> <id> --book <book-id>
+                            --title <text> [--revealed <position>]
+        board map update-chapter <subject> <id>
+                            [--title <text>] [--revealed <position>]
+        board map add-bullet <subject> <chapter-id> --text <text>
+                            [--revealed <position>]
+        board map add-character <subject> <id> --name <text>
+                            --chapter <chapter-id> [--aliases a,b]
+                            [--revealed <position>]
+        board map update-character <subject> <id> [--name <text>]
+                            [--aliases a,b] [--revealed <position>]
+        board map add-connection <subject> <id> --between <char1>,<char2>
+                            --explanation <text> --chapter <chapter-id>
+                            [--revealed <position>]
+
+    <subject> resolves through discovery (media/<Name>, or its slug) and must
+    be a media subject. All ids match [a-z0-9][a-z0-9-]* and are unique across
+    books, chapters, characters and connections. A future book (--future) has
+    revealed_at null and no chapters. --revealed names a recorded progress
+    position, never after current; omit it to use the current position.
+    --between takes exactly two character ids, comma-separated or the flag
+    repeated; --aliases is comma-separated and/or repeated.
+
+    These are the only writers of map.json. A later connection explanation is
+    added as a new connection record with a new id, never by editing the old
+    one. `list --json` prints the filtered map store.
+    """
+    from tutorboard import media
+    try:
+        _sid, base, rest = _session_flag(args, "board map")
+        if not rest or rest[0] not in _MAP_SUBS:
+            print("usage: board map %s <subject> ... (`board map --help`)"
+                  % "|".join(sorted(_MAP_SUBS)), file=sys.stderr)
+            return 2
+        sub, rest = rest[0], rest[1:]
+        if not rest:
+            print("usage: board map %s <subject> ... (`board map --help`)"
+                  % sub, file=sys.stderr)
+            return 2
+        subject, rest = rest[0], rest[1:]
+        found, code = _media_subject(subject, "board map", base)
+        if not found:
+            return code
+        root = found["root"]
+        parsed, why = _map_parse(rest)
+        if why:
+            print("board map %s: %s" % (sub, why), file=sys.stderr)
+            return 2
+        positionals, opts = parsed
+        bad = _map_bad_opts(sub, opts)
+        if bad:
+            print("board map %s: %s" % (sub, bad), file=sys.stderr)
+            return 2
+
+        def usage(want):
+            print("usage: board map %s: %s" % (sub, want), file=sys.stderr)
+            return 2
+
+        if sub == "list":
+            if positionals:
+                return usage("unexpected %s" % " ".join(positionals))
+            if "--json" in opts:
+                print(json.dumps(media.read_map(root), indent=2,
+                                 ensure_ascii=False))
+                return 0
+            view = media.map_view(root)
+            for b in view["books"]:
+                n = len(b["chapters"])
+                print("%s — %s (%s, %d chapter%s) revealed at %s"
+                      % (b["id"], b["title"], b["state"], n,
+                         "" if n == 1 else "s",
+                         b["revealed_at"] if b["revealed_at"] is not None
+                         else "—"))
+                for ch in b["chapters"]:
+                    print("  %s — %s (revealed at %s)"
+                          % (ch["id"], ch["title"], ch["revealed_at"]))
+                    for bullet in ch["summary"]:
+                        print("    - %s (revealed at %s)"
+                              % (bullet["text"], bullet["revealed_at"]))
+            store = media.read_map(root)
+            print("characters: %d, connections: %d"
+                  % (len(store["characters"]), len(store["connections"])))
+            names = {c["id"]: c["name"] for c in store["characters"]}
+            if store["characters"]:
+                print("characters:")
+                for c in store["characters"]:
+                    aliases = ", ".join(c["aliases"]) if c["aliases"] else "—"
+                    print("  %s — %s (aliases: %s; first known at %s; "
+                          "chapter %s)"
+                          % (c["id"], c["name"], aliases, c["first_known"],
+                             c["chapter"]))
+            if store["connections"]:
+                print("connections:")
+                for c in store["connections"]:
+                    a, b = c["between"]
+                    print("  %s — %s (%s) <-> %s (%s): %s (first known at %s; "
+                          "chapter %s)"
+                          % (c["id"], a, names.get(a, a), b, names.get(b, b),
+                             c["explanation"], c["first_known"], c["chapter"]))
+            return 0
+
+        if sub in ("add-bullet",):
+            if len(positionals) != 1:
+                return usage("<subject> <chapter-id> --text <text> "
+                             "[--revealed <position>]")
+            if "--text" not in opts:
+                print("board map add-bullet: --text is required",
+                      file=sys.stderr)
+                return 2
+            got = media.add_bullet(
+                root, positionals[0], opts["--text"][-1],
+                revealed_at=(opts["--revealed"][-1]
+                             if "--revealed" in opts else None))
+            print("added bullet to %s (revealed at %s)"
+                  % (positionals[0], got["revealed_at"]))
+            return 0
+
+        if len(positionals) != 1:
+            return usage("<subject> <id> ... (`board map --help`)")
+        ident = positionals[0]
+
+        if sub == "add-book":
+            if "--title" not in opts:
+                print("board map add-book: --title is required",
+                      file=sys.stderr)
+                return 2
+            got = media.add_book(
+                root, ident, opts["--title"][-1],
+                revealed_at=(opts["--revealed"][-1]
+                             if "--revealed" in opts else None),
+                future=("--future" in opts))
+            print("added book %s — %s (%s)"
+                  % (got["id"], got["title"],
+                     "future" if got["revealed_at"] is None
+                     else "revealed at %s" % got["revealed_at"]))
+            return 0
+
+        if sub == "update-book":
+            changes = {}
+            if "--title" in opts:
+                changes["title"] = opts["--title"][-1]
+            if "--revealed" in opts:
+                changes["revealed_at"] = opts["--revealed"][-1]
+            if not changes:
+                print("board map update-book: name a field to change "
+                      "(--title, --revealed)", file=sys.stderr)
+                return 2
+            got = media.update_book(root, ident, **changes)
+            print("updated book %s — %s (revealed at %s)"
+                  % (got["id"], got["title"], got["revealed_at"]))
+            return 0
+
+        if sub == "add-chapter":
+            for flag in ("--book", "--title"):
+                if flag not in opts:
+                    print("board map add-chapter: %s is required" % flag,
+                          file=sys.stderr)
+                    return 2
+            got = media.add_chapter(
+                root, ident, opts["--book"][-1], opts["--title"][-1],
+                revealed_at=(opts["--revealed"][-1]
+                             if "--revealed" in opts else None))
+            print("added chapter %s under %s — %s (revealed at %s)"
+                  % (got["id"], got["book"], got["title"],
+                     got["revealed_at"]))
+            return 0
+
+        if sub == "update-chapter":
+            changes = {}
+            if "--title" in opts:
+                changes["title"] = opts["--title"][-1]
+            if "--revealed" in opts:
+                changes["revealed_at"] = opts["--revealed"][-1]
+            if not changes:
+                print("board map update-chapter: name a field to change "
+                      "(--title, --revealed)", file=sys.stderr)
+                return 2
+            got = media.update_chapter(root, ident, **changes)
+            print("updated chapter %s — %s (revealed at %s)"
+                  % (got["id"], got["title"], got["revealed_at"]))
+            return 0
+
+        if sub == "add-character":
+            for flag in ("--name", "--chapter"):
+                if flag not in opts:
+                    print("board map add-character: %s is required" % flag,
+                          file=sys.stderr)
+                    return 2
+            got = media.add_character(
+                root, ident, opts["--name"][-1],
+                aliases=(_map_list_flag(opts["--aliases"])
+                         if "--aliases" in opts else ()),
+                chapter=opts["--chapter"][-1],
+                revealed_at=(opts["--revealed"][-1]
+                             if "--revealed" in opts else None))
+            print("added character %s — %s in %s (first known %s)"
+                  % (got["id"], got["name"], got["chapter"],
+                     got["first_known"]))
+            return 0
+
+        if sub == "update-character":
+            changes = {}
+            if "--name" in opts:
+                changes["name"] = opts["--name"][-1]
+            if "--aliases" in opts:
+                changes["aliases"] = _map_list_flag(opts["--aliases"])
+            if "--revealed" in opts:
+                changes["revealed_at"] = opts["--revealed"][-1]
+            if not changes:
+                print("board map update-character: name a field to change "
+                      "(--name, --aliases, --revealed)", file=sys.stderr)
+                return 2
+            got = media.update_character(root, ident, **changes)
+            print("updated character %s — %s (first known %s)"
+                  % (got["id"], got["name"], got["first_known"]))
+            return 0
+
+        if sub == "add-connection":
+            for flag in ("--between", "--explanation", "--chapter"):
+                if flag not in opts:
+                    print("board map add-connection: %s is required" % flag,
+                          file=sys.stderr)
+                    return 2
+            got = media.add_connection(
+                root, ident, _map_list_flag(opts["--between"]),
+                opts["--explanation"][-1],
+                chapter=opts["--chapter"][-1],
+                revealed_at=(opts["--revealed"][-1]
+                             if "--revealed" in opts else None))
+            print("added connection %s between %s and %s in %s (first known %s)"
+                  % (got["id"], got["between"][0], got["between"][1],
+                     got["chapter"], got["first_known"]))
+            return 0
+
+        return usage("<subject> <id> ... (`board map --help`)")
+    except (sessions.Refused, media.Refused, subjects.Refused, ValueError) as exc:
+        print("board map: %s" % exc, file=sys.stderr)
         return 1
 
 
@@ -2934,6 +3253,7 @@ COMMANDS = {
     "session": cmd_session, "bind": cmd_bind, "file": cmd_file,
     "open": cmd_open, "tools": cmd_tools,
     "progress": cmd_progress, "guide": cmd_guide,
+    "map": cmd_map,
     "blueprint": cmd_blueprint,
 }
 
@@ -2951,7 +3271,7 @@ GONE = {
 # Commands about a path they are given: no `live/` is made for them.
 NO_LIVE = ("textbook", "build", "session", "bind", "file", "open", "code",
            "pull", "cost", "doctor", "vpn", "egress", "limit", "hear", "tools",
-           "progress", "guide", "blueprint")
+           "progress", "guide", "map", "blueprint")
 # Commands that touch only the subject: outside a session they run on a
 # sessionless Repo.
 SUBJECT_ONLY = ("check", "init", "see", "memo")

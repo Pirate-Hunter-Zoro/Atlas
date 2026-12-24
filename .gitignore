@@ -142,6 +142,7 @@ keys.env
 /projects/*/live/
 /media/*/live/
 
-# A media subject's guide.json and progress.json are tracked content (the
-# Story store and the owner's declared positions); its materials stay ignored
-# by the **/materials/ rule above, and it carries no built PDFs.
+# A media subject's guide.json, progress.json and map.json are tracked content
+# (the Story store, the owner's declared positions and the Story map); its
+# materials stay ignored by the **/materials/ rule above, its transient live/
+# build status stays ignored above, and it carries no built PDFs.

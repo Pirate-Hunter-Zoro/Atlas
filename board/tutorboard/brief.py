@@ -185,9 +185,9 @@ def _kind(repo, st=None):
 
 def media_sense(repo, st):
     """A media subject's brief: kind, medium, the ordered positions and the
-    current one, and the guide's path and read command. Every value is read
-    live from the working tree (never from git), so an advance just recorded
-    shows at once."""
+    current one, and the guide's and map's paths and read commands. Every
+    value is read live from the working tree (never from git), so an advance
+    just recorded shows at once."""
     from . import media                                       # local: light
     root = repo.root
     base = getattr(repo, "atlas", None)
@@ -214,6 +214,10 @@ def media_sense(repo, st):
         guide_note = "unreadable: %s" % exc
     if not guide_note:
         guide_note = "%d entr%s" % (count, "y" if count == 1 else "ies")
+    try:
+        book_count = len(media.read_map(root)["books"])
+    except Exception:                                        # noqa: BLE001
+        book_count = 0
     out = ["", "--- the media companion: kind media ---", "kind: media",
            "medium: %s" % medium,
            "positions: %s" % (" -> ".join(positions) if positions
@@ -225,6 +229,10 @@ def media_sense(repo, st):
                % (subject, guide_note))
     out.append("read the guide before answering: `board guide list %s`"
                % subject)
+    out.append("map: %s/map.json (%d book%s; read live from the working tree) "
+               "-- read it with `board map list %s`"
+               % (subject, book_count, "" if book_count == 1 else "s",
+                  subject))
     out.append("method: %s -- the companion method for media"
                % COMPANION_METHOD)
     return "\n".join(out)

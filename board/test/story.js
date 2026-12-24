@@ -118,13 +118,22 @@ function mount(query, payload) {
   w.asked = [];
   w.Element.prototype.scrollIntoView = function () {};
   const answer = payload || PAYLOAD;
+  const EMPTY_MAP = {
+    ok: true,
+    subject: { id: SUBJECT, name: 'Story Manga', slug: 'Story-Manga',
+               medium: 'manga', positions: ['ch 1', 'ch 2'], current: 'ch 2' },
+    books: []
+  };
   w.fetch = (u) => {
     const want = String(u);
     w.asked.push(want);
     let got;
     if (want === '/subjects.json') got = SWITCHER;
     else if (want.indexOf('/story.json?subject=') === 0) got = answer;
-    else got = new Error('unexpected fetch ' + want);
+    else if (want.indexOf('/map.json?subject=') === 0) got = EMPTY_MAP;
+    else if (want.indexOf('/map/build.json?subject=') === 0) {
+      got = { ok: true, build: { state: 'idle' } };
+    } else got = new Error('unexpected fetch ' + want);
     if (got instanceof Error) return Promise.reject(got);
     return Promise.resolve({ status: 200, json: () => Promise.resolve(JSON.parse(JSON.stringify(got))) });
   };
@@ -367,27 +376,24 @@ const tabFor = (d, sec) => Array.from(d.querySelectorAll('#story-tabs button'))
     w.close();
   }
 
-  // 8. The real media/Dorohedoro-Manga subject and its empty Story payload:
-  //    the page shows its title, medium badge and both empty states.
+  // 8. A disposable empty-guide fixture: the page shows its title, medium
+  //    badge, both empty guide states and the empty-map state.
   {
-    const realRoot = path.join(__dirname, '..', '..', 'media', 'Dorohedoro-Manga');
-    const realCfg = JSON.parse(fs.readFileSync(path.join(realRoot, 'tutorboard.json'), 'utf8'));
     const empty = {
       ok: true,
       subject: {
-        id: 'media/Dorohedoro-Manga', name: realCfg.name, slug: realCfg.name,
-        medium: realCfg.medium, positions: [], current: ''
+        id: 'media/Story-Empty', name: 'Story-Empty', slug: 'Story-Empty',
+        medium: 'manga', positions: [], current: ''
       },
       sections: SECTIONS,
       guide: { sections: Object.fromEntries(SECTIONS.map((sec) => [sec, []])) },
       entries: []
     };
-    const w = mount('?subject=media%2FDorohedoro-Manga', empty);
+    const w = mount('?subject=media%2FStory-Empty', empty);
     const d = w.document;
     await sleep(40);
-    check('the real media/Dorohedoro-Manga subject opens with its medium badge',
-          realCfg.medium === 'manga'
-          && d.getElementById('story-title').textContent === 'Dorohedoro-Manga'
+    check('an empty media subject opens with its medium badge',
+          d.getElementById('story-title').textContent === 'Story-Empty'
           && d.getElementById('story-medium').textContent === 'manga'
           && !d.getElementById('story-medium').hidden);
     check('an empty guide shows the no-position and no-entries states',
@@ -398,6 +404,13 @@ const tabFor = (d, sec) => Array.from(d.querySelectorAll('#story-tabs button'))
           && !d.getElementById('story-list-none').hidden
           && d.getElementById('story-list-none').textContent === 'No entries yet.'
           && d.getElementById('story-entry').hidden);
+    check('the map surface is the first section and shows its empty state with the widget',
+          d.querySelectorAll('main > section')[0].id === 'story-map-section'
+          && !d.getElementById('map-none').hidden
+          && /No map yet/.test(d.getElementById('map-none').textContent)
+          && !!d.getElementById('map-input-book')
+          && !!d.getElementById('map-input-event')
+          && !!d.getElementById('map-progress-form'));
     w.close();
   }
 

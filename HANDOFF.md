@@ -185,11 +185,21 @@ These are built but not yet used for real. Strike each one after an evening on t
   - The ink clipboard across pages: copy on the board, then in annotate, then paste on the
     board, and the annotate ink pastes. Then the reverse.
 - **Media:** "+ new" makes a media subject with its medium chosen, and a session binds to
-  it. Saying "I'm on ch 2" records the position and the turn answers only inside it. Home's
-  Media row opens a Story page that looks right beside home and the library, and every
-  section, entry and cross-link is comfortable to reach with a finger. An advance brings
-  the guide forward, home search finds an entry by name, and a second medium of the same
-  story stays separate.
+  it. Saying "I'm on ch 2" records the position and the turn answers only inside it. An
+  advance brings the guide forward, home search finds an entry by name, and a second medium
+  of the same story stays separate.
+  - Opening the Story map from home's Media row and from a media session header lands on
+    the map in the house style.
+  - The outer book path shows finished, current and future states, and the inner chapter
+    path shows a finished book's chapters and the current book only to the revealed point,
+    including partway into a chapter.
+  - The chapter graph, connection explanation on tap, character connection highlight and
+    bullet summary are readable by finger.
+  - The ask bubble is finger-sized, stays inside the tapped chapter even ahead of the
+    owner's current position, refuses ahead, and reopens empty after closing.
+  - The progress widget is present and usable with a book and the most recent event and no
+    chapter number, showing building, failure and retry states.
+  - The existing guide, entry search, cross-links and progress remain intact.
 - **A textbook:** "+ new course" with a PDF ends in a `[textbook]` card, with the readings and
   chapter notes on disk and `chapters.tsv` committed. The library shows the book's line, or
   "Add the textbook".
@@ -217,114 +227,6 @@ These are built but not yet used for real. Strike each one after an evening on t
   - A card reads aloud from its speak button, and a `say` phrase plays on its own button.
   - A take on the speak tab shows "heard: ..." within about 5 s.
   - `board doctor --dry` names a working local TTS and STT.
-
-## Items
-
-1. **The Story map: books, chapters, character graph, chapter summary, transient ask bubble
-   and progress widget.**
-   - Re-inventory against the tree first, by name: the media store and methods
-     (`board/tutorboard/media.py`, `board/bin/board` `progress`/`guide`, `brief.py`,
-     `sense.py`, `board/COMPANION.md`), the Story payload and page (`server/routes/story.py`,
-     `server/handler.py`, `server/hub.py`, `server/routes/pages.py`, `board/web/story.*`,
-     `sw.js`), home's Media list/search (`board/web/home.*`), the media session header and
-     board (`board/web/board.*`), the tracked/audit rules, the suite (`board/test/media.py`,
-     `media_server.py`, `story.js`, `home.js`, `picker.js`, `link.js`, `offline.js`) and the
-     docs (`README.md`, `board/README.md`, `board/TEACHING.md`, `board/COMPANION.md`). Line
-     names are where things were, not where they must go.
-   - **The map surface.** For a media subject the map is the primary surface, not the
-     math-style lesson board: opening the subject from home's Media row, the story link, or
-     a media-bound session lands on the Story map. Build it in the board's visual language
-     (same typeface, colours, spacing, touch targets and safe areas as home and the library),
-     finger-first for the iPad. The outer path shows every book in the series as spaces on a
-     board-game path, distinguishing finished, current and future books; future books show
-     no inner detail. Tapping a finished or current book opens its inner path of chapters as
-     spaces. A finished book has all its chapters; the current book shows chapters only up
-     to the revealed point, and a chapter still being read shows only what is known up to
-     that point (the rest of that chapter appears on the next advance). Tapping a chapter
-     opens the chapter view. The existing guide sections, entry search, cross-links and
-     position trail stay reachable and keep working.
-   - **Per-chapter character graph.** The chapter view shows a character graph of the
-     characters known by that chapter and the connections between them that matter as of
-     that point. No character introduced later and no connection that only becomes
-     important later appears. Tapping a connection opens a clear explanation of why those
-     two characters are connected as of that chapter, with no later reveal. Tapping a
-     character may highlight its connections. Lay it out so nodes, edges and labels are
-     readable by finger on the iPad (scroll/pan/zoom or a fitted deterministic layout).
-     Render every character name, alias, edge label and explanation as text, never raw HTML.
-   - **Chapter summary.** Beside or under the graph, show a visually appealing bullet-point
-     summary of what happened in that chapter, only up to the chapter's revealed point.
-   - **Transient ask bubble.** In the chapter view, a small floating chat bubble opens a
-     compact chat for plot questions about that chapter. Every question and answer is
-     scoped to what is known as of that chapter (not later chapters or books, even when the
-     owner's current position is further ahead), and any web search is allowed only inside
-     that scoped boundary as `COMPANION.md` states; the spoiler refusal shape still holds.
-     The chat is ephemeral: it may keep context while open, but closing it discards the
-     conversation at once. Nothing is written to disk: no session card, turn, transcript,
-     guide or map entry, `TUTOR.md`, session memory, commit or chat log, and the server must
-     not persist bodies; reopening starts empty. It uses the one AI rule (DeepSeek through
-     OpenCode; `agents/oneshot.py` if a non-turn call is needed, never a new provider). It
-     is not a lesson card like a math session; it must not wake a normal card turn or change
-     the session's mode or history.
-   - **Map store and commands.** The map is a tracked structured store in the subject:
-     books in order, chapters within each book (titles/order and progression point),
-     chapter summary bullets, characters (id, name/aliases, first known point), and
-     connections (character ids, the as-of explanation, first known point). It is shaped
-     for the Story map and avoids duplicating facts across chapters where a single
-     as-of point can express them. Add `board map ...` commands (add/update/list as fit)
-     as its only writers, listed by `board help` and checked by `truthful.py`; they refuse
-     any book, chapter, character, connection, explanation or bullet beyond the current
-     boundary, unknown or unresolved ids/links, duplicate ids, malformed input, and any
-     edit that drops earlier progress. Only map data up to the current point exists on
-     disk; reads filter defensively. End commits the map with the guide, progress and
-     `TUTOR.md` and pushes. `COMPANION.md` and `TEACHING.md` are updated to tell the tutor
-     how to build and advance the map inside the boundary, using web search only inside it.
-   - **Progress widget and automatic map generation.** On the map surface add a clear
-     widget: the owner names the book they are on and the most recent event they remember,
-     with no chapter number asked. Submitting it wakes a media map-building process that,
-     with web search inside the spoiler boundary, locates where that event falls (including
-     partway through a chapter, without asking the owner for a chapter number), appends the
-     new position through `board progress` (append-only; never edit or drop an earlier
-     one), and builds or advances the map: every chapter, graph, connection and summary of
-     each finished book in full, and the current book up to the stated point exactly. If
-     the event is ambiguous, ask only enough about the event/book to locate it, never for a
-     chapter number; never invent progress. Show building progress on the map, survive a
-     reload or interrupted build without exposing anything past the boundary, and surface
-     a failure with a retry. Later submissions advance the map to the new point without
-     losing earlier chapters. A real paste-free test mode may stub web search; the live
-     path uses the real search. The existing `board progress` CLI still works.
-   - **Threat model.** Every model, user and web-search string (book/chapter titles,
-     event text, character names, aliases, edge explanations, summary bullets, chat
-     messages and answers) is data: render all of it with `textContent`/`createElement`,
-     never `innerHTML`, raw `href`, CSS or selectors; address subjects, books, chapters,
-     characters and entries only by validated ids looked up in discovery, never paths;
-     validate every id/ref and the spoiler boundary on write and again on read; the chat
-     endpoint clamps to the tapped chapter's point, refuses ahead-of-boundary questions
-     and never writes request or answer bodies; no paths in public payloads; no
-     cross-medium reads; web search queries stay inside the boundary.
-   - **Tests and docs.** Cover on disposable fixtures: a multi-book series map with the
-     outer book path and inner chapter path; finished, current and future states;
-     partway-in-a-chapter visibility; chapter graph as-of (characters, connections and
-     edge explanations with later ones absent) and tapping a connection; the bullet
-     summary; the ask bubble staying inside the chapter boundary, refusing ahead, and
-     leaving no file, session card/turn, guide/map change, `TUTOR.md` change, commit or
-     chat log on disk, with a reopened bubble empty; the progress widget locating a stated
-     book and event with stubbed search, appending progress, building a finished book's
-     full map and the current book only to that point, advancing later; every `board map`
-     refusal and spoiler filter; the map payload addressed by subject id; opening the map
-     from home's Media row and a media session header; `sw.js` caching and jsdom
-     interaction; HTML/script injection attempts in every map/chat field. Update
-     `README.md`, `board/README.md`, `TEACHING.md` and `COMPANION.md`. Leave
-     `python3 board/test/run.py` green.
-   - **Done when:** on disposable fixtures, submitting a book and a most-recent-event (no
-     chapter number) records the point and creates the complete map for the finished book
-     and exactly the current book up to that point; tapping a chapter shows the as-of
-     character graph, working connection explanations, chapter summary and chapter-scoped
-     transient chat; closing the chat leaves no trace on disk or in the session; a later
-     event advances the map append-only with nothing ahead of the boundary; the guide
-     store still passes its suites. On the real `media/Malazan-Book-of-the-Fallen`,
-     home's Media row and the media session header open the Story map in the house style,
-     the existing guide and progress stay intact, and the progress widget is present and
-     usable. Move the iPad feel checks into *On the glass* in the same commit.
 
 ## The work it is for
 

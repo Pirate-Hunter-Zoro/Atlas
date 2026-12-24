@@ -50,6 +50,7 @@ function cleanStatus(v) {
 var els = {
   title: $("bp-title"),
   said: $("bp-said"),
+  home: $("bp-home"),
   reload: $("bp-reload"),
   crumb: $("crumb"),
   crumbMaster: $("crumb-master"),
@@ -79,7 +80,22 @@ var els = {
   progressHead: $("progress-head"),
   progressList: $("progress-list"),
   progressNone: $("progress-none"),
-  libraryLink: $("library-link")
+  libraryLink: $("library-link"),
+  askOpen: $("ask-open"),
+  masterAskOpen: $("master-ask-open"),
+  saveProgress: $("save-progress"),
+  leaveNote: $("leave-note"),
+  leaveBox: $("leave-box"),
+  leaveError: $("leave-error"),
+  leaveRetry: $("leave-retry"),
+  askPanel: $("ask-panel"),
+  askTitle: $("ask-title"),
+  askClose: $("ask-close"),
+  askLog: $("ask-log"),
+  askError: $("ask-error"),
+  askRetry: $("ask-retry"),
+  askInput: $("ask-input"),
+  askSend: $("ask-send")
 };
 
 var params;
@@ -105,10 +121,69 @@ var state = {
 
 function go(url) { window.location.href = url; }
 
+/* Where leaving a component through a visible link should land. Only these
+   two fixed destinations exist; the library link's own safe path is kept. */
+function navHref(kind) {
+  if (kind === "home") return "/";
+  if (kind === "library") {
+    var href = els.libraryLink
+      ? String(els.libraryLink.getAttribute("href") || "") : "";
+    if (href === "/library" || href.indexOf("/library?") === 0) return href;
+    return "/library";
+  }
+  return "";
+}
+
+function anchorHref(a) {
+  if (!a || !a.getAttribute) return "";
+  var href = String(a.getAttribute("href") || "").trim();
+  if (!href || href.charAt(0) === "#") return "";
+  if (/^(javascript|data|vbscript):/i.test(href)) return "";
+  return href;
+}
+
 function say(text) {
   if (!els.said) return;
   els.said.hidden = !text;
   els.said.textContent = text || "";
+}
+
+/* Every page focus goes through KeyGuard so a Pencil contact cannot open the
+   small keyboard; the last line is the plain fallback when it did not load. */
+function focusField(el) {
+  if (!el) return false;
+  if (window.KeyGuard) return window.KeyGuard.focus(el);
+  el.focus();
+  return document.activeElement === el;
+}
+
+/* A POST answers with a status and a JSON object; a dropped connection
+   rejects. Nothing in a POST body is kept anywhere after the request. */
+function postJSON(url, body) {
+  return fetch(url, {
+    method: "POST",
+    credentials: "same-origin",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body || {})
+  }).then(function (r) {
+    var status = (r && typeof r.status === "number") ? r.status : 200;
+    var parse = (r && typeof r.json === "function")
+      ? r.json() : Promise.resolve({});
+    return parse.catch(function () { return {}; }).then(function (got) {
+      return { status: status, got: (got && typeof got === "object") ? got : {} };
+    });
+  });
+}
+
+function failureText(res, fallback) {
+  if (res && res.got && typeof res.got.error === "string" && res.got.error) {
+    return res.got.error;
+  }
+  if (res && res.got && typeof res.got.detail === "string" && res.got.detail) {
+    return res.got.detail;
+  }
+  if (res && res.status >= 400) return fallback + " (" + res.status + ")";
+  return fallback;
 }
 
 /* ------------------------------------------------------------- address */
@@ -186,7 +261,8 @@ function normPartRelation(raw, byPart) {
 
 function apply(got) {
   got = got || {};
-  var subj = (got.subject && typeof got.subject === "object") ? got.subject : {};
+  var subj = (got.subject && typeof got.subject === "object")
+    ? got.subject : (state.subject || {});
   var subjId = typeof subj.id === "string" && subj.id ? subj.id : SUBJECT;
   state.subject = {
     id: subjId,
@@ -373,6 +449,315 @@ function hideRelation() {
   if (els.relationLabel) els.relationLabel.textContent = "";
   if (els.relationRoute) els.relationRoute.textContent = "";
   if (els.relationExplanation) els.relationExplanation.textContent = "";
+}
+
+/* ------------------------------------------------- transient helper chat */
+/* The conversation lives only in this object: nothing is written to storage
+   and closing the bubble empties both the array and the log's DOM text. */
+var chat = {
+  open: false,
+  scope: "",
+  messages: [],
+  pending: null,
+  busy: false,
+  error: ""
+};
+var chatGen = 0;
+var leaveBusy = false;
+var leaveAttempt = null;
+var lastEnterError = "";
+
+function copyMessages(list) {
+  return (list || []).map(function (m) {
+    return {
+      role: m.role === "user" ? "user" : "assistant",
+      text: str(m.text)
+    };
+  });
+}
+
+function renderAskLog() {
+  if (!els.askLog) return;
+  els.askLog.textContent = "";
+  chat.messages.forEach(function (m) {
+    var row = el("div", "ask-msg " + (m.role === "user" ? "ask-user" : "ask-assistant"));
+    row.appendChild(el("span", "ask-who", m.role === "user" ? "you" : "helper"));
+    row.appendChild(el("p", "ask-text", m.text));
+    els.askLog.appendChild(row);
+  });
+  try { els.askLog.scrollTop = els.askLog.scrollHeight; } catch (e) { /* not scrollable */ }
+}
+
+function askScopeNow() {
+  if (state.component && has(state.byComp, state.component)) return state.component;
+  return "";
+}
+
+function openAsk() {
+  if (!SUBJECT || !state.subject) return;
+  closeAsk();
+  var scope = askScopeNow();
+  chat.open = true;
+  chat.scope = scope;
+  chat.messages = [];
+  chat.pending = null;
+  chat.busy = false;
+  chat.error = "";
+  chatGen += 1;
+  var title;
+  if (scope && has(state.byComp, scope)) {
+    title = "Ask about " + state.byComp[scope].name;
+  } else {
+    title = "Ask about " + ((state.subject && state.subject.name) || "this project");
+  }
+  if (els.askTitle) els.askTitle.textContent = title;
+  if (els.askError) { els.askError.textContent = ""; els.askError.hidden = true; }
+  if (els.askRetry) els.askRetry.hidden = true;
+  if (els.askInput) els.askInput.value = "";
+  if (els.askSend) els.askSend.disabled = false;
+  renderAskLog();
+  if (els.askPanel) els.askPanel.hidden = false;
+  focusField(els.askInput);
+}
+
+function closeAsk() {
+  chatGen += 1;
+  chat.open = false;
+  chat.scope = "";
+  chat.messages = [];
+  chat.pending = null;
+  chat.busy = false;
+  chat.error = "";
+  if (els.askPanel) els.askPanel.hidden = true;
+  if (els.askLog) els.askLog.textContent = "";
+  if (els.askTitle) els.askTitle.textContent = "";
+  if (els.askError) { els.askError.textContent = ""; els.askError.hidden = true; }
+  if (els.askRetry) els.askRetry.hidden = true;
+  if (els.askInput) els.askInput.value = "";
+  if (els.askSend) els.askSend.disabled = false;
+}
+
+function askStale(gen, scope) {
+  return gen !== chatGen || !chat.open || chat.scope !== scope;
+}
+
+function askFailed(res) {
+  chat.busy = false;
+  if (els.askSend) els.askSend.disabled = false;
+  var msg = res
+    ? failureText(res, "The helper could not answer.")
+    : "The helper could not be reached.";
+  chat.error = msg;
+  if (els.askError) { els.askError.textContent = msg; els.askError.hidden = false; }
+  if (els.askRetry) els.askRetry.hidden = !(chat.pending && chat.pending.length);
+}
+
+function sendAsk(messages) {
+  if (!SUBJECT || !chat.open || chat.busy) return;
+  var scope = chat.scope;
+  var gen = chatGen;
+  var sent = copyMessages(messages);
+  chat.busy = true;
+  chat.pending = sent;
+  chat.error = "";
+  if (els.askError) { els.askError.textContent = ""; els.askError.hidden = true; }
+  if (els.askRetry) els.askRetry.hidden = true;
+  if (els.askSend) els.askSend.disabled = true;
+  postJSON("/blueprint/ask?subject=" + enc(SUBJECT), {
+    component: scope || null,
+    messages: sent
+  }).then(function (res) {
+    if (askStale(gen, scope)) return;
+    if (res.status >= 400 || res.got.ok === false
+        || typeof res.got.answer !== "string"
+        || !res.got.answer.trim()) {
+      askFailed(res);
+      return;
+    }
+    chat.messages.push({ role: "assistant", text: res.got.answer });
+    chat.pending = null;
+    chat.busy = false;
+    if (els.askSend) els.askSend.disabled = false;
+    renderAskLog();
+  }, function () {
+    if (askStale(gen, scope)) return;
+    askFailed(null);
+  });
+}
+
+function submitAsk() {
+  if (!chat.open || chat.busy) return;
+  var input = els.askInput;
+  var text = input ? String(input.value || "").trim() : "";
+  if (!text) return;
+  chat.messages.push({ role: "user", text: text });
+  if (input) input.value = "";
+  renderAskLog();
+  sendAsk(chat.messages);
+}
+
+/* ---------------------------------------------------------- enter / leave */
+function clearLeaveUI() {
+  if (els.leaveNote) { els.leaveNote.textContent = ""; els.leaveNote.hidden = true; }
+  if (els.leaveBox) els.leaveBox.hidden = true;
+  if (els.leaveError) els.leaveError.textContent = "";
+  if (els.leaveRetry) els.leaveRetry.hidden = true;
+}
+
+var enterGen = 0;
+
+function pageAlive() {
+  try {
+    return typeof document !== "undefined" && !!document
+      && !!document.documentElement;
+  } catch (e) { return false; }
+}
+
+function sendEnter(id) {
+  if (!SUBJECT || !isId(id)) return;
+  var gen = ++enterGen;
+  postJSON("/blueprint/enter?subject=" + enc(SUBJECT), { component: id })
+    .then(function (res) {
+      if (gen !== enterGen || !pageAlive()) return;
+      if (res.status >= 400 || res.got.ok === false) {
+        lastEnterError = failureText(res, "Entering the component was not recorded.");
+        say(lastEnterError);
+        return;
+      }
+      var bp = res.got.blueprint;
+      if (bp && typeof bp === "object" && !Array.isArray(bp)) {
+        var keepComp = state.component;
+        apply(bp);
+        if (keepComp && has(state.byComp, keepComp)) state.component = keepComp;
+        if (typeof res.got.current === "string" && isId(res.got.current)
+            && has(state.byComp, res.got.current)) {
+          state.current = res.got.current;
+        } else if (res.got.current === null) {
+          state.current = "";
+        }
+        render();
+      } else if (typeof res.got.current === "string"
+                 && isId(res.got.current) && has(state.byComp, res.got.current)) {
+        state.current = res.got.current;
+        render();
+      }
+      if (lastEnterError && els.said && els.said.textContent === lastEnterError) {
+        lastEnterError = "";
+        say("");
+      }
+    }, function () {
+      if (gen !== enterGen || !pageAlive()) return;
+      lastEnterError = "Entering the component was not recorded. The board could not be reached.";
+      say(lastEnterError);
+    });
+}
+
+function leaveFailed(comp, res, opts) {
+  if (els.leaveNote) { els.leaveNote.textContent = ""; els.leaveNote.hidden = true; }
+  var msg = res
+    ? failureText(res, "Progress was not saved.")
+    : "Progress was not saved. The board could not be reached.";
+  if (els.leaveError) els.leaveError.textContent = msg;
+  if (els.leaveBox) els.leaveBox.hidden = false;
+  if (els.leaveRetry) els.leaveRetry.hidden = false;
+  if (opts && opts.fromPopstate && window.history && window.history.replaceState) {
+    try {
+      window.history.replaceState({ component: comp }, "", blueprintUrl(comp));
+    } catch (e) { /* the address bar is cosmetic */ }
+  }
+}
+
+function transcriptFor(comp) {
+  if (chat.open && chat.scope === comp) return copyMessages(chat.messages);
+  if (leaveAttempt && leaveAttempt.component === comp) {
+    return copyMessages(leaveAttempt.transcript);
+  }
+  return [];
+}
+
+function runLeave(comp, opts) {
+  opts = opts || {};
+  if (!SUBJECT || leaveBusy) return;
+  if (!isId(comp) || !has(state.byComp, comp)) return;
+  var transcript = (opts.retry && leaveAttempt && leaveAttempt.component === comp)
+    ? copyMessages(leaveAttempt.transcript)
+    : transcriptFor(comp);
+  var thenOpen = (opts.thenOpen && isId(opts.thenOpen)
+    && opts.thenOpen !== comp && has(state.byComp, opts.thenOpen))
+    ? opts.thenOpen : "";
+  var thenNav = (opts.thenNav === "home" || opts.thenNav === "library")
+    ? opts.thenNav : "";
+  var thenHref = typeof opts.thenHref === "string" ? opts.thenHref : "";
+  leaveAttempt = {
+    component: comp,
+    transcript: copyMessages(transcript),
+    thenOpen: thenOpen,
+    thenNav: thenNav,
+    thenHref: thenHref,
+    fromPopstate: !!opts.fromPopstate
+  };
+  leaveBusy = true;
+  enterGen++;
+  if (els.leaveBox) els.leaveBox.hidden = true;
+  if (els.leaveError) els.leaveError.textContent = "";
+  if (els.leaveRetry) els.leaveRetry.hidden = true;
+  if (els.leaveNote) {
+    els.leaveNote.textContent = "saving progress...";
+    els.leaveNote.hidden = false;
+  }
+  postJSON("/blueprint/leave?subject=" + enc(SUBJECT), {
+    component: comp,
+    transcript: copyMessages(transcript)
+  }).then(function (res) {
+    leaveBusy = false;
+    if (!pageAlive()) return;
+    if (!(res.status < 400 && res.got.ok !== false)) {
+      leaveFailed(comp, res, opts);
+      return;
+    }
+    clearLeaveUI();
+    var bp = (res.got.blueprint && typeof res.got.blueprint === "object")
+      ? res.got.blueprint
+      : (Array.isArray(res.got.components) ? res.got : null);
+    if (bp) apply(bp);
+    leaveAttempt = null;
+    closeAsk();
+    lastEnterError = "";
+    say("");
+    if (thenOpen && has(state.byComp, thenOpen)) {
+      state.component = thenOpen;
+      render();
+      if (opts.fromPopstate) {
+        if (window.history && window.history.replaceState) {
+          try {
+            window.history.replaceState({ component: thenOpen }, "",
+              blueprintUrl(thenOpen));
+          } catch (e) { /* the address bar is cosmetic */ }
+        }
+      } else {
+        setUrl(thenOpen, true);
+      }
+      sendEnter(thenOpen);
+      return;
+    }
+    state.component = "";
+    render();
+    if (thenNav || thenHref) {
+      go(thenHref || navHref(thenNav));
+      return;
+    }
+    if (!opts.fromPopstate) {
+      setUrl("", true);
+    } else if (window.history && window.history.replaceState) {
+      try {
+        window.history.replaceState({ component: "" }, "", blueprintUrl(""));
+      } catch (e) { /* the address bar is cosmetic */ }
+    }
+  }, function () {
+    leaveBusy = false;
+    if (!pageAlive()) return;
+    leaveFailed(comp, null, opts);
+  });
 }
 
 /* ---------------------------------------------------------- graph layout */
@@ -654,12 +1039,14 @@ function render() {
   if (els.masterView) els.masterView.hidden = !!open;
   if (els.componentView) els.componentView.hidden = !open;
   if (els.crumb) els.crumb.hidden = !open;
+  if (els.masterAskOpen) els.masterAskOpen.hidden = !state.subject;
+  if (els.askOpen) els.askOpen.hidden = !(open && state.subject);
+  if (els.saveProgress) els.saveProgress.hidden = !(open && state.subject);
   paintCards();
+  paintMasterGraph();
   if (open) {
     paintComponent();
     paintPartGraph();
-  } else {
-    paintMasterGraph();
   }
   paintProgress();
 }
@@ -667,13 +1054,33 @@ function render() {
 /* ------------------------------------------------------------- navigation */
 function openComponent(id, push) {
   if (!isId(id) || !has(state.byComp, id)) return false;
+  if (leaveBusy) return false;
+  if (state.component && state.component !== id) {
+    runLeave(state.component, { thenOpen: id, push: !!push });
+    return true;
+  }
+  if (state.component !== id) {
+    closeAsk();
+    leaveAttempt = null;
+    clearLeaveUI();
+  }
   state.component = id;
   render();
   if (push) setUrl(id, true);
+  sendEnter(id);
   return true;
 }
 
 function openMaster(push) {
+  if (leaveBusy) return;
+  enterGen++;
+  if (state.component) {
+    closeAsk();
+    leaveAttempt = null;
+    clearLeaveUI();
+  } else if (chat.open && chat.scope !== "") {
+    closeAsk();
+  }
   state.component = "";
   render();
   if (push) setUrl("", true);
@@ -681,6 +1088,7 @@ function openMaster(push) {
 
 /* ----------------------------------------------------------------- load */
 function paintEmptyPage() {
+  enterGen++;
   state.subject = null;
   state.components = [];
   state.relations = [];
@@ -692,12 +1100,19 @@ function paintEmptyPage() {
   state.byComp = Object.create(null);
   state.byPart = Object.create(null);
   state.component = "";
+  closeAsk();
+  leaveAttempt = null;
+  leaveBusy = false;
+  clearLeaveUI();
   if (els.title) els.title.textContent = SUBJECT || "Blueprint";
   document.title = (SUBJECT || "Blueprint") + " · Blueprint";
   hideRelation();
   if (els.masterView) els.masterView.hidden = false;
   if (els.componentView) els.componentView.hidden = true;
   if (els.crumb) els.crumb.hidden = true;
+  if (els.masterAskOpen) els.masterAskOpen.hidden = true;
+  if (els.askOpen) els.askOpen.hidden = true;
+  if (els.saveProgress) els.saveProgress.hidden = true;
   if (els.currentCard) els.currentCard.hidden = true;
   if (els.currentNone) els.currentNone.hidden = true;
   if (els.nextCard) els.nextCard.hidden = true;
@@ -745,6 +1160,7 @@ function load() {
         }
       }
       render();
+      if (state.component) sendEnter(state.component);
     })
     .catch(function (e) {
       say((e && e.message) || "The board did not answer.");
@@ -758,8 +1174,104 @@ if (els.reload) {
     go((location.pathname || "/blueprint") + (location.search || ""));
   };
 }
+function leaveTo(kind, href, ev) {
+  if (!SUBJECT || !state.component || !has(state.byComp, state.component)) {
+    return;
+  }
+  if (ev && ev.preventDefault) ev.preventDefault();
+  if (leaveBusy) return;
+  runLeave(state.component, { thenNav: kind, thenHref: href || "" });
+}
+if (els.home) {
+  els.home.onclick = function (ev) {
+    leaveTo("home", anchorHref(els.home), ev);
+  };
+}
+if (els.libraryLink) {
+  els.libraryLink.onclick = function (ev) {
+    leaveTo("library", anchorHref(els.libraryLink), ev);
+  };
+}
+if (document.addEventListener) {
+  document.addEventListener("click", function (ev) {
+    if (!ev || ev.defaultPrevented) return;
+    var node = ev.target;
+    var a = null;
+    while (node && node !== document) {
+      if (node.tagName && String(node.tagName).toUpperCase() === "A") {
+        a = node;
+        break;
+      }
+      node = node.parentNode;
+    }
+    if (!a || a === els.home || a === els.libraryLink) return;
+    if (!SUBJECT || !state.component || !has(state.byComp, state.component)) {
+      return;
+    }
+    if (ev.button !== undefined && ev.button !== 0) return;
+    if (ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) return;
+    var href = anchorHref(a);
+    if (!href) return;
+    if (ev.preventDefault) ev.preventDefault();
+    if (leaveBusy) return;
+    runLeave(state.component, { thenNav: "", thenHref: href });
+  });
+}
 if (els.crumbMaster) {
-  els.crumbMaster.onclick = function () { openMaster(true); };
+  els.crumbMaster.onclick = function () {
+    if (state.component) runLeave(state.component, {});
+    else openMaster(true);
+  };
+}
+if (els.saveProgress) {
+  els.saveProgress.onclick = function () {
+    if (state.component) runLeave(state.component, {});
+  };
+}
+if (els.leaveRetry) {
+  els.leaveRetry.onclick = function () {
+    if (leaveBusy || !state.component) return;
+    var prior = (leaveAttempt && leaveAttempt.component === state.component)
+      ? leaveAttempt : null;
+    runLeave(state.component, {
+      retry: true,
+      thenOpen: prior ? prior.thenOpen : "",
+      thenNav: prior ? prior.thenNav : "",
+      thenHref: prior ? prior.thenHref : "",
+      fromPopstate: prior ? prior.fromPopstate : false
+    });
+  };
+}
+if (els.askOpen) {
+  els.askOpen.onclick = function () {
+    if (state.component) openAsk();
+  };
+}
+if (els.masterAskOpen) {
+  els.masterAskOpen.onclick = function () {
+    if (!state.component) openAsk();
+  };
+}
+if (els.askClose) {
+  els.askClose.onclick = closeAsk;
+}
+if (els.askSend) {
+  els.askSend.onclick = submitAsk;
+}
+if (els.askInput && els.askInput.addEventListener) {
+  els.askInput.addEventListener("keydown", function (ev) {
+    if (ev && ev.key === "Enter" && !ev.shiftKey) {
+      if (ev.preventDefault) ev.preventDefault();
+      submitAsk();
+    }
+  });
+}
+if (els.askRetry) {
+  els.askRetry.onclick = function () {
+    if (chat.busy || !chat.open) return;
+    if (!chat.pending || !chat.pending.length) return;
+    sendAsk(chat.pending.slice());
+  };
 }
 if (els.relationClose) {
   els.relationClose.onclick = hideRelation;
@@ -805,8 +1317,25 @@ window.addEventListener("popstate", function () {
   var p;
   try { p = new URLSearchParams(location.search || ""); }
   catch (e) { return; }
-  var id = p.get("component") || "";
-  state.component = (isId(id) && has(state.byComp, id)) ? id : "";
+  var raw = p.get("component") || "";
+  var id = (isId(raw) && has(state.byComp, raw)) ? raw : "";
+  if (leaveBusy) return;
+  var prev = state.component;
+  if (prev && prev !== id) {
+    if (id) runLeave(prev, { fromPopstate: true, thenOpen: id });
+    else runLeave(prev, { fromPopstate: true });
+    return;
+  }
+  if (id !== prev) {
+    enterGen++;
+    closeAsk();
+    leaveAttempt = null;
+    clearLeaveUI();
+    state.component = id;
+    render();
+    if (id) sendEnter(id);
+    return;
+  }
   render();
 });
 

@@ -60,10 +60,61 @@ class Refused(ValueError):
 # Sentinel for update functions: "this field was not passed".
 _UNSET = object()
 
+# Control characters a stored text field may never carry (newline and tab are
+# handled separately: lines reject runs, text permits newline and tab).
+_CONTROL_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f]")
+
+
+def _check_text(value, what):
+    """Refuse text that cannot be encoded as strict UTF-8 (a lone surrogate)
+    or that carries a control character other than newline and tab."""
+    try:
+        value.encode("utf-8")
+    except UnicodeEncodeError:
+        raise Refused("%s is not valid UTF-8 text" % what)
+    if _CONTROL_RE.search(value):
+        raise Refused("%s contains control characters that cannot be accepted"
+                      % what)
+    return value
+
+# Per-project lock so enter and leave read-compare-write `current` atomically
+# with respect to each other.
+_CURRENT_LOCKS = {}
+_CURRENT_LOCKS_GUARD = threading.Lock()
+
+
+def _current_lock(real):
+    with _CURRENT_LOCKS_GUARD:
+        lock = _CURRENT_LOCKS.get(real)
+        if lock is None:
+            lock = threading.Lock()
+            _CURRENT_LOCKS[real] = lock
+        return lock
+
 
 # ---------------------------------------------------------------------------
 # the subject
 # ---------------------------------------------------------------------------
+_JSON_MAX_DEPTH = 64
+
+
+def _check_json_depth(value, what):
+    """Refuse JSON nested deeper than a bounded limit, without recursing."""
+    stack = [(value, 0)]
+    while stack:
+        node, depth = stack.pop()
+        if depth > _JSON_MAX_DEPTH:
+            raise Refused("%s is not valid JSON: nesting is too deep" % what)
+        if isinstance(node, dict):
+            for one in node.values():
+                if isinstance(one, (dict, list)):
+                    stack.append((one, depth + 1))
+        elif isinstance(node, list):
+            for one in node:
+                if isinstance(one, (dict, list)):
+                    stack.append((one, depth + 1))
+
+
 def identify(root):
     """The real root of a project subject, else `Refused`. The kind is read
     from the directory's own parent family, not from the process's Atlas root,
@@ -85,10 +136,11 @@ def identify(root):
         raise Refused("%s has no tutorboard.json" % (root,))
     except OSError as exc:
         raise Refused("%s: tutorboard.json could not be read: %s" % (root, exc))
-    except ValueError as exc:
+    except (ValueError, RecursionError) as exc:
         raise Refused("%s: tutorboard.json is not valid JSON: %s" % (root, exc))
     if not isinstance(cfg, dict):
         raise Refused("%s: tutorboard.json must be a JSON object" % (root,))
+    _check_json_depth(cfg, "%s: tutorboard.json" % root)
     name = cfg.get("name")
     if not isinstance(name, str) or not name.strip():
         raise Refused("%s: tutorboard.json names no subject; expected a "
@@ -123,10 +175,11 @@ def _read_json(path, what):
         return {}
     except OSError as exc:
         raise Refused("%s could not be read: %s" % (what, exc))
-    except ValueError as exc:
+    except (ValueError, RecursionError) as exc:
         raise Refused("%s is not valid JSON: %s" % (what, exc))
     if not isinstance(said, dict):
         raise Refused("%s must be a JSON object" % what)
+    _check_json_depth(said, what)
     return said
 
 
@@ -144,6 +197,7 @@ def _clean_line(value, what, cap):
     """A trimmed single-line non-empty string of at most `cap` characters."""
     if not isinstance(value, str):
         raise Refused("%s is text, not %r" % (what, type(value).__name__))
+    _check_text(value, what)
     if "\n" in value or "\r" in value:
         raise Refused("%s is one line" % what)
     said = value.strip()
@@ -158,6 +212,7 @@ def _clean_text(value, what, cap):
     """A trimmed multi-line non-empty string of at most `cap` characters."""
     if not isinstance(value, str):
         raise Refused("%s is text, not %r" % (what, type(value).__name__))
+    _check_text(value, what)
     said = value.strip()
     if not said:
         raise Refused("%s cannot be empty" % what)
@@ -176,9 +231,19 @@ def _clean_status(status):
 # ---------------------------------------------------------------------------
 # defensive readers: return None instead of raising for malformed rows
 # ---------------------------------------------------------------------------
+def _row_safe_text(value, what):
+    try:
+        _check_text(value, what)
+    except Refused:
+        return False
+    return True
+
+
 def _row_line(raw, key, cap):
     value = raw.get(key)
     if not isinstance(value, str):
+        return None
+    if not _row_safe_text(value, key):
         return None
     if "\n" in value or "\r" in value:
         return None
@@ -191,6 +256,8 @@ def _row_line(raw, key, cap):
 def _row_text(raw, key, cap):
     value = raw.get(key)
     if not isinstance(value, str):
+        return None
+    if not _row_safe_text(value, key):
         return None
     said = value.strip()
     if not said or len(said) > cap:
@@ -619,6 +686,60 @@ def add_part_relation(root, rid, src, to, label, explanation):
     return doc
 
 
+def update_part_relation(root, rid, src=_UNSET, to=_UNSET, label=_UNSET,
+                         explanation=_UNSET):
+    """Update the named part relation's given fields and return the new stored
+    blueprint. Only fields passed are changed; at least one is required. Its
+    endpoints and the same-component, no-self-link rules are re-validated, and
+    progress is preserved."""
+    real = identify(root)
+    rid = _clean_id(rid, "part relation")
+    if all(v is _UNSET for v in (src, to, label, explanation)):
+        raise Refused("name at least one field to change (from, to, label, "
+                      "explanation)")
+    doc = read_blueprint(real)
+    index, got = _find(doc["part_relations"], rid, "part relation")
+    old_from = got["from"]
+    old_to = got["to"]
+    new_from = old_from
+    new_to = old_to
+    if src is not _UNSET:
+        new_from = _clean_id(src, "part")
+    if to is not _UNSET:
+        new_to = _clean_id(to, "part")
+    if new_from == new_to:
+        raise Refused("a part relation cannot link a part to itself (%s)"
+                      % new_from)
+    parts = _part_map(doc)
+    if new_from not in parts:
+        raise Refused("part relation %r names no part %r in this blueprint"
+                      % (rid, new_from))
+    if new_to not in parts:
+        raise Refused("part relation %r names no part %r in this blueprint"
+                      % (rid, new_to))
+    if parts[new_from] != parts[new_to]:
+        raise Refused("a part relation must join two parts of the same "
+                      "component (%s is in %s, %s is in %s)"
+                      % (new_from, parts[new_from], new_to, parts[new_to]))
+    old_component = parts.get(old_from)
+    if old_component is None or old_component != parts.get(old_to):
+        old_component = None
+    if old_component is not None and old_component != parts[new_from]:
+        raise Refused("a part relation cannot move to another component")
+    got["from"] = new_from
+    got["to"] = new_to
+    if label is not _UNSET:
+        got["label"] = _clean_line(label, "a part relation's label",
+                                   LABEL_MAX)
+    if explanation is not _UNSET:
+        got["explanation"] = _clean_text(explanation,
+                                         "a part relation's explanation",
+                                         EXPLANATION_MAX)
+    doc["part_relations"][index] = got
+    _write_blueprint(real, doc)
+    return doc
+
+
 def add_progress(root, component, text):
     """Append one progress entry for `component`, assign the next `seq`
     (max existing seq + 1, starting at 1), and return the new stored
@@ -663,20 +784,28 @@ def enter(root, component):
     """Set the current component and return the new stored blueprint."""
     real = identify(root)
     component = _clean_id(component, "component")
-    doc = read_blueprint(real)
-    _check_component(doc, component, "enter")
-    doc["current"] = component
-    _write_blueprint(real, doc)
+    with _current_lock(real):
+        doc = read_blueprint(real)
+        _check_component(doc, component, "enter")
+        doc["current"] = component
+        _write_blueprint(real, doc)
     return doc
 
 
-def leave(root):
+def leave(root, expect=None):
     """Clear the current component and return the new stored blueprint.
-    Refuses when no component is current."""
+    Refuses when no component is current. With `expect`, clears current only
+    when it is still that component, atomically with `enter`; otherwise
+    returns the blueprint unchanged."""
     real = identify(root)
-    doc = read_blueprint(real)
-    if doc["current"] is None:
-        raise Refused("not inside any component: current is already unset")
-    doc["current"] = None
-    _write_blueprint(real, doc)
+    with _current_lock(real):
+        doc = read_blueprint(real)
+        if expect is not None:
+            expect = _clean_id(expect, "component")
+            if doc["current"] != expect:
+                return doc
+        elif doc["current"] is None:
+            raise Refused("not inside any component: current is already unset")
+        doc["current"] = None
+        _write_blueprint(real, doc)
     return doc

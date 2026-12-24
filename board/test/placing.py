@@ -3,8 +3,8 @@
 
     python3 test/placing.py
 
-Everything runs in a temp Atlas (`TUTORBOARD_COURSES`) holding a copy of the
-tracked hw04 write-up. Nothing touches the real `sessions/`.
+Everything runs in a temp Atlas (`TUTORBOARD_COURSES`) holding a disposable
+hw04 write-up fixture. Nothing touches the real `sessions/`.
 
   * Each given in the payload's `problem` names its figure, `fig`, the digest
     of `server/tikz.py`'s kind-latex figure of it; the hub queues the ones
@@ -63,7 +63,17 @@ from tutorboard.lesson import inbox, slate, state                  # noqa: E402
 from tutorboard.runner import service as runner_service            # noqa: E402
 from tutorboard.server import handler, hub, tikz                   # noqa: E402
 
-HW04 = os.path.join(ATLAS, "courses", "Probability", "homework", "hw04", "hw04.tex")
+HW04_TEX = r"""\documentclass[14pt]{extarticle}
+\begin{document}
+\begin{problem}[Mean of the third step]{5}
+A Markov chain with states $0,1,2$ has transition probability matrix
+\[
+  P=\begin{pmatrix} \tfrac12 & \tfrac13 & \tfrac16 \\[2pt] 0 & \tfrac13 & \tfrac23 \\[2pt] \tfrac12 & 0 & \tfrac12 \end{pmatrix}, \qquad p=\left(\tfrac14,\ \tfrac14,\ \tfrac12\right),
+\]
+where $p$ is the initial distribution. Find $E[X_3]$.
+\end{problem}
+\end{document}
+"""
 runner_service.wake = lambda r: True
 httpd = None
 try:
@@ -71,8 +81,7 @@ try:
     write(os.path.join(base, ".gitignore"), "/sessions/\nlive/\n")
     course = os.path.join(base, "courses", "Markov-Lab")
     write(os.path.join(course, "tutorboard.json"), json.dumps({"name": "Markov Lab"}))
-    os.makedirs(os.path.join(course, "homework", "hw04"))
-    shutil.copyfile(HW04, os.path.join(course, "homework", "hw04", "hw04.tex"))
+    write(os.path.join(course, "homework", "hw04", "hw04.tex"), HW04_TEX)
     rec = sessions.new("hw04", base=base)
     sessions.bind(rec["id"], "courses/Markov-Lab", base=base)
     repo = sessions.repo(rec["id"], base)

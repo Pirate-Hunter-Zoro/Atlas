@@ -125,9 +125,16 @@ def write(root, section, body, append=False, words=WORDS):
                       "was written. Cut this section or another one (`board "
                       "memo <section>` replaces a section whole)." % (n, words))
     tmp = path + ".tmp"
-    with open(tmp, "w", encoding="utf-8") as fh:
-        fh.write(new)
-    os.replace(tmp, path)
+    try:
+        with open(tmp, "w", encoding="utf-8") as fh:
+            fh.write(new)
+        os.replace(tmp, path)
+    except BaseException:
+        try:
+            os.remove(tmp)
+        except OSError:
+            pass
+        raise
     return path, n
 
 

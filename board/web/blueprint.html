@@ -67,6 +67,8 @@
     <h2>components</h2>
     <div id="graph-board" class="graph" aria-label="components and their relations"></div>
     <p id="graph-none" class="hint" hidden>No components recorded yet.</p>
+    <button id="master-ask-open" class="ask-open" type="button"
+            title="ask about the whole project">ask</button>
   </section>
 
   <section id="component-view" hidden>
@@ -78,9 +80,19 @@
       <span id="component-kind" class="kind-badge"></span>
       <p id="component-summary" class="component-summary"></p>
     </article>
+    <div class="component-actions">
+      <button id="save-progress" class="save-progress" type="button">save progress</button>
+    </div>
+    <p id="leave-note" class="leave-note" hidden></p>
+    <div id="leave-box" class="leave-box" hidden>
+      <p id="leave-error" class="leave-error"></p>
+      <button id="leave-retry" class="leave-retry" type="button">Retry</button>
+    </div>
     <h2>parts</h2>
     <div id="part-board" class="graph" aria-label="parts and their relations"></div>
     <p id="part-none" class="hint" hidden>No parts recorded for this component yet.</p>
+    <button id="ask-open" class="ask-open" type="button"
+            title="ask about this component">ask</button>
   </section>
 
   <article id="relation-panel" class="relation-panel" hidden>
@@ -103,6 +115,22 @@
     <a id="library-link" class="docs-link" href="/library" hidden>project documents</a>
   </p>
 </main>
+
+<article id="ask-panel" class="ask-panel" role="dialog" aria-label="project helper" hidden>
+  <div class="ask-head">
+    <h3 id="ask-title" class="ask-title"></h3>
+    <button id="ask-close" class="ask-close" type="button"
+            title="close this chat">✕</button>
+  </div>
+  <div id="ask-log" class="ask-log" aria-live="polite"></div>
+  <p id="ask-error" class="ask-error" hidden></p>
+  <button id="ask-retry" class="ask-retry" type="button" hidden>Retry</button>
+  <div id="ask-compose" class="ask-compose">
+    <textarea id="ask-input" class="ask-input" rows="2"
+              placeholder="ask one question" aria-label="your question"></textarea>
+    <button id="ask-send" class="ask-send" type="button">send</button>
+  </div>
+</article>
 
 <script src="/static/keyguard.js"></script>
 <script src="/static/blueprint.js"></script>

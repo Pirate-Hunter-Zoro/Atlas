@@ -65,10 +65,17 @@ UNPREFIXED = (
     ("GET", "/story/", "story"),
     ("GET", "/story.json", "subject"),
     ("GET", "/stories.json", "atlas"),
+    ("GET", "/map.json", "subject"),
+    ("GET", "/map/build.json", "subject"),
+    ("POST", "/map/build", "subject"),
+    ("POST", "/map/ask", "subject"),
     # blueprint
     ("GET", "/blueprint", "blueprint"),
     ("GET", "/blueprint/", "blueprint"),
     ("GET", "/blueprint.json", "subject"),
+    ("POST", "/blueprint/enter", "subject"),
+    ("POST", "/blueprint/ask", "subject"),
+    ("POST", "/blueprint/leave", "subject"),
     # library
     ("GET", "/library.json", "subject"),
     ("GET", "/library/view/*", "subject"),
@@ -487,7 +494,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def post_routes(self, repo, path):
         for mod in (routes.saving, routes.library, routes.lesson, routes.writing,
-                    routes.textbook, routes.machines, routes.speaking):
+                    routes.textbook, routes.machines, routes.speaking,
+                    routes.story, blueprint_api):
             answered = mod.post(self, repo, path)
             if answered is not routes.NOT_MINE:
                 return answered

@@ -87,6 +87,9 @@ check("board help lists progress, guide and bind --medium",
       "board progress" in HELP and "board guide" in HELP
       and "--medium" in HELP and "progress" in boardcli.COMMANDS
       and "guide" in boardcli.COMMANDS)
+check("board help lists the Story map command and its sense names it",
+      "board map" in HELP and "map" in boardcli.COMMANDS
+      and "board map" in sense.MAP_SENSE)
 check("board help lists blueprint, and TEACHING.md tells a project turn to read it",
       "board blueprint" in HELP and "blueprint" in boardcli.COMMANDS
       and "`board blueprint list" in text)
@@ -155,7 +158,7 @@ for q in ("Homework", "A test review", "A walkthrough", "Coaching",
     check("the method %r is a heading" % q, is_heading(q))
 
 # Retired features stay out of it.
-for word in (r"\bthreads?\b", r"\bmaps?\b", r"famil", r"DIRECTION\.md",
+for word in (r"\bthreads?\b", r"famil", r"DIRECTION\.md",
              r"\baim", r"stance", r"NEXT[.]md", r"board\s+note", r"board\s+hold"):
     check("it never mentions %s" % word,
           not re.search(word, text, re.IGNORECASE))

@@ -76,13 +76,15 @@ A session starts unbound, in teach mode. A subject is a directory directly under
   medium:** `board bind media/<Name> --create --medium manga`, and its turns
   follow [COMPANION.md](COMPANION.md), never this file: its companion method
   keeps the spoiler boundary at the current position, reads and writes the
-  guide only through `board guide`, and records positions only through
-  `board progress`.
+  guide only through `board guide`, records positions only through
+  `board progress`, and builds and advances the Story map only through
+  `board map` inside that boundary, with its progress-widget build bounded by
+  the same spoiler boundary.
 - **A project subject has a blueprint.** Read it before answering with
   `board blueprint list <project>`: it holds the components, parts, their
   relations, append-only progress, the next step and the current component.
-  Change it only with `board blueprint` (`--help` lists every subcommand); the
-  owner reads it on the Blueprint page.
+  Change it only with `board blueprint` commands or the Blueprint page's validated
+  enter/leave helpers; the owner reads it there.
 - **An unbound session refuses** `board writeup`, `board file` and `board memo`.
 - **The brief names the other open sessions on the same subject**, each with
   its write-up and newest card, so a new lecture starts from where they are.
@@ -416,11 +418,10 @@ Coaching is teach mode applied to code. Their half is what the subject's
   their half: resampling, folds, splits, thresholds, the solver's algorithm, the
   proof's steps, any choice with a defensible alternative.
 
-**On a subject under `projects/`, the card is the example and the ask, and
-nothing before them.** Open with one small, complete worked example -- a
-different function or a toy case, filled in, never their task or the
+**On a subject under `projects/`, the card is the example and the ask, and nothing before them.**
+Open with one small, complete worked example -- a different function or a toy case, filled in, never their task or the
 snippet a project's `RULES.md` withholds -- one line on what it shows, then
-the one step. Never restate the exercise, narrate the route, or list terms.
+the one step. Never restate the exercise, narrate the route, or list terms. The Blueprint page's helpers follow this: read-only, they answer one question or sync on leaving, never edit files, write or run code, and propose only what the conversation shows.
 
 ### A coding session
 
@@ -442,8 +443,8 @@ subject's check. The Mac wakes your turn with a `[code] step N` line.
   tracked script.
 - **A project subject's blueprint is part of the work.** Read it with
   `board blueprint list`, record progress with `board blueprint add-progress`,
-  set next with `board blueprint set-next` and enter the component with
-  `board blueprint enter` as the code moves.
+  set next with `board blueprint set-next`, and enter the component with
+  `board blueprint enter` as the code moves; the page's enter and validated leave sync write it too.
 
 ### A canvas
 
@@ -533,7 +534,7 @@ in the same turn**, and the card says the file now has it.
 offer. Sessions are abandoned more often than ended, so nothing waits for the
 end: never hurry an exercise, leave it in `TUTOR.md`. Never paste a lesson or a
 compiled sheet into a card. End commits a project subject's `blueprint.json`
-with `TUTOR.md`.
+with `TUTOR.md`; it is written only by `board blueprint` and the validated page helpers.
 
 ## Do mode: the work is yours
 

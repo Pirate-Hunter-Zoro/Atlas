@@ -6,7 +6,7 @@ function stubEl() {
   const el = {
     style: {}, dataset: {}, classList: { add(){}, remove(){}, toggle(){} },
     hidden: false, value: '', textContent: '', innerHTML: '', files: [],
-    addEventListener(){}, appendChild(){}, querySelector(){ return stubEl(); },
+    addEventListener(){}, setAttribute(){}, appendChild(){}, querySelector(){ return stubEl(); },
     querySelectorAll(){ return []; }, after(){},
     scrollHeight: 0,
   };

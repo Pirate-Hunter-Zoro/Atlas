@@ -60,10 +60,11 @@ Inside a subject:
 | `tutorboard.json` | `name`, `check`, `speech`; a media subject also carries `medium` | yes |
 | `Brewfile`, `mise.toml`, `mise.lock`, `tools/<name>.sh` | the machine tools and toolchains it needs; a tap must be in the root `Brewfile.taps` | yes |
 | `RULES.md` | the owner's standing rules; a tutor turn may not commit it | yes |
-| `TUTOR.md` | the tutor's memory, written only with `board memo`; End, real work and the board's save commit it, a terminal `board push` leaves a memo-only change alone, and a turn alone never commits it | yes |
+| `TUTOR.md` | the tutor's memory, written only with `board memo` and a validated Blueprint leave sync; End, real work and the board's save commit it, a terminal `board push` leaves a memo-only change alone, and a turn alone never commits it | yes |
 | `progress.json` | a media subject's ordered declared positions; the last one is current, appended only with `board progress` | yes |
 | `guide.json` | a media subject's structured guide: Cast, Places and factions, Terms, Timeline, Open questions, Previously; written only with `board guide` and holding only entries up to the current position | yes |
-| `blueprint.json` | a project subject's tracked blueprint: components, relations, parts, append-only progress, next and current; written only with `board blueprint` and read live | yes |
+| `map.json` | a media subject's Story map: books, chapters, summary bullets, characters and connections, holding only data up to the current position; written only with `board map` | yes |
+| `blueprint.json` | a project subject's tracked blueprint: components, relations, parts, append-only progress, next and current; written only by `board blueprint` commands and the Blueprint page's validated enter/leave helpers (enter sets current; a validated leave sync applies its delta), and read live | yes |
 | `README.md` | the owner's own notes; never fed to a turn | yes |
 | `docs/<slug>/` | an artifact: `doc.json` plus its source | yes |
 | `materials/`, `.ink/` | uploaded and third-party files, and ink on documents | no |
@@ -74,10 +75,37 @@ Worked solutions, write-ups and the owner's handwritten answers are tracked. A c
 figure assets under `results/` stay tracked. A course write-up builds two PDFs -- an accessible
 reading copy and a formal turn-in copy -- and the board serves both. A project or media subject
 carries no write-up, no LaTeX and no PDF, and the library lists nothing under `projects/*/docs`
-or `media/*/docs`. A project subject's blueprint is its own Blueprint page, written with
-`board blueprint`; the brief names `blueprint.json` and the read command, and End commits it
-with `TUTOR.md`. A media subject's guide is its own Story page, written with `board guide`;
-its positions are recorded with `board progress`, and End commits both with `TUTOR.md`.
+or `media/*/docs`. A project subject's blueprint is its own Blueprint page, written only by
+`board blueprint` commands and the Blueprint page's validated enter/leave helpers; the brief
+names `blueprint.json` and the read command, and End commits it with `TUTOR.md`. The
+Blueprint page has two read-only helpers: an ask about the whole project or one component,
+whose chat lives only in browser memory and closes empty, and a leave sync that runs when a
+component is left, including when the back, home or project documents link is followed from
+a component. Entering a component sets and returns the updated `current`. The sync applies
+only a validated change to the store
+(components, relations, parts, part relations, append-only progress, component status, next)
+and to `TUTOR.md`'s Now and Where things are sections through the 800-word-capped memo writer;
+model memo text cannot inject a heading into `TUTOR.md`. Helper prompts place all DATA
+(project, blueprint, transcript and message strings) in delimited sections as JSON-escaped
+untrusted data, never instructions. A failed sync keeps the transcript for a retry, and no
+transcript, prompt, body or raw answer is ever logged or stored. A session-scoped helper
+route uses the session's bound project and `?subject=` cannot override it. A media subject's
+guide is its own Story page, written with `board guide`, and its primary surface is the Story
+map: a board-game path of every book in the series, distinguishing finished, current and future
+books, and inside each reached book a path of its chapters up to the current point. Tapping a
+chapter opens its character graph, with connections that matter as of that chapter and an
+explanation for each as of that point, beside a bullet summary of the chapter. A progress
+widget takes the book the owner is on and the most recent event they remember, with no chapter
+number; a map builder locates that point with web search only inside the spoiler boundary,
+records it append-only with `board progress`, and builds every finished book in full and the
+current book up to that point, including partway through a chapter. The widget shows building
+progress, survives a reload and offers a retry on failure; later submissions advance the map.
+A transient ask bubble answers chapter-scoped questions and keeps nothing on disk, using the
+one DeepSeek-through-OpenCode rule. The Story map lives in `map.json`, written only with
+`board map` inside the spoiler boundary and holding only data up to the current position
+([board/COMPANION.md](board/COMPANION.md)); its routes are `GET /map.json`,
+`GET /map/build.json`, `POST /map/build` and `POST /map/ask`. End commits the guide, progress
+and map with `TUTOR.md`, then pushes.
 
 ## The one Mac
 

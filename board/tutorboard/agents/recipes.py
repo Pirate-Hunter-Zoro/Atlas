@@ -93,12 +93,34 @@ def load_config():
     return cfg
 
 
-def spec():
-    """The DeepSeek recipe, a copy, with `TUTORBOARD_OPENCODE` applied."""
+# Additional permission denials a read-only helper call needs. Only merged
+# when `spec(readonly=True)` is asked for; the default recipe is unchanged.
+READONLY_DENIES = {
+    "skill": "deny",
+    "edit": "deny",
+    "write": "deny",
+    "patch": "deny",
+    "bash": "deny",
+    "webfetch": "deny",
+}
+
+
+def spec(readonly=False):
+    """The DeepSeek recipe, a copy, with `TUTORBOARD_OPENCODE` applied.
+
+    `readonly=True` denies every file-changing and command-running tool in
+    `OPENCODE_CONFIG_CONTENT`, for a helper call that must only read.
+    """
     got = copy.deepcopy(DEEPSEEK)
     exe = os.environ.get("TUTORBOARD_OPENCODE")
     if exe:
         got["headless_first"][0] = exe
+    if readonly:
+        cfg = json.loads(got["env"]["OPENCODE_CONFIG_CONTENT"])
+        permission = dict(cfg.get("permission") or {})
+        permission.update(READONLY_DENIES)
+        cfg["permission"] = permission
+        got["env"]["OPENCODE_CONFIG_CONTENT"] = json.dumps(cfg)
     return got
 
 
