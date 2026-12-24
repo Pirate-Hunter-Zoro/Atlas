@@ -113,10 +113,10 @@ Rules that hold throughout:
 - **Machine upkeep.** One system, `upkeep/`, byte-identical in Atlas and Media-Orchestrator,
   keeps every Mac installed and current; `flutter doctor` stays green. Atlas adds only its
   `upkeep.d/hook`.
-- **Longtable:** the verification language is Lean 4 without Mathlib. Rust, Zig, Kubernetes
-  and Flutter are the things the project exercises, each with a real job in the table. The
-  product is offline first and iPad first, uses SRD 5.1 plus the owner's homebrew, and replaces
-  the physical materials of a D&D table.
+- **Skirmish:** the verification language is Lean 4 without Mathlib. Rust, Zig, Kubernetes,
+  Flutter and SQLite/SQL are the things the project exercises, each with a real job in the
+  turn-based squad battler. The product is offline first and iPad first, with committed 2D
+  sprite art; no IP restriction and no runtime AI dependency.
 - **A blank canvas.** Home opens a canvas to write on with no tutor, for notes at a lecture. It
   saves to Random lessons, any subject or nowhere, and goes to a tutor at any time. Giving it
   to the tutor wakes one tutor turn.
@@ -333,4 +333,4 @@ Each item's open tasks live in its subject's TUTOR.md.
 1. **Probability:** final-exam review across queueing and reliability, then past homeworks.
 2. **Math Explorations:** finish chapter 08 (24(e), 25, then Problems 26–31).
 3. **Go-Algorithms:** dynamic-array tests, then the next topic.
-4. **Longtable:** First roll in Rust, then The sheet and The table.
+4. **Skirmish:** First clash in Rust, then The sheet and Teams and synergies.
