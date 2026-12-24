@@ -1,0 +1,439 @@
+{
+  "components": [
+    {
+      "id": "dynamic-array",
+      "name": "Dynamic array",
+      "kind": "topic",
+      "summary": "Append, doubling and shrinking without thrashing. Prove amortized O(1) append with the potential method, then measure it. Introduces table cases (stage 1) and the first doubling table (stage 7).",
+      "status": "active"
+    },
+    {
+      "id": "lists-queues",
+      "name": "Lists, stacks, and queues",
+      "kind": "topic",
+      "summary": "A singly and a doubly linked list, a stack, and a ring-buffer deque. The slice is the oracle. Introduces oracles and seeded generators (stage 2). The queue later carries BFS and the stack carries iterative DFS.",
+      "status": "planned"
+    },
+    {
+      "id": "sorting",
+      "name": "Sorting",
+      "kind": "topic",
+      "summary": "Insertion, merge, randomized then three-way quicksort, counting and radix sort. Argue stability and prove the Omega(n log n) comparison bound by decision tree. Introduces the shared sort suite (stage 3) and differential fuzzing against slices.Sort (stage 5); Kruskal uses it.",
+      "status": "planned"
+    },
+    {
+      "id": "binary-search-selection",
+      "name": "Binary search and selection",
+      "kind": "topic",
+      "summary": "Lower and upper bound with stated invariants, then quickselect and median of medians with its recurrence solved by hand. Sorting is the oracle.",
+      "status": "planned"
+    },
+    {
+      "id": "binary-heap",
+      "name": "Binary heap",
+      "kind": "topic",
+      "summary": "Sift up and down, linear-time heapify with its sum derived, heapsort and a d-ary variant, then an indexed heap with decrease-key. Introduces invariant checkers (stage 4). Dijkstra and Prim later use it.",
+      "status": "planned"
+    },
+    {
+      "id": "ordered-maps",
+      "name": "Ordered maps",
+      "kind": "topic",
+      "summary": "A plain BST, then AVL, a left-leaning red-black tree, a skip list and a B-tree all pass one map suite, with height bounds proved for the balanced ones. Introduces suites at scale and in-order iteration with iter.Seq2.",
+      "status": "planned"
+    },
+    {
+      "id": "hash-tables",
+      "name": "Hash tables",
+      "kind": "topic",
+      "summary": "Separate chaining, then linear probing and Robin Hood probing. Derive expected probe counts and measure them against load factor. Universal hashing with its collision probability; the map suite runs here too, unordered.",
+      "status": "planned"
+    },
+    {
+      "id": "bloom-filter",
+      "name": "Bloom filter",
+      "kind": "topic",
+      "summary": "Derive the false-positive rate, then measure it against the formula.",
+      "status": "planned"
+    },
+    {
+      "id": "union-find",
+      "name": "Union-find",
+      "kind": "topic",
+      "summary": "Union by rank and path compression, with naive connectivity as the oracle. The inverse-Ackermann bound is stated and the simpler O(log* n) bound is proved. Kruskal later uses it.",
+      "status": "planned"
+    },
+    {
+      "id": "graphs",
+      "name": "Graphs",
+      "kind": "topic",
+      "summary": "Adjacency lists first, with a matrix where clearer; graph cases live as golden files (stage 6). Traversal on the owner's queue and stack, shortest paths checking each other, spanning trees on own sort, union-find and heap, and Edmonds-Karp flow.",
+      "status": "planned"
+    },
+    {
+      "id": "range-queries",
+      "name": "Range queries",
+      "kind": "topic",
+      "summary": "Prefix sums, a Fenwick tree, a segment tree with lazy propagation and a sparse table. Naive scans are the oracle, and the Fenwick and segment trees check each other.",
+      "status": "planned"
+    },
+    {
+      "id": "strings",
+      "name": "Strings",
+      "kind": "topic",
+      "summary": "A trie, the KMP prefix function, the Z-algorithm, Rabin-Karp with its collision probability and a suffix array. Aho-Corasick is built on the owner's trie and queue. Naive matching is the oracle throughout.",
+      "status": "planned"
+    },
+    {
+      "id": "dynamic-programming",
+      "name": "Dynamic programming",
+      "kind": "topic",
+      "summary": "LCS, edit distance, 0/1 knapsack, LIS (quadratic, then patience sorting with the owner's binary search) and matrix-chain order. Derive each state and recurrence by hand; brute force on tiny inputs is the oracle and reconstruction is part of the topic.",
+      "status": "planned"
+    },
+    {
+      "id": "number-theory",
+      "name": "Number theory",
+      "kind": "topic",
+      "summary": "GCD and extended Euclid with proofs, modular exponentiation, the sieve of Eratosthenes, and Miller-Rabin with deterministic bases for 64-bit integers. math/big is the oracle.",
+      "status": "planned"
+    },
+    {
+      "id": "randomized-structures",
+      "name": "Randomized structures",
+      "kind": "topic",
+      "summary": "A treap, reservoir sampling and the expected-depth analysis of randomized BSTs, checked against the map suite with a fixed seed.",
+      "status": "planned"
+    },
+    {
+      "id": "test-system",
+      "name": "Test system and check contract",
+      "kind": "checks",
+      "summary": "The test system grows in seven stages introduced by their first topics: table cases, oracles, suites, invariant checkers, fuzzing, golden files and doubling experiments. scripts/check.sh fails on gofmt -l names, then runs go vet and go test -race -shuffle=on; long fuzz and benchmarks never run in the board check.",
+      "status": "planned"
+    }
+  ],
+  "relations": [
+    {
+      "id": "lists-graphs",
+      "from": "lists-queues",
+      "to": "graphs",
+      "label": "queue feeds BFS and stack feeds DFS",
+      "explanation": "The ring-buffer queue from Lists, stacks, and queues later carries BFS in Graphs traversal, and the stack carries iterative DFS. The slice is the oracle for both."
+    },
+    {
+      "id": "sorting-graphs",
+      "from": "sorting",
+      "to": "graphs",
+      "label": "feeds Kruskal",
+      "explanation": "Kruskal runs on the owner's own sort, whose stability, shared sort suite and Omega(n log n) decision-tree bound are established in Sorting."
+    },
+    {
+      "id": "union-find-graphs",
+      "from": "union-find",
+      "to": "graphs",
+      "label": "feeds Kruskal",
+      "explanation": "Kruskal runs on the owner's own union-find with union by rank and path compression, with the inverse-Ackermann bound stated and the O(log* n) bound proved."
+    },
+    {
+      "id": "heap-graphs",
+      "from": "binary-heap",
+      "to": "graphs",
+      "label": "feeds Dijkstra and Prim",
+      "explanation": "Dijkstra runs on the owner's indexed heap with decrease-key and Prim on the binary heap; invariant checkers guard both structures after every operation."
+    },
+    {
+      "id": "binary-search-dp",
+      "from": "binary-search-selection",
+      "to": "dynamic-programming",
+      "label": "feeds patience LIS",
+      "explanation": "LIS moves from quadratic dynamic programming to patience sorting using the owner's binary search lower and upper bound with stated invariants."
+    },
+    {
+      "id": "lists-strings",
+      "from": "lists-queues",
+      "to": "strings",
+      "label": "queue feeds Aho-Corasick",
+      "explanation": "Aho-Corasick is built on the owner's trie from Strings and the owner's queue from Lists, stacks, and queues, with naive matching as the oracle."
+    },
+    {
+      "id": "hash-ordered-maps",
+      "from": "hash-tables",
+      "to": "ordered-maps",
+      "label": "reuses the map suite",
+      "explanation": "The map suite from Ordered maps runs against separate chaining, linear probing and Robin Hood probing, unordered, and expected probe counts are measured against load factor."
+    },
+    {
+      "id": "randomized-ordered-maps",
+      "from": "randomized-structures",
+      "to": "ordered-maps",
+      "label": "checked by the map suite",
+      "explanation": "A treap and the other randomized structures are checked against the map suite from Ordered maps with a fixed seed."
+    },
+    {
+      "id": "test-dynamic-array",
+      "from": "test-system",
+      "to": "dynamic-array",
+      "label": "introduces table cases and doubling",
+      "explanation": "The test system grows by stages; Dynamic array introduces table-driven cases with t.Run (stage 1) and the first doubling table with testing.B and b.Loop (stage 7)."
+    },
+    {
+      "id": "test-lists-queues",
+      "from": "test-system",
+      "to": "lists-queues",
+      "label": "introduces oracles",
+      "explanation": "Lists, stacks, and queues introduces oracles and seeded generators (stage 2): compare against a naive reference on inputs from math/rand/v2 with a fixed seed, and a failure prints its seed and input."
+    },
+    {
+      "id": "test-sorting",
+      "from": "test-system",
+      "to": "sorting",
+      "label": "introduces sort suite and fuzzing",
+      "explanation": "Sorting introduces the shared sort suite (stage 3), where a new implementation is one line in the list, and differential fuzzing against slices.Sort (stage 5) with failing inputs kept in testdata/fuzz."
+    },
+    {
+      "id": "test-heap",
+      "from": "test-system",
+      "to": "binary-heap",
+      "label": "introduces invariant checkers",
+      "explanation": "Binary heap introduces invariant checkers (stage 4): an unexported check per structure for heap order, BST order, balance, size and parent links, called after every operation."
+    },
+    {
+      "id": "test-ordered-maps",
+      "from": "test-system",
+      "to": "ordered-maps",
+      "label": "introduces suites at scale",
+      "explanation": "Ordered maps introduces suites at scale: BST, AVL, left-leaning red-black tree, skip list and B-tree all pass one map suite, with height bounds and in-order iteration through iter.Seq2."
+    },
+    {
+      "id": "test-graphs",
+      "from": "test-system",
+      "to": "graphs",
+      "label": "introduces golden files",
+      "explanation": "Graph cases live as golden files (stage 6) in testdata/ as text, so cases worth reading by eye are tracked and readable."
+    }
+  ],
+  "parts": [
+    {
+      "id": "da-new",
+      "component": "dynamic-array",
+      "name": "New",
+      "kind": "constructor",
+      "summary": "New returns an empty generic dynamic array over T any, backing storage empty and length 0. T any is the constraint because nothing compares in the dynamic array.",
+      "status": "active"
+    },
+    {
+      "id": "da-len",
+      "component": "dynamic-array",
+      "name": "Len",
+      "kind": "method",
+      "summary": "Len reports the number of stored elements. The append trace gives Len/Cap/values 1/2/[1] through 7/14/[1..7].",
+      "status": "active"
+    },
+    {
+      "id": "da-set",
+      "component": "dynamic-array",
+      "name": "Set",
+      "kind": "method",
+      "summary": "Set writes the element at an index. Set and At cases are later rungs of the test exercise.",
+      "status": "active"
+    },
+    {
+      "id": "da-at",
+      "component": "dynamic-array",
+      "name": "At",
+      "kind": "method",
+      "summary": "At reads the element at an index; TestAppend asserts the last At equals the appended value for each case.",
+      "status": "active"
+    },
+    {
+      "id": "da-cap",
+      "component": "dynamic-array",
+      "name": "Cap",
+      "kind": "method",
+      "summary": "Cap reports backing capacity. Cap is correct per TUTOR.md, and the append trace shows capacity doubling from 1 through 2 and 4 to 14 while length reaches 7.",
+      "status": "active"
+    },
+    {
+      "id": "da-append",
+      "component": "dynamic-array",
+      "name": "Append",
+      "kind": "method",
+      "summary": "Append increments length and doubles backing storage when full. Append is correct per TUTOR.md; amortized O(n) overall is agreed at 3 units per element via the potential method. Cap assertions are a later rung.",
+      "status": "active"
+    },
+    {
+      "id": "da-testappend",
+      "component": "dynamic-array",
+      "name": "TestAppend",
+      "kind": "test",
+      "summary": "The owner wrote TestAppend with seven table cases (first..seventh, values 0,1,2,3,4,6,9); each appends once and asserts the last At. Seven subtests pass, but New[int]() sits above the loop and the field is a value, not an append count; card 0020 corrects isolation only.",
+      "status": "active"
+    },
+    {
+      "id": "da-benchmark",
+      "component": "dynamic-array",
+      "name": "BenchmarkAppend",
+      "kind": "benchmark",
+      "summary": "BenchmarkAppend runs testing.B with b.Loop at 1000, 2000, 4000 and 8000. Benchmark closed at card 0018: total time doubles, per-append stays flat, allocs rise by one per doubling. This does not complete the topic.",
+      "status": "active"
+    },
+    {
+      "id": "ts-table-cases",
+      "component": "test-system",
+      "name": "Table cases",
+      "kind": "test-stage",
+      "summary": "Stage 1: table-driven tests with t.Run subtests covering the hand trace, then empty, one element, duplicates, sorted, reversed and the extremes of the type. TestAppend exists and passes seven subtests; its isolation and append-count exercise continues.",
+      "status": "active"
+    },
+    {
+      "id": "ts-oracles",
+      "component": "test-system",
+      "name": "Oracles",
+      "kind": "test-stage",
+      "summary": "Stage 2: compare against a naive reference on generated inputs. Generators use math/rand/v2 with a fixed seed, and a failure prints its seed and input.",
+      "status": "planned"
+    },
+    {
+      "id": "ts-suites",
+      "component": "test-system",
+      "name": "Suites",
+      "kind": "test-stage",
+      "summary": "Stage 3: one suite per interface run against every implementation. Every ordered map and every sort passes the same suite; a new implementation is one line in the list it joins.",
+      "status": "planned"
+    },
+    {
+      "id": "ts-invariants",
+      "component": "test-system",
+      "name": "Invariant checkers",
+      "kind": "test-stage",
+      "summary": "Stage 4: each structure has an unexported check of its own invariant (heap order, BST order, balance, size, parent links), called after every operation.",
+      "status": "planned"
+    },
+    {
+      "id": "ts-fuzzing",
+      "component": "test-system",
+      "name": "Fuzzing",
+      "kind": "test-stage",
+      "summary": "Stage 5: differential fuzz targets against the oracle with go test -fuzz. A failing input lands in testdata/fuzz/ and stays tracked as a regression.",
+      "status": "planned"
+    },
+    {
+      "id": "ts-golden",
+      "component": "test-system",
+      "name": "Golden files",
+      "kind": "test-stage",
+      "summary": "Stage 6: cases worth reading by eye, such as graphs, strings and DP tables, live in testdata/ as text. The coach writes the -update plumbing.",
+      "status": "planned"
+    },
+    {
+      "id": "ts-doubling",
+      "component": "test-system",
+      "name": "Doubling experiments",
+      "kind": "test-stage",
+      "summary": "Stage 7: benchmarks use testing.B with b.Loop at n, 2n, 4n. BenchmarkAppend at 1000 to 8000 closed with total time doubling, per-append flat and allocs plus one per doubling; this is not the topic completion.",
+      "status": "active"
+    },
+    {
+      "id": "ts-check-sh",
+      "component": "test-system",
+      "name": "scripts/check.sh",
+      "kind": "script",
+      "summary": "Not yet written or tracked. When tracked it fails on any file gofmt -l names, then runs go vet ./... and go test -race -shuffle=on ./...; long fuzzing and benchmarks never run in the board check.",
+      "status": "planned"
+    },
+    {
+      "id": "ts-check-gates",
+      "component": "test-system",
+      "name": "gofmt, go vet and race tests",
+      "kind": "test-stage",
+      "summary": "The check contract gates: gofmt -l names no file, go vet ./... is clean, and go test -race -shuffle=on ./... is green; long fuzz and benchmarks are run on purpose. tutorboard.json declares go test ./... now; no scripts/check.sh check is wired yet.",
+      "status": "active"
+    }
+  ],
+  "part_relations": [
+    {
+      "id": "pr-append-cap",
+      "from": "da-append",
+      "to": "da-cap",
+      "label": "grows using",
+      "explanation": "Append checks capacity and allocates double the backing storage when full, amortizing append to constant time."
+    },
+    {
+      "id": "pr-append-len",
+      "from": "da-append",
+      "to": "da-len",
+      "label": "maintains",
+      "explanation": "Append increments the logical length and writes at the new last index."
+    },
+    {
+      "id": "pr-set-at",
+      "from": "da-set",
+      "to": "da-at",
+      "label": "writes the slot read by",
+      "explanation": "Set writes the element at index i; At reads it back, and At/Set cases are a later rung of the test exercise."
+    },
+    {
+      "id": "pr-new-len",
+      "from": "da-new",
+      "to": "da-len",
+      "label": "starts at zero",
+      "explanation": "New returns an array with empty backing storage and Len 0; card 0020 moves New inside the t.Run closure so each subtest starts isolated at Len 0."
+    },
+    {
+      "id": "pr-testappend-append",
+      "from": "da-testappend",
+      "to": "da-append",
+      "label": "tests",
+      "explanation": "TestAppend appends one value per case and asserts the last At equals it; the cases currently share one array, which card 0020 corrects."
+    },
+    {
+      "id": "pr-benchmark-append",
+      "from": "da-benchmark",
+      "to": "da-append",
+      "label": "measures",
+      "explanation": "BenchmarkAppend measures append loops at 1000, 2000, 4000 and 8000 elements; the closed experiment shows total time doubling, per-append flat and allocs plus one per doubling."
+    },
+    {
+      "id": "pr-table-oracles",
+      "from": "ts-table-cases",
+      "to": "ts-oracles",
+      "label": "precedes",
+      "explanation": "Table cases (stage 1) come first; oracles (stage 2) then compare against a naive reference on generated inputs with a fixed seed."
+    },
+    {
+      "id": "pr-fuzz-oracles",
+      "from": "ts-fuzzing",
+      "to": "ts-oracles",
+      "label": "fuzzes against",
+      "explanation": "Differential fuzz targets compare an implementation against the oracle and keep any failing input in testdata/fuzz/ as a tracked regression."
+    },
+    {
+      "id": "pr-doubling-table",
+      "from": "ts-doubling",
+      "to": "ts-table-cases",
+      "label": "introduced alongside",
+      "explanation": "Dynamic array introduces table cases (stage 1) and the first doubling table (stage 7); the benchmark closed at card 0018 while the TestAppend exercise continues."
+    },
+    {
+      "id": "pr-check-gates",
+      "from": "ts-check-gates",
+      "to": "ts-check-sh",
+      "label": "are the gates in",
+      "explanation": "scripts/check.sh fails on gofmt -l output, then runs go vet ./... and go test -race -shuffle=on ./... so those gates guard every test stage."
+    },
+    {
+      "id": "pr-check-table",
+      "from": "ts-check-sh",
+      "to": "ts-table-cases",
+      "label": "guards",
+      "explanation": "The check contract runs the test suite including table cases once scripts/check.sh is tracked; until then tutorboard.json check is go test ./... and no check script exists."
+    }
+  ],
+  "progress": [],
+  "next": {
+    "component": "dynamic-array",
+    "text": "Card 0020 corrects isolation only: move New[int]() inside the t.Run closure so each subtest starts at Len 0. Later rungs: append count, Cap and At/Set cases, invariant checker, shared suite."
+  },
+  "current": "dynamic-array"
+}
