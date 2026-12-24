@@ -174,7 +174,7 @@ def find_repo(start=None):
         return found
     if is_atlas_root(start) or any(is_atlas_root(a) for a in _ancestors(start)):
         raise NoWorkspace(
-            "%s is not a workspace: run this inside a course or project, pass "
+            "%s is not a workspace: run this inside a course, project or media subject, pass "
             "--repo, or set TUTORBOARD_SESSION" % start)
     return start
 

@@ -2424,6 +2424,11 @@ async function headerFlow() {
   const row = Array.prototype.filter.call(pick.querySelectorAll('#subjpick-list button'),
     (b) => b.textContent === 'Linear Algebra')[0];
   row ? ok('listing them by name') : fail('the picker lists ' + pick.textContent);
+  const mediaRow = Array.prototype.filter.call(pick.querySelectorAll('#subjpick-list button'),
+    (b) => b.dataset.subject === 'media/Story-Manga')[0];
+  mediaRow && mediaRow.textContent === 'Story-Manga — manga'
+    ? ok('a media subject row shows its medium')
+    : fail('the media row says ' + (mediaRow && mediaRow.textContent));
   if (row) row.click();
   await sleep(20);
   const bound = posts('/bind');
@@ -2544,7 +2549,7 @@ async function headerFlow() {
   let ends = posts('/end').length;
   end.click();
   await sleep(40);
-  !pick.hidden && !head.hidden && head.textContent === 'Send this lecture to a course or project, then end'
+  !pick.hidden && !head.hidden && head.textContent === 'Send this lecture to a course, project or media, then end'
     && !skip.hidden && posts('/end').length === ends && !end.classList.contains('armed')
     ? ok('one tap on End of an unbound session opens the picker to send it, posting nothing')
     : fail('End on an unbound session: picker hidden=' + pick.hidden + ' head=' + head.textContent);

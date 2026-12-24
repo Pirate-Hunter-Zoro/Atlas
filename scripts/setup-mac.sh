@@ -139,7 +139,8 @@ echo "== 2b. Cloudflare access"
 # With no config, no agent is left loaded.
 shopt -s nullglob
 cf_cfg=("$ROOT"/courses/*/.atlas/cloudflare-access.json \
-        "$ROOT"/projects/*/.atlas/cloudflare-access.json)
+        "$ROOT"/projects/*/.atlas/cloudflare-access.json \
+        "$ROOT"/media/*/.atlas/cloudflare-access.json)
 shopt -u nullglob
 CF_LABEL="com.mikeyferguson.cloudflare-access"
 CF_AGENT="$HOME/Library/LaunchAgents/$CF_LABEL.plist"

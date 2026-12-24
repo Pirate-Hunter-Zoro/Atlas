@@ -32,7 +32,7 @@ for k, v in (("GIT_AUTHOR_NAME", "t"), ("GIT_AUTHOR_EMAIL", "t@t"),
              ("GIT_COMMITTER_NAME", "t"), ("GIT_COMMITTER_EMAIL", "t@t")):
     os.environ[k] = v
 
-from tutorboard import brief, build, media, sense, sessions, subjects  # noqa: E402
+from tutorboard import brief, build, media, mode, sense, sessions, subjects  # noqa: E402
 from tutorboard.course import homework, library                         # noqa: E402
 
 fails = []
@@ -289,6 +289,15 @@ try:
           and sense.is_media(project_repo) is False
           and sense.is_project(media_repo) is False
           and sense.is_project(project_repo) is True)
+    mode.set_mode(media_repo, "do", "test")
+    mode.set_mode(media_repo, "teach", "test")
+    media_mode_lines = [json.loads(x) for x in read(
+        os.path.join(manga_sess, "inbox", "messages.jsonl")).splitlines() if x.strip()]
+    media_teach_line = media_mode_lines[-1].get("text", "")
+    check("a media session's teach mode notice names COMPANION.md and no write-up",
+          "board/COMPANION.md" in media_teach_line
+          and "TEACHING.md" not in media_teach_line
+          and "no write-up" in media_teach_line, media_teach_line)
     companion = read(os.path.join(ROOT, "COMPANION.md"))
     teaching = read(os.path.join(ROOT, "TEACHING.md"))
     check("COMPANION.md states the spoiler boundary and refusal shape",
@@ -361,6 +370,14 @@ try:
         code, out = board(args, session=manga_sess)
         check(label, code != 0 and why in out
               and guide_doc(manga_root) is None, out)
+
+    code, out = board(["guide", "add", "media/Story-Manga", "Terms", "too-late",
+                       "--title", "Too late", "--revealed", "ch 3"],
+                      session=manga_sess)
+    check("an unrecorded later revealing position is refused as after current, "
+          "naming the current position",
+          code != 0 and "after the current position 'ch 2'" in out
+          and "not a recorded position" in out and guide_doc(manga_root) is None, out)
 
     # Valid adds: one revealed at an earlier position, one at the current one
     # (omitted --revealed means current).
@@ -597,6 +614,11 @@ try:
               found.get("medium") == "book"
               and media.read_progress(new_root) == ["Book 1"]
               and [e["id"] for e in media.list_guide(new_root)] == ["hero"])
+        renamed_brief = brief.media_sense(repo_old, sessions.get(old_sid, base))
+        check("a renamed media subject's brief names its canonical new id",
+              "guide: media/New-Story/guide.json" in renamed_brief
+              and "board guide list media/New-Story" in renamed_brief
+              and "media/Old-Story" not in renamed_brief, renamed_brief)
     finally:
         subjects.LEGACY.pop("media/Old-Story", None)
 

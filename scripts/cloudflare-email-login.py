@@ -482,7 +482,7 @@ def config_paths(extra):
     if extra:
         return [os.path.abspath(os.path.expanduser(p)) for p in extra]
     out = []
-    for base in ("courses", "projects"):
+    for base in ("courses", "projects", "media"):
         out += sorted(glob.glob(os.path.join(
             ATLAS, base, "*", ".atlas", "cloudflare-access.json")))
     return out

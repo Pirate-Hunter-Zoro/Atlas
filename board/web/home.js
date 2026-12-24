@@ -2,8 +2,8 @@
    home.js -- the start screen.
 
    Top to bottom: the open sessions (Continue), New session and New canvas,
-   notices, a search, the courses and the projects (most recently
-   used first), past sessions (the newest ten), the actions, and settings.
+   notices, a search, courses, projects and media (most recently used first),
+   past sessions (the newest ten), the actions, and settings.
 
    Everything it reads is unprefixed and one of these: GET /sessions.json,
    /subjects.json, /notices.json, /sync.json (the sync health) and
@@ -11,7 +11,7 @@
    not). Everything it writes is one of: POST /sessions/new, /subjects/new,
    /subject/delete, /session/delete,
    /client-error (what broke on this page, for the board's log), a past
-   session's /s/<id>/send (an unbound one, sent to a course or project), and
+   session's /s/<id>/send (an unbound one, sent to a course, project or media), and
    for Annotate a PDF the new session's own /s/<id>/bind, /upload (a file from
    the iPad) or /fetch (an address), and /file.
    New canvas opens a new session at /s/<id>/slate, a canvas; a canvas's row
@@ -290,7 +290,7 @@ function pastRow(rec) {
 /* A session row with its delete beside it: the first tap arms it for 4 s,
    the second posts /session/delete and the session goes to the trash. A past
    session bound to nothing also has "send to…", the sheet that gives it a
-   course or project, disabled while its wrap-up is running (`wrapping`):
+   course, project or media subject, disabled while its wrap-up is running (`wrapping`):
    that wrap-up may be choosing a subject itself. */
 function withDelete(row, rec) {
   var wrap = el("div", "row-wrap");
@@ -299,7 +299,7 @@ function withDelete(row, rec) {
   if (rec.ended && !rec.subject) {
     var send = el("button", "row-make", "send to…");
     send.type = "button";
-    send.title = "send this session to a course or project";
+    send.title = "send this session to a course, project or media";
     send.setAttribute("data-send-for", rec.id);
     send.onclick = function () { openSender(rec); };
     if (rec.wrapping) {
@@ -565,7 +565,7 @@ function fillAnnotSubjects() {
       els.annotSubject.appendChild(host);
     }
     g[1].forEach(function (s) {
-      var o = el("option", "", subjectName(s));
+      var o = el("option", "", subjectLabel(s));
       o.value = s.id;
       host.appendChild(o);
     });
@@ -771,11 +771,17 @@ function subjectLink(s, last) {
 
 function subjectName(s) { return s.name || s.slug || s.id; }
 
+/* What a picker or list row calls a subject: its name, with a media
+   subject's medium shown beside it ("Dorohedoro — manga"). */
+function subjectLabel(s) {
+  return subjectName(s) + (s && s.medium ? " — " + s.medium : "");
+}
+
 /* Story guide entries matching the search, across every media subject:
    titles and aliases, case-insensitive. Each row opens that entry in its
    Story page. Nothing is drawn when the search is empty. */
 function paintStoryHits(q) {
-  if (!els.mediaHits) return;
+  if (!els.mediaHits) return 0;
   els.mediaHits.textContent = "";
   var all = (storiesData && Array.isArray(storiesData.entries)) ? storiesData.entries : [];
   var hits = !q ? [] : all.filter(function (e) {
@@ -808,6 +814,7 @@ function paintStoryHits(q) {
     els.mediaHitsNone.textContent = "No story entry matches.";
     els.mediaHitsNone.hidden = !q || hits.length > 0;
   }
+  return hits.length;
 }
 
 /* THE ONE ORDER every picker offers subjects in, here and on the board and
@@ -886,7 +893,8 @@ function paintSubjects(data) {
     els.mediaNone.textContent = q ? "No media matches." : "No media yet.";
     els.mediaNone.hidden = media.length > 0;
   }
-  paintStoryHits(q);
+  var hitCount = paintStoryHits(q);
+  if (els.mediaList && q && hitCount) els.mediaNone.hidden = true;
 }
 
 /* --------------------------------------------- deleting a subject, the sheet */
@@ -1012,7 +1020,7 @@ function dropSubject() {
 }
 
 /* --------------------------------------- sending a past session, the sheet */
-/* An unbound session that has ended goes to a course or project with POST
+/* An unbound session that has ended goes to a course, project or media with POST
    /s/<id>/send: bound, its uploads filed into that subject's materials/, and
    its wrap-up (write-ups from the recap, TUTOR.md) written there. Every
    subject is offered, the most recently used first, narrowed by the sheet's
@@ -1057,8 +1065,8 @@ function paintSender() {
       b.setAttribute("data-id", s.id);
       b.appendChild(el("span", "sender-kind", s.kind === "project" ? "project"
         : s.kind === "media" ? "media" : "course"));
-      b.appendChild(el("span", "", subjectName(s)));
-      b.onclick = function () { sendTo(s.id, subjectName(s)); };
+      b.appendChild(el("span", "", subjectLabel(s)));
+      b.onclick = function () { sendTo(s.id, subjectLabel(s)); };
       els.senderList.appendChild(b);
     });
   });
@@ -1365,14 +1373,14 @@ function refresh() {
   return Promise.all([
     needed("/sessions.json"),
     needed("/subjects.json"),
-    needed("/stories.json"),
+    needed("/stories.json").catch(function () { return null; }),
     getJSON("/notices.json").catch(function () { return null; })
   ]).then(function (all) {
     els.dot.className = "dot live";
     retryWait = RETRY_FIRST;
     sessionsData = all[0] || { sessions: [] };
     subjectsData = all[1] || { subjects: [] };
-    storiesData = all[2] || { entries: [] };
+    storiesData = all[2] || storiesData || { entries: [] };
     subjectsMissed = false;
     keepSubjects(subjectsData);
     paintSessions(sessionsData);

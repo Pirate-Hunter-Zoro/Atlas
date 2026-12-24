@@ -372,7 +372,7 @@ def _under(rel, base):
 # what may be held
 # ---------------------------------------------------------------------------
 def subject_of(rel):
-    """`courses/X` or `projects/X` for a repository-relative path, or ""."""
+    """`courses/X`, `projects/X` or `media/X` for a repository-relative path, or ""."""
     parts = rel.split("/")
     if len(parts) >= 2 and parts[0] in dict(subjects.DIRS) and parts[1] \
             and not parts[1].startswith("."):
@@ -409,7 +409,7 @@ def resolve(top, words, cwd=None, others=None):
             continue
         subject = subject_of(rel)
         if not subject:
-            problems.append("%s is not inside a course or project" % rel)
+            problems.append("%s is not inside a course, project or media subject" % rel)
             continue
         if rel == subject:
             problems.append("%s is the whole subject; name the directories or "

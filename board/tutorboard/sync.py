@@ -61,8 +61,8 @@ CODE_PREFIX = "refs/heads/code/"
 
 
 def atlas_of(subject):
-    """The Atlas root holding `subject`: the parent of its `courses/` or
-    `projects/`, else `subject` itself -- the Atlas root an unbound
+    """The Atlas root holding `subject`: the parent of its `courses/`,
+    `projects/` or `media/`, else `subject` itself -- the Atlas root an unbound
     session's Repo names, or a tree that stands alone."""
     subject = os.path.abspath(subject)
     parent = os.path.dirname(subject)

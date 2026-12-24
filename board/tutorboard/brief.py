@@ -190,9 +190,12 @@ def media_sense(repo, st):
     shows at once."""
     from . import media                                       # local: light
     root = repo.root
+    base = getattr(repo, "atlas", None)
     subject = str((st or {}).get("subject") or "").strip().strip("/")
-    if not subject:
-        found = subjects.find(root, getattr(repo, "atlas", None))
+    if subject:
+        subject = subjects.canonical(subject, base)
+    else:
+        found = subjects.find(root, base)
         subject = (found or {}).get("id") or subjects.identify(root)
     cfg = config.read_config(root)
     medium = cfg.get("medium") or "INVALID OR MISSING (%s)" % (

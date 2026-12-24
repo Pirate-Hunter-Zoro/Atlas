@@ -34,10 +34,10 @@
     <span id="dot" class="dot" title="connection"></span>
     <!-- THE SESSION'S FOUR CONTROLS, and only these four (test/link.js counts
          `.sess-ctl`): the subject chip, the teach/do toggle, Make and End. The
-         chip names the course or project, or says "unbound", and is the way to
-         bind it; the course's name is its label. -->
+         chip names the course, project or media, or says "unbound", and is the
+         way to bind it; the subject's name is its label. -->
     <button id="btn-subject" class="sess-ctl subject-chip" type="button"
-            title="the course or project this session is about"><span id="course">unbound</span><span class="caret"> ▾</span></button>
+            title="the course, project or media this session is about"><span id="course">unbound</span><span class="caret"> ▾</span></button>
     <!-- A media-bound session's way to its subject's Story page; hidden for
          every other kind, and not one of the four session controls. -->
     <a id="btn-story" class="story-link" href="/story" title="open this story's guide" hidden>story</a>
@@ -203,7 +203,7 @@
   <p id="make-said" class="hdrmenu-note muted"></p>
 </div>
 
-<!-- THE SUBJECT CHIP'S PICKER: every course and project, and a new one, the
+<!-- THE SUBJECT CHIP'S PICKER: every course, project and media, and a new one, the
      bound subject and the recently used ones first, and a line that filters
      them. A tap binds the session; a new one is made, committed, then bound.
      End on an unbound session opens it to SEND: the tap ends the session into
@@ -453,7 +453,7 @@
   <div class="scratch-foot">
     <button id="btn-add-file" type="button">add a file</button>
     <span class="muted">It lands in this session and the tutor reads it with what
-      you say next, then files it into the course or project. You can also drop
+      you say next, then files it into the course, project or media. You can also drop
       one anywhere on this page, or write on the <a href="/slate">slate</a>.</span>
   </div>
 </aside>

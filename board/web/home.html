@@ -18,7 +18,7 @@
 <script src="/static/typeface.js" defer onerror="(window.bootMissed=window.bootMissed||[]).push(this.src)"></script>
 </head>
 <!-- The start screen. Top to bottom: open sessions, a new one, notices, a
-     search, the courses and projects, past sessions, three actions, settings. -->
+     search, courses, projects and media, past sessions, three actions, settings. -->
 <body>
 
 <header id="bar">
@@ -157,8 +157,8 @@
 
 </main>
 
-<!-- A new course or project: a name. POST /subjects/new makes and commits
-     it. -->
+<!-- A new course, project or media subject: a name, and a medium for media.
+     POST /subjects/new makes and commits it. -->
 <div id="maker" class="sheet" hidden>
   <div class="sheet-box" role="dialog" aria-modal="true" aria-labelledby="maker-title">
     <p class="eyebrow" id="maker-kind">new course</p>
@@ -196,7 +196,7 @@
   </div>
 </div>
 
-<!-- Deleting a course or project from its row. GET /subject/delete says
+<!-- Deleting a course, project or media subject from its row. GET /subject/delete says
      first whether it can go and why not; only then is its slug asked for,
      typed exactly, and POST /subject/delete moves it to the trash in one
      commit. -->
@@ -225,7 +225,7 @@
   </div>
 </div>
 
-<!-- Sending an unbound session that has ended to a course or project: POST
+<!-- Sending an unbound session that has ended to a course, project or media: POST
      /s/<id>/send binds it, files its uploads into that subject's materials/
      and has its TUTOR.md follow. + new makes the subject first,
      through the maker sheet. -->
@@ -265,8 +265,8 @@
     <input id="annot-url" type="url" inputmode="url" autocomplete="off"
            autocapitalize="off" autocorrect="off" spellcheck="false"
            placeholder="or the PDF's address: https://…">
-    <p class="sheet-line">Keep it in a course or project? The tutor can file
-      it later instead.</p>
+    <p class="sheet-line">Keep it in a course, project or media? The tutor can
+      file it later instead.</p>
     <select id="annot-subject">
       <option value="">not yet: it stays in the session</option>
     </select>

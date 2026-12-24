@@ -241,11 +241,9 @@ def _check_revealed(revealed_at, positions):
         raise Refused("revealed_at is a position string")
     said = revealed_at.strip()
     if said not in positions:
-        raise Refused("revealed_at %r is not a recorded position (recorded: %s)"
-                      % (revealed_at, " -> ".join(positions)))
-    if positions.index(said) > len(positions) - 1:
-        raise Refused("revealed_at %r is after the current position %r"
-                      % (said, positions[-1]))
+        raise Refused("revealed_at %r is not a recorded position (recorded: %s); "
+                      "it is after the current position %r or unknown"
+                      % (revealed_at, " -> ".join(positions), positions[-1]))
     return said
 
 
@@ -274,8 +272,6 @@ def _entry(raw, positions):
     if not positions:
         return None
     if revealed_at not in positions:
-        return None
-    if positions.index(revealed_at) > len(positions) - 1:
         return None
     links = raw.get("links", [])
     if not isinstance(links, list) or not all(

@@ -540,6 +540,8 @@ class Handler(BaseHTTPRequestHandler):
                 if one["kind"] == "media":
                     positions = _media_positions(one["root"])
                     item["medium"] = one.get("medium") or ""
+                    if one.get("medium_problem"):
+                        item["medium_problem"] = one["medium_problem"]
                     item["positions"] = positions
                     item["current"] = positions[-1] if positions else ""
                 listed.append(item)

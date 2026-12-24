@@ -15,6 +15,7 @@ import sys
 import tempfile
 import threading
 import time
+import urllib.parse
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
@@ -203,20 +204,27 @@ check("/subjects.json lists courses, projects and media",
       and "media/Story-Show" in by_id)
 check("course and project records keep exactly id, kind, slug and name",
       others and all(set(s) == base_keys for s in others))
-check("media records add medium, positions and current",
-      media_ones
+valid_media = [s for s in media_ones
+               if s["id"] in ("media/Story-Manga", "media/Story-Anime",
+                              "media/Story-Show")]
+check("valid media records add medium, positions and current",
+      valid_media
       and all(set(s) == base_keys | {"medium", "positions", "current"}
-              for s in media_ones)
+              for s in valid_media)
       and by_id["media/Story-Manga"]["medium"] == "manga"
       and by_id["media/Story-Manga"]["positions"] == ["ch 1", "ch 2"]
       and by_id["media/Story-Manga"]["current"] == "ch 2"
       and by_id["media/Story-Anime"]["current"] == "s2e1"
       and by_id["media/Story-Show"]["medium"] == "show")
-check("an invalid or missing medium lists as empty, with no position",
+check("an invalid or missing medium lists as empty, with its reason and no position",
       by_id["media/NoMedium"]["medium"] == ""
       and by_id["media/NoMedium"]["current"] == ""
+      and "names no medium" in by_id["media/NoMedium"]["medium_problem"]
       and by_id["media/BadMedium"]["medium"] == ""
-      and by_id["media/BadMedium"]["positions"] == [])
+      and by_id["media/BadMedium"]["positions"] == []
+      and "novel" in by_id["media/BadMedium"]["medium_problem"])
+check("only invalid or missing media carry medium_problem",
+      all("medium_problem" not in s for s in valid_media))
 check("/subjects.json leaks no filesystem path", not leaks(got), leaks(got))
 
 # ---------------------------------------------------------------------------
@@ -252,8 +260,12 @@ check("the guide payload has nothing ahead of the current position",
 check("/story.json leaks no filesystem path", not leaks(got), leaks(got))
 
 status, got = ask("GET", "/story.json?subject=Story-Manga")
-check("it also resolves a media subject by its slug",
-      status == 200 and got.get("subject", {}).get("id") == "media/Story-Manga")
+check("a bare slug is refused: Story data is addressed by subject id only",
+      status == 404 and got.get("ok") is False, got)
+status, got = ask("GET", "/story.json?subject=" + urllib.parse.quote(
+    os.path.join(atlas, "media", "Story-Manga"), safe=""))
+check("a filesystem path is refused: Story data is addressed by subject id only",
+      status == 404 and got.get("ok") is False, got)
 status, got = ask("GET", "/story.json?subject=media%2FStory-Anime")
 check("a second medium of the same story returns its own guide and position alone",
       status == 200 and got["subject"]["medium"] == "anime"

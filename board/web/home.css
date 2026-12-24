@@ -2,8 +2,8 @@
    home.css -- the start screen.
 
    This is what start_url points at, so it is the first thing the installed app
-   shows: what is open, a new session, the courses and projects, and what has
-   ended. Every colour is a token defined in both palette blocks.
+   shows: what is open, a new session, the courses, projects and media, and what
+   has ended. Every colour is a token defined in both palette blocks.
    ========================================================================== */
 
 :root {

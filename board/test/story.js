@@ -324,6 +324,73 @@ const tabFor = (d, sec) => Array.from(d.querySelectorAll('#story-tabs button'))
     w.close();
   }
 
+  // 7. A valid guide id that collides with an Object.prototype property is
+  //    still an entry, listed and openable by deep link.
+  {
+    const proto = {
+      ok: true,
+      subject: { id: 'media/Proto-Manga', name: 'Proto Manga', slug: 'Proto-Manga',
+                 medium: 'manga', positions: ['ch 1'], current: 'ch 1' },
+      sections: SECTIONS,
+      guide: { sections: Object.fromEntries(SECTIONS.map((sec) => [sec, sec === 'Cast' ? [
+        { id: 'constructor', title: 'Constructor', aliases: [], body: 'Not dropped.',
+          revealed_at: 'ch 1', links: [] },
+        { id: 'caiman', title: 'Caiman', aliases: [], body: 'Links out.',
+          revealed_at: 'ch 1', links: ['constructor'] }
+      ] : []])) },
+      entries: [
+        { id: 'constructor', title: 'Constructor', aliases: [], body: 'Not dropped.',
+          revealed_at: 'ch 1', links: [], section: 'Cast' },
+        { id: 'caiman', title: 'Caiman', aliases: [], body: 'Links out.',
+          revealed_at: 'ch 1', links: ['constructor'], section: 'Cast' }
+      ]
+    };
+    const w = mount('?subject=media%2FProto-Manga&entry=constructor', proto);
+    const d = w.document;
+    await sleep(40);
+    check('an entry id colliding with Object.prototype is listed and opens by deep link',
+          rows(d).length === 2
+          && rows(d).some((r) => r.getAttribute('data-entry') === 'constructor')
+          && !d.getElementById('story-entry').hidden
+          && d.getElementById('entry-title').textContent === 'Constructor'
+          && d.getElementById('story-said').hidden);
+    w.close();
+  }
+
+  // 8. The real media/Dorohedoro-Manga subject and its empty Story payload:
+  //    the page shows its title, medium badge and both empty states.
+  {
+    const realRoot = path.join(__dirname, '..', '..', 'media', 'Dorohedoro-Manga');
+    const realCfg = JSON.parse(fs.readFileSync(path.join(realRoot, 'tutorboard.json'), 'utf8'));
+    const empty = {
+      ok: true,
+      subject: {
+        id: 'media/Dorohedoro-Manga', name: realCfg.name, slug: realCfg.name,
+        medium: realCfg.medium, positions: [], current: ''
+      },
+      sections: SECTIONS,
+      guide: { sections: Object.fromEntries(SECTIONS.map((sec) => [sec, []])) },
+      entries: []
+    };
+    const w = mount('?subject=media%2FDorohedoro-Manga', empty);
+    const d = w.document;
+    await sleep(40);
+    check('the real media/Dorohedoro-Manga subject opens with its medium badge',
+          realCfg.medium === 'manga'
+          && d.getElementById('story-title').textContent === 'Dorohedoro-Manga'
+          && d.getElementById('story-medium').textContent === 'manga'
+          && !d.getElementById('story-medium').hidden);
+    check('an empty guide shows the no-position and no-entries states',
+          !d.getElementById('story-progress-none').hidden
+          && d.getElementById('story-progress-none').textContent === 'No position recorded yet.'
+          && d.querySelectorAll('#story-progress .trail-pos').length === 0
+          && rows(d).length === 0
+          && !d.getElementById('story-list-none').hidden
+          && d.getElementById('story-list-none').textContent === 'No entries yet.'
+          && d.getElementById('story-entry').hidden);
+    w.close();
+  }
+
   console.log(errors.length ? '\n' + errors.length + ' FAILURES'
                             : '\nthe Story page shows the guide, searches it, links it and stays safe');
   process.exit(errors.length ? 1 : 0);

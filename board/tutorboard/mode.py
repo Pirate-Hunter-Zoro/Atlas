@@ -21,10 +21,26 @@ from .lesson import turns
 LINE = {
     "teach": "[mode] This session is now in TEACH mode. Withhold the code being "
              "learned; the method follows TEACHING.md.",
+    "teach_media": "[mode] This session is now in TEACH mode. Withhold the code "
+                   "being learned; the method follows board/COMPANION.md (the "
+                   "media companion method), and this subject gets no write-up.",
     "do": "[mode] This session is now in DO mode. Do what they ask yourself "
           "-- code, a computation, a file -- and only that; report what "
           "changed.",
 }
+
+
+def line_for(repo, mode):
+    """The inbox line for `mode` on `repo`: a media subject's teach notice
+    names the companion method and its no-write-up rule."""
+    if mode == "teach":
+        try:
+            from . import sense
+            if sense.is_media(repo) is True:
+                return LINE["teach_media"]
+        except Exception:                                    # noqa: BLE001
+            pass
+    return LINE[mode]
 
 
 def set_mode(repo, mode, by="student"):
@@ -53,6 +69,6 @@ def set_mode(repo, mode, by="student"):
     turns.write_turn(repo, record)
     os.makedirs(os.path.dirname(repo.messages_path), exist_ok=True)
     with open(repo.messages_path, "a", encoding="utf-8") as fh:
-        fh.write(json.dumps(dict(record, text=LINE[want], read=False,
+        fh.write(json.dumps(dict(record, text=line_for(repo, want), read=False,
                                  wake=False)) + "\n")
     return want, True

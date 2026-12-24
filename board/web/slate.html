@@ -23,13 +23,13 @@
 <div id="away">
   <a id="back" href="/board" title="back to the board">‹ board</a>
   <!-- A CANVAS (a session whose view is slate): its title; "Save to…", which
-       binds it to a course or project (POST /bind) and files its pages there,
+       binds it to a course, project or media subject (POST /bind) and files its pages there,
        neither ending it nor waking a tutor; "Give to the tutor", after a
        second tap, which hands every page over in one turn (POST /give); and
        End, which asks how it ends. -->
   <span id="notes-name" hidden></span>
   <button id="canvas-save" class="away-btn" type="button" hidden
-          title="file these pages in a course or project; the canvas stays open">Save to…</button>
+          title="file these pages in a course, project or media; the canvas stays open">Save to…</button>
   <button id="canvas-give" class="away-btn" type="button" hidden
           title="hand every page to the tutor: one turn reads them all">Give to the tutor</button>
   <button id="notes-end" class="away-btn" type="button" hidden
@@ -48,18 +48,28 @@
   </div>
 </div>
 <!-- WHERE A CANVAS GOES, in the one picker order: Random lessons, Recent,
-     Courses, Projects, and a new one. From "Save to…" a tap binds it there;
+     Courses, Projects, Media, and a new one. From "Save to…" a tap binds it there;
      from End a tap ends it into that subject (POST /end {subject}), and
      "keep it unfiled" ends it with no turn, the pages left in the session. -->
 <div id="notes-send" class="notes-send" hidden>
-  <p class="notes-send-head" id="notes-send-head">Keep the pages in a course or project, then end</p>
+  <p class="notes-send-head" id="notes-send-head">Keep the pages in a course, project or media, then end</p>
   <div id="notes-send-list"></div>
   <div class="notes-send-new">
     <button id="notes-new-course" type="button">+ new course</button>
     <button id="notes-new-project" type="button">+ new project</button>
+    <button id="notes-new-media" type="button">+ new media</button>
   </div>
   <div id="notes-send-form" class="notes-send-form" hidden>
     <input id="notes-send-name" type="text" autocomplete="off" placeholder="name">
+    <select id="notes-send-medium" aria-label="medium" hidden>
+      <option value="manga">manga</option>
+      <option value="anime">anime</option>
+      <option value="book">book</option>
+      <option value="film">film</option>
+      <option value="show">show</option>
+      <option value="game">game</option>
+      <option value="other">other</option>
+    </select>
     <button id="notes-send-go" type="button">make it, keep them there and end</button>
   </div>
   <div class="notes-send-acts">

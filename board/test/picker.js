@@ -146,7 +146,7 @@ const asks = (w, url) => w.asked.filter((a) => a.url === url).length;
     answer(LIST);
     await sleep(20);
     check('and the fresh one repaints it, and is kept for next time',
-          rows(w).join(',') === 'Random lessons,Galois Theory,Mosaic,Story Manga'
+          rows(w).join(',') === 'Random lessons,Galois Theory,Mosaic,Story Manga — manga'
           && JSON.parse(w.localStorage.getItem(KEY)).subjects.length === 4,
           rows(w).join(','));
     const heads = Array.from(w.document.querySelectorAll('#notes-send-list .notes-send-group'))
@@ -173,9 +173,52 @@ const asks = (w, url) => w.asked.filter((a) => a.url === url).length;
     const heads = Array.from(w.document.querySelectorAll('#notes-send-list .notes-send-group'))
       .map((e) => e.textContent);
     check('the picker offers Random lessons first, then Recent, Courses, Projects, Media',
-          rows(w).join(',') === 'Random lessons,Galois Theory,Probability,Mosaic,Story Manga'
+          rows(w).join(',') === 'Random lessons,Galois Theory,Probability,Mosaic,Story Manga — manga'
           && heads.join('|') === 'Recent|Courses|Projects|Media',
           rows(w).join(',') + ' / ' + heads.join('|'));
+    w.close();
+  }
+
+  // 1c. A media subject shows its medium in the picker, and + new media picks
+  //     the medium and posts it.
+  {
+    const made = { ok: true, subject: { id: 'media/Dorohedoro-Anime', kind: 'media',
+      slug: 'Dorohedoro-Anime', name: 'Dorohedoro-Anime', medium: 'anime' } };
+    const net = { '/subjects.json': LIST, '/sessions.json': { sessions: [] },
+      '/subjects/new': (body) => made,
+      [B + '/bind']: (body) => ({ ok: true, changed: true,
+        subject: { id: body.subject, name: 'Dorohedoro-Anime', kind: 'media', medium: 'anime' } }) };
+    const w = mount(net);
+    await sleep(20);
+    w.document.getElementById('canvas-save').click();
+    await sleep(20);
+    check('the picker lists a media subject with its medium',
+          rows(w).indexOf('Story Manga — manga') >= 0, rows(w).join(','));
+    const newMedia = w.document.getElementById('notes-new-media');
+    check('the canvas picker offers + new media',
+          !!newMedia && /course, project or media/.test(
+            w.document.getElementById('notes-send-head').textContent));
+    if (newMedia) newMedia.click();
+    const medium = w.document.getElementById('notes-send-medium');
+    check('+ new media asks for the medium, manga by default, all seven offered',
+          !w.document.getElementById('notes-send-form').hidden
+          && !!medium && !medium.hidden && medium.value === 'manga'
+          && Array.from(medium.querySelectorAll('option')).map((o) => o.value).join('|')
+             === 'manga|anime|book|film|show|game|other');
+    w.document.getElementById('notes-send-name').value = 'Dorohedoro-Anime';
+    if (medium) medium.value = 'anime';
+    w.document.getElementById('notes-send-go').click();
+    await sleep(40);
+    const madeReq = w.asked.filter((a) => a.url === '/subjects/new')[0];
+    check('it posts kind media with the chosen medium, then binds the canvas there',
+          madeReq && madeReq.body.kind === 'media'
+          && madeReq.body.name === 'Dorohedoro-Anime'
+          && madeReq.body.medium === 'anime'
+          && Object.keys(madeReq.body).sort().join(',') === 'kind,medium,name'
+          && w.asked.some((a) => a.url === B + '/bind'
+               && a.body.subject === 'media/Dorohedoro-Anime')
+          && /in Dorohedoro-Anime/.test(w.document.getElementById('canvas-save').textContent),
+          JSON.stringify(madeReq && madeReq.body));
     w.close();
   }
 

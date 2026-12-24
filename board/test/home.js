@@ -701,6 +701,19 @@ async function stubbed() {
           && fd.querySelectorAll('#open-list .row').length === 3);
   }
 
+  // A STORIES LIST THAT FAILS DOES NOT STOP THE HOME LISTS PAINTING.
+  {
+    const sw = load('', { fail: { '/stories.json': 1 } });
+    await sleep(80);
+    const sd = sw.document;
+    check('a /stories.json 502 is told to the board, but sessions and subjects still paint',
+          beacons(sw).some((r) => r.body.what === 'fetch' && r.body.src === '/stories.json')
+          && sd.getElementById('dot').className === 'dot live'
+          && sd.querySelectorAll('#open-list .row').length === 3
+          && sd.querySelectorAll('#course-list .row').length === 2
+          && sd.querySelectorAll('#project-list .row').length === 3);
+  }
+
   // New session goes to the board it was given.
   w.fetch = ((orig) => (u, init) => (String(u) === '/sessions/new'
     ? Promise.resolve({ status: 200, json: () => Promise.resolve({
@@ -1049,7 +1062,10 @@ async function stubbed() {
         revealed_at: 'ch 1' },
       { subject: 'media/Dorohedoro-Manga', subject_name: 'Dorohedoro-Manga', medium: 'manga',
         id: 'nikaido', title: 'Nikaido', aliases: ['Gyoza fan'], section: 'Cast',
-        revealed_at: 'ch 2' }] };
+        revealed_at: 'ch 2' },
+      { subject: 'media/Dorohedoro-Manga', subject_name: 'Dorohedoro-Manga', medium: 'manga',
+        id: 'toxic', title: 'Toxic <img src=x onerror="window.__pwned=1">',
+        aliases: ['bad <b>alias</b>'], section: 'Terms', revealed_at: 'ch 2' }] };
     const mw = load('', { over: {
       '/subjects.json': { ok: true, subjects: SUBJECTS.concat([MEDIA]) },
       '/stories.json': stories, '/sessions.json': listing } });
@@ -1064,6 +1080,19 @@ async function stubbed() {
           && /at: ch 2/.test(mrow.textContent)
           && /last: 2026-12-01/.test(mrow.textContent)
           && mrow.getAttribute('href') === '/story?subject=media%2FDorohedoro-Manga');
+    md.querySelector('[data-send-for="' + LECT + '"]').click();
+    const mediaSend = md.querySelector('#sender-list button[data-id="media/Dorohedoro-Manga"]');
+    check('home send picker shows a media subject with its medium',
+          mediaSend && /Dorohedoro-Manga — manga/.test(mediaSend.textContent)
+          && /media/.test(mediaSend.textContent), mediaSend && mediaSend.textContent);
+    md.getElementById('sender-close').click();
+    md.getElementById('act-annotate').click();
+    const mediaOpt = Array.from(md.querySelectorAll('#annot-subject option'))
+      .filter((o) => o.value === 'media/Dorohedoro-Manga')[0];
+    check('home Annotate select shows a media subject with its medium',
+          mediaOpt && mediaOpt.textContent === 'Dorohedoro-Manga — manga',
+          mediaOpt && mediaOpt.textContent);
+    md.getElementById('annot-close').click();
     const findMedia = md.getElementById('find');
     typeIn(findMedia, 'lizard');
     const hits = () => Array.from(md.querySelectorAll('#media-hits .story-hit'));
@@ -1073,12 +1102,18 @@ async function stubbed() {
             === '/story?subject=media%2FDorohedoro-Manga&entry=caiman'
           && !md.getElementById('media-hits').hidden
           && md.getElementById('media-hits-none').hidden
+          && md.getElementById('media-none').hidden
           && md.querySelectorAll('#media-list .row').length === 0);
     typeIn(findMedia, 'NIKAIDO');
     check('and by its title, case-insensitively',
           hits().length === 1 && /Nikaido/.test(hits()[0].textContent)
           && hits()[0].getAttribute('href')
             === '/story?subject=media%2FDorohedoro-Manga&entry=nikaido');
+    typeIn(findMedia, 'bad <b>');
+    check('a malicious story title or alias is drawn as literal text, never HTML',
+          hits().length === 1 && /bad <b>alias<\/b>/.test(hits()[0].textContent)
+          && !md.querySelector('#media-hits img, #media-hits b, #media-hits script')
+          && mw.__pwned === undefined, hits()[0] && hits()[0].textContent);
     typeIn(findMedia, 'nobody');
     check('a story entry search with no match says so and hides the hits',
           hits().length === 0 && md.getElementById('media-hits').hidden

@@ -160,7 +160,7 @@ function apply(got) {
     });
   }
 
-  var seen = {};
+  var seen = Object.create(null);
   var entries = [];
   rawEntries.forEach(function (pair) {
     var e = normEntry(pair.raw, pair.section || "", sections);
@@ -168,7 +168,7 @@ function apply(got) {
     seen[e.id] = true;
     entries.push(e);
   });
-  var byId = {};
+  var byId = Object.create(null);
   entries.forEach(function (e) { byId[e.id] = e; });
   entries.forEach(function (e) {
     e.links = e.links.filter(function (id) {

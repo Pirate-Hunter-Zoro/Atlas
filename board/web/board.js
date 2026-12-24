@@ -4567,8 +4567,8 @@ function paintHeader(state) {
   els.subjectBtn.dataset.bound = bound ? "1" : "0";
   els.subjectBtn.title = bound
     ? "this session is about " + els.course.textContent + " (tap to change)"
-    : st.ended ? "this session ended bound to nothing (tap to send it to a course or project)"
-    : "this session is not bound to a course or project yet (tap to bind it)";
+    : st.ended ? "this session ended bound to nothing (tap to send it to a course, project or media)"
+    : "this session is not bound to a course, project or media yet (tap to bind it)";
   /* A MEDIA-BOUND SESSION links to its Story page; every other kind hides it. */
   if (els.storyLink) {
     var mediaId = st.subject_id || st.subject || "";
@@ -4588,7 +4588,7 @@ function paintHeader(state) {
   var endedText = document.getElementById("endedbar-text");
   if (endedText) {
     endedText.textContent = ended && !bound
-      ? "This session ended bound to nothing. Its chip still sends it to a course or project."
+      ? "This session ended bound to nothing. Its chip still sends it to a course, project or media."
       : "This session has ended. It is read-only.";
   }
   paintCodeBar(st);
@@ -4824,14 +4824,14 @@ function postEnd(body) {
   });
 }
 
-/* THE SUBJECT CHIP: pick a course or project, or make one, and bind -- or,
-   in the modes `picking` names, send. */
+/* THE SUBJECT CHIP: pick a course, project or media subject, or make one, and
+   bind -- or, in the modes `picking` names, send. */
 function pickSaid(text) { els.subjpickSaid.textContent = text || ""; }
 
 var PICK_HEAD = {
-  send: "Send this lecture to a course or project, then end",
-  late: "This session ended bound to nothing. Send it to a course or project",
-  make: "Bind this session to a course or project first"
+  send: "Send this lecture to a course, project or media, then end",
+  late: "This session ended bound to nothing. Send it to a course, project or media",
+  make: "Bind this session to a course, project or media first"
 };
 var PICK_GO = { bind: "make it and bind", make: "make it and bind",
                 send: "make it, send it there and end", late: "make it and send it there" };
@@ -4874,7 +4874,7 @@ function openPicker(mode, then) {
     pickList = (got && got.subjects) || [];
     pickScratch = (got && got.scratch) || null;
     paintSubjects();
-  }, function () { pickSaid("The list of courses and projects did not come."); });
+  }, function () { pickSaid("The list of courses, projects and media did not come."); });
   fetch("/sessions.json").then(function (r) { return r.json(); }).then(function (got) {
     var seen = {};
     pickRecent = [];
@@ -4891,7 +4891,8 @@ function openPicker(mode, then) {
 function subjectRow(one) {
   var b = document.createElement("button");
   b.type = "button";
-  b.textContent = one.name || one.slug || one.id;
+  b.textContent = (one.name || one.slug || one.id)
+    + (one.medium ? " — " + one.medium : "");
   b.dataset.subject = one.id;
   b.dataset.kind = one.kind || "";
   if (one.medium) b.dataset.medium = one.medium;
@@ -4904,8 +4905,8 @@ function subjectRow(one) {
 
 /* THE ONE PICKER ORDER, as home and the canvas offer it too: Random lessons
    (the catch-all, `scratch`) first and under no heading; then the bound
-   subject and the recently used ones under "Recent"; then every other course
-   and every other project. */
+   subject and the recently used ones under "Recent"; then every other course,
+   every other project and every other media subject. */
 function paintSubjects() {
   var host = els.subjpickList;
   host.textContent = "";

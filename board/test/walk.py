@@ -313,6 +313,8 @@ try:
     write(home, "projects/Speech-Lab/tutorboard.json", '{"name": "Speech-Lab"}')
     write(home, "projects/Speech-Lab/speech_lab/grade.py",
           "def grade(a, b):\n" + BODY + "\n")
+    write(home, "media/Story-Manga/tutorboard.json",
+          '{"name": "Story-Manga", "medium": "manga"}')
     write(home, "projects/Speech-Lab/results/r.py", "def r():\n" + BODY + "\n")
     write(home, "board/tutorboard/sync.py",
           "def run_once(base):\n" + BODY + "\n")
@@ -332,9 +334,9 @@ try:
     walk._cache.clear()
     ws = os.path.join(home, "courses", "Topology")
 
-    check("only what is under courses/ and projects/ is a subject",
+    check("only what is under courses/, projects/ and media/ is a subject",
           [w["id"] for w in subjects.all()]
-          == ["courses/Topology", "projects/Speech-Lab"])
+          == ["courses/Topology", "projects/Speech-Lab", "media/Story-Manga"])
     check("and there is no second tree to resolve into",
           not hasattr(walk, "resolve_any") and not hasattr(walk, "ELSEWHERE"))
 

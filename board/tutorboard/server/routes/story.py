@@ -5,8 +5,8 @@
     GET  /stories.json              every media subject and the entries
                                     revealed up to its current position
 
-Subjects are addressed by id, read from `subjects.all()` or `subjects.find`;
-no filesystem path ever goes into a reply.
+Subjects are addressed by exact subject id, read from `subjects.all()`;
+no bare slug or filesystem path is accepted, and no path ever goes into a reply.
 """
 
 from . import NOT_MINE, asked_subject
@@ -29,12 +29,16 @@ def _entries(root):
 
 
 def _subject(h, repo):
-    """The subject record this request names, by id first, else by `repo`'s
-    root (a session's bound subject, or a sessionless subject Repo)."""
+    """The subject record this request names, by exact subject id first, else
+    by `repo`'s root (a session's bound subject, or a sessionless subject
+    Repo). A bare slug or filesystem path is never an address."""
     base = registry.base_of(repo)
     raw = asked_subject(h)
     if raw:
-        return subjects.find(raw, base)
+        for one in subjects.all(base):
+            if one.get("id") == raw:
+                return one
+        return None
     return subjects.find(repo.root, base)
 
 

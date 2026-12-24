@@ -115,8 +115,8 @@ session. The server passes its own Atlas (`registry.atlas`), never the code's tr
   A `doc` whose `subject` is not the session's (bound elsewhere since) is read, inked and
   `/seen` in that subject (`sessions.reading`): the board names it as
   `?subject=` (`docSubject` in board.js), and a request naming none takes the stored
-  `doc`'s when the id is that one's. The subject must be an existing `courses/<X>` or
-  `projects/<X>` (`sessions.subject_dir`) whose library holds the id; anything else is
+  `doc`'s when the id is that one's. The subject must be an existing `courses/<X>`,
+  `projects/<X>` or `media/<X>` (`sessions.subject_dir`) whose library holds the id; anything else is
   refused, and a `doc` naming one that is not opens the bare `/s/<id>/board`. `bind` stamps
   the old subject on a `doc` that names none. A session's own upload (`uploads-<name>`) is
   in no subject's library, so it gets no subject and is always the session's.

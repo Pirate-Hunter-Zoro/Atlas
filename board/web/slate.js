@@ -136,7 +136,7 @@ function paintSave() {
   var bound = notesState.subject;
   saveBtn.textContent = bound ? "in " + (subjectName || bound) : "Save to…";
   saveBtn.title = bound ? "filed in " + (subjectName || bound) + "; tap to move it"
-                        : "file these pages in a course or project; the canvas stays open";
+                        : "file these pages in a course, project or media; the canvas stays open";
 }
 
 /* GIVE TO THE TUTOR, after a second tap within four seconds: one turn reads
@@ -276,7 +276,7 @@ function finishEnd(body) {
   });
 }
 
-/* SAVE TO…: bind the canvas to a course or project (POST /bind), which files
+/* SAVE TO…: bind the canvas to a course, project or media subject (POST /bind), which files
    its pages there; it neither ends nor wakes anything. A move off a subject
    it has already filed pages in comes back `confirm`, and only a second tap
    on the same subject moves it. One at a time, held until it answers, so
@@ -352,14 +352,15 @@ var sendPanel = document.getElementById("notes-send");
 var sendList = document.getElementById("notes-send-list");
 var sendForm = document.getElementById("notes-send-form");
 var sendName = document.getElementById("notes-send-name");
+var sendMedium = document.getElementById("notes-send-medium");
 var sendMaking = null;
 var sendOpened = 0;           /* bumped each time the panel opens */
 var making = "";              /* the name a /subjects/new is held for, or "" */
 var sendMode = "keep";
 var RECENT = 4;
 var SEND_HEAD = {
-  bind: "Save this canvas to a course or project",
-  keep: "Keep the pages in a course or project, then end"
+  bind: "Save this canvas to a course, project or media",
+  keep: "Keep the pages in a course, project or media, then end"
 };
 var SEND_GO = { bind: "make it and save there", keep: "make it, keep them there and end" };
 
@@ -436,8 +437,8 @@ function askSubjects() {
     sendSubjects = got;
     keepSubjects(got);
   }).catch(function (e) {
-    sendFailed = e && e.late ? "The list of courses and projects did not come in time."
-                             : "The list of courses and projects did not come.";
+    sendFailed = e && e.late ? "The list of courses, projects and media did not come in time."
+                             : "The list of courses, projects and media did not come.";
   }).then(function () {
     sendAsking = null;
     if (!sendPanel.hidden && !ending) paintSend();
@@ -483,7 +484,8 @@ function paintSend() {
     g[1].forEach(function (one) {
       var b = document.createElement("button");
       b.type = "button";
-      b.textContent = one.name || one.slug || one.id;
+      b.textContent = (one.name || one.slug || one.id)
+        + (one.medium ? " — " + one.medium : "");
       b.dataset.subject = one.id;
       if (one.id === notesState.subject) b.className = "on";
       b.onclick = function () { chosen(one.id); };
@@ -506,6 +508,7 @@ function openSend(mode) {
   sendMaking = null;
   bindArmed = null;
   sendForm.hidden = true;
+  if (sendMedium) sendMedium.hidden = true;
   endPanel.hidden = true;
   document.getElementById("notes-send-head").textContent = SEND_HEAD[sendMode];
   document.getElementById("notes-send-go").textContent = SEND_GO[sendMode];
@@ -518,15 +521,22 @@ function openSend(mode) {
 }
 
 function startSendMaking(kind) {
-  sendMaking = kind;
+  sendMaking = kind === "media" ? "media" : kind === "project" ? "project" : "course";
   sendForm.hidden = false;
-  sendName.placeholder = kind === "project" ? "the project's name" : "the course's name";
+  if (sendMedium) {
+    sendMedium.hidden = sendMaking !== "media";
+    if (sendMaking === "media") sendMedium.value = "manga";
+  }
+  sendName.placeholder = sendMaking === "project" ? "the project's name"
+    : sendMaking === "media" ? "e.g. Dorohedoro-Manga" : "the course's name";
   sendSaid("");
 }
 
 if (sendPanel) {
   document.getElementById("notes-new-course").onclick = function () { startSendMaking("course"); };
   document.getElementById("notes-new-project").onclick = function () { startSendMaking("project"); };
+  var sendMediaBtn = document.getElementById("notes-new-media");
+  if (sendMediaBtn) sendMediaBtn.onclick = function () { startSendMaking("media"); };
   document.getElementById("notes-send-go").onclick = function () {
     var name = (sendName.value || "").trim();
     if (!sendMaking) return;
@@ -539,6 +549,9 @@ if (sendPanel) {
     }
     if (making) { slow(); return; }
     var body = { kind: sendMaking, name: name };
+    if (sendMaking === "media") {
+      body.medium = (sendMedium && sendMedium.value) || "manga";
+    }
     var opened = sendOpened;
     making = name;
     sendSaid("making " + name + "…");
