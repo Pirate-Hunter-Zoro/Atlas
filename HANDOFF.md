@@ -44,6 +44,53 @@ Rules that hold throughout:
 - **Python is standard library only. The web client is plain JavaScript.** External tools arrive
   through Homebrew or a subject's declared toolchain, never at board run time.
 
+## The work
+
+1. **Session branches.** Every tutoring session runs on its own branch on the
+   host that holds it (`session/<id>`), from up-to-date `main` to End, as
+   decided below. Re-inventory every place a session commits or writes tracked
+   paths: `sessions.new` and `sessions.end`, the wrap-up in
+   `runner/service.py`, `gitops.commit` and `push`, `bin/board`'s `session new`,
+   `bind --create`, `tools add` and `push`, the subject routes that create a
+   session, `code.end`, and `sync.Sync`. The main checkout stays on `main`; the
+   sync and freshness threads and any other open session are unaffected. Done
+   when tests cover both new-session entry points, a turn and a do-mode push
+   landing on the branch, a mid-session `main` advance, a clean merge, a
+   conflict resolved with both sides kept, a conflict left safely unmerged with
+   the branch kept and a clear failure, End retry and reopen, and no leftover
+   working-tree diff; `python3 board/test/run.py` is green; and the on-device
+   lines (new session on the iPad makes the branch; End merges, resolves,
+   pushes and deletes it) are added to *On the glass* when it lands.
+2. **A friend hosts their own board.** Make a friend able to run Atlas on their
+   own Mac with their own Tailscale account, own DeepSeek key and own git
+   credentials, and a friend on the owner's repository work on a session branch
+   the same way. Re-inventory every owner-only assumption: the clone URL and
+   `ai-config` clone in `bootstrap.sh` and `gitops.py`, `scripts/setup-mac.sh`,
+   `scripts/setup.sh`, `scripts/tools.sh`, the tests that expect them
+   (`host.py`, `hearing.py`, `commands.py`, `opencode_setup.py`), and every
+   document that says there is one Mac. `ai-config` becomes optional and its
+   absence is never a setup problem; a fork's `upstream` is part of bringing
+   `main` up to date. Done when a fresh synthetic home with no `ai-config` and
+   no Tailscale login runs `scripts/setup-mac.sh` twice, the second run
+   unchanged with no problems, and `board doctor --dry` and `board status` pass
+   on such a host; a fork with an `upstream` advances main; the owner's
+   existing host test stays green; and the iPad lines for a second tailnet are
+   in *On the glass*.
+3. **Terminal coaching and the workflow directives.** Add
+   `board tutor [<subject>] [--session <id>]` and the friend/terminal setup
+   path from the Owner decisions: a terminal session uses the same session
+   store, subject rules, mode, write-ups, `TUTOR.md` and session branch as the
+   board, needs no Tailscale, LaunchAgents or browser, and ends with the same
+   merge and push. Update the repository's `AGENTS.md`, `README.md`,
+   `board/README.md` and `board/TEACHING.md` (under 600 lines) for session
+   branches, friend hosts, forks, optional `ai-config` and terminal coaching,
+   and update `ai-config/INSTRUCTIONS.md` in ai-config's own repository. Done
+   when a stubbed-model test teaches a terminal lesson through one exercise
+   answer, write-up and `TUTOR.md` update and merges the branch at End; a clean
+   friend setup for terminal-only ends with zero problems with no Tailscale and
+   no `ai-config`; `python3 board/test/run.py` is green, including
+   `truthful.py` and `teaching.py`.
+
 ## Owner decisions
 
 - **Atlas stays public.**
@@ -126,6 +173,91 @@ Rules that hold throughout:
 - **Speech.**
   - Azure first, local last.
   - Narrates boxed text on a tap; nothing auto-plays and no voice is graded.
+- **Session branches.**
+  - A session is one board session (`sessions/<id>`), on its own host-local
+    branch `session/<id>`, named only from the validated id
+    (`sessions.ID_RE`) and never from a title, subject or model text. Opening
+    it from the app (including a canvas), `board session new` or `board tutor`
+    first brings `main` up to date, then creates the branch from it. Bringing
+    it up to date uses the guarded fetch/pull/merge already there
+    (`gitops.pull`, `merge_in`), includes `upstream` when that remote exists,
+    and never stashes, resets or forces. If it cannot, the reason is said and
+    the session opens on local `main` anyway.
+  - The main checkout stays on `main`. It serves the live board and may hold
+    several open sessions, so a session branch is never checked out there.
+    Every commit a session causes goes to its branch: End's commit, the
+    wrap-up, do-mode `board push`, `bind --create`, `board tools add`,
+    `board code --end`, and any other commit triggered by that session.
+    `main` receives nothing from the session until End. Session branches are
+    host-local and never pushed.
+  - End runs the wrap-up, merges `session/<id>` into `main`, resolves
+    conflicts, pushes `main`, and deletes the branch. A clean merge is
+    automatic. Generated `build/` output keeps this machine's side, as
+    `merge_in` already does. Text conflicts are resolved by a tutor turn that
+    keeps both sides' content: `TUTOR.md` through the 800-word memo rules,
+    `guide.json`, `map.json`, `progress.json` and `blueprint.json` through
+    their own `board` writers, and write-ups or documents by keeping both
+    contributions. No resolver silently drops a side. When it cannot resolve
+    safely, `main` is left unchanged, the branch is kept, the failure is
+    recorded in `push.json` and the board's health, and the next End retries.
+    A push happens only after the merge, never forced and never past an
+    unpushed commit of the owner's; session-branch commits count as board
+    commits for that rule.
+  - Reopening a session reuses or recreates its branch from current `main`.
+    An existing open session with no branch gets one on its next
+    session-caused commit. The sync thread keeps syncing only `main`, as
+    today, and ignores session branches.
+- **Friend hosts.**
+  - One brain per host: whoever runs a board on their own Mac runs every
+    model turn and compile for their own clone and their own tailnet. The
+    owner's Mac is the owner's; no friend's work joins it unless the owner
+    merges it.
+  - A friend uses their own fork of the public repository (recommended) or
+    the owner's repository when the owner has given them write access. A
+    fork's `origin` is their fork and `upstream` the owner's repository.
+    No script or document may hardcode `Pirate-Hunter-Zoro/Atlas.git` as the
+    only clone; bringing `main` up to date includes `upstream` when present.
+  - `ai-config` is optional everywhere. A friend cannot clone the owner's
+    private repository and its absence is never a warning or a setup
+    problem; they may put their own checkout there or none. The repository's
+    own `AGENTS.md`, `README.md` and `board/TEACHING.md` are enough for their
+    assistant.
+  - Each person has their own DeepSeek key at the standard machine path
+    (mode 600), their own Tailscale account and their own git identity.
+    Azure is optional with the local speech fallback. Nothing shared or keyed
+    enters git.
+  - A friend's board is loopback plus their own `tailscale serve`; never
+    Funnel, never a new login of its own. Two boards on one tailnet use
+    distinct `--name`s. No Tailscale is needed for loopback or terminal use.
+  - The public-repository guards stay in force everywhere and are never
+    weakened.
+- **Terminal coaching.**
+  - `board tutor [<subject>] [--session <id>]` is the terminal path with no
+    iPad, browser, Tailscale or board server: it creates or resumes a stored
+    session, binds or creates the subject, and runs the one assistant
+    (DeepSeek through OpenCode) interactively with the same brief, recap,
+    method, subject `RULES.md`, `TUTOR.md`, teach/do mode, write-ups and
+    session branch as the board. The terminal is the card surface: one
+    exercise and one question at a time in the chat, the student types the
+    answer, and the tutor grades and ladders under the same rules. Ending
+    merges and pushes the branch as End does.
+  - It still uses git, Python 3 and OpenCode with the person's own key; it
+    needs no LaunchAgent serving. Friend setup for a terminal-only machine
+    ends clean with zero problems when `ai-config`, Tailscale or Azure is
+    absent, and `board doctor --dry` and `board status` do not fail for a
+    missing tailnet or server there.
+  - A terminal session is an ordinary stored session, so the same session can
+    later be opened on a board if the friend hosts one.
+- **Workflow documents.**
+  - `AGENTS.md` (repository), `README.md`, `board/README.md` and
+    `board/TEACHING.md` state the session-branch flow, the friend paths and
+    terminal coaching, and drop the single-host, owner-only wording. Setup
+    and bootstrap headers match. `board/TEACHING.md` stays under 600 lines
+    and names only commands that exist.
+  - `ai-config/INSTRUCTIONS.md`, the owner's global contract in its own
+    private repository, is updated the same way (per-host brains, the
+    branch-per-session and friend rules) and committed in ai-config's
+    repository, not Atlas.
 
 ## Owner files
 
