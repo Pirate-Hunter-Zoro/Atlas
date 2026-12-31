@@ -11,7 +11,7 @@ import re
 import subprocess
 import time
 
-from .. import machine
+from .. import machine, platforms
 
 # The script names a board process runs: the server and the CLI.
 ACTORS = ("serve.py", "board")
@@ -99,9 +99,7 @@ def pid_alive(pid, needle=None):
     command (`needle`) has to still be in it."""
     if not pid:
         return False
-    try:
-        os.kill(int(pid), 0)
-    except (OSError, TypeError, ValueError):
+    if not platforms.pid_alive(pid):
         return False
     if not needle:
         return True
@@ -120,8 +118,9 @@ def is_board(pid):
         return False
     try:
         pid = int(pid)
-        os.kill(pid, 0)
     except (OSError, TypeError, ValueError):
+        return False
+    if not platforms.pid_alive(pid):
         return False
     if pid == os.getpid():
         return True
@@ -178,6 +177,8 @@ def attached(record, host):
 
 
 def _cmdline(pid):
+    if platforms.is_windows():
+        return None
     try:
         out = subprocess.run(["ps", "-p", str(pid), "-o", "args="],
                              stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,

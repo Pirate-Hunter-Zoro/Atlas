@@ -321,15 +321,10 @@ try:
           == ["code/gone", "code/three"]
           and served["notices"][0]["t"] >= served["notices"][-1]["t"], served)
 
-    # --- the pass clones nothing but ai-config ---------------------------------
+    # --- ai-config is optional: absent is not a problem and is not cloned ------
     # A fake `git` and `gh` on PATH log every call (git delegates the rest to
-    # the real one), and the pass runs the real bootstrap.sh when ai-config is
-    # missing.
-    os.makedirs(os.path.join(mac, "board"))
-    shutil.copy(os.path.join(ROOT, "bootstrap.sh"),
-                os.path.join(mac, "board", "bootstrap.sh"))
-    write(os.path.join(mac, "courses", "Topology", "tutorboard.json"),
-          json.dumps({"name": "Topology"}))
+    # the real one). With no configured AI_CONFIG_URL the pass must not clone
+    # anything; with an ai-config checkout present it still attempts no clone.
     fakes = os.path.join(base, "fakebin")
     calls_log = os.path.join(base, "calls.log")
     write(os.path.join(fakes, "git"),
@@ -341,26 +336,39 @@ try:
     os.chmod(os.path.join(fakes, "git"), 0o755)
     os.chmod(os.path.join(fakes, "gh"), 0o755)
 
-    def clones():
+    def call_lines():
         try:
             with open(calls_log, encoding="utf-8") as fh:
-                return [l.split() for l in fh
-                        if l.split()[1:2] == ["clone"]
-                        or l.split()[1:3] == ["repo", "clone"]]
+                return [l.strip() for l in fh if l.strip()]
         except OSError:
             return []
 
+    def clones():
+        out = []
+        for line in call_lines():
+            words = line.split()
+            if words[1:2] == ["clone"] or words[1:3] == ["repo", "clone"]:
+                out.append(words)
+        return out
+
     saved_path = os.environ["PATH"]
+    saved_url = os.environ.pop("ATLAS_AI_CONFIG_URL", None)
     os.environ["PATH"] = fakes + os.pathsep + saved_path
     try:
-        ear.once()
+        heard_lines = []
+        ear.say = heard_lines.append
+        got = ear.once()
         tried = clones()
-        check("with ai-config missing, the pass tries to clone ai-config and "
-              "nothing else",
-              len(tried) >= 1
-              and all(gitops.AI_CONFIG_URL in l
-                      or "Pirate-Hunter-Zoro/ai-config" in l for l in tried)
-              and not any("Topology" in " ".join(l) for l in tried), tried)
+        check("with ai-config missing and no configured URL, the pass attempts "
+              "no clone, and pulls normally",
+              got["pulled"] is False and tried == []
+              and not os.path.exists(os.path.join(mac, "ai-config")), tried)
+        check("and ai-config's absence is not reported as a problem",
+              not any("ai-config" in l.lower() or "problem" in l.lower()
+                      or "error" in l.lower() or "warn" in l.lower()
+                      for l in heard_lines), heard_lines)
+        check("and no gh call is made either",
+              not any(l.startswith("gh ") for l in call_lines()), call_lines())
         os.makedirs(os.path.join(mac, "ai-config", ".git"))
         os.remove(calls_log)
         ear.once()
@@ -368,9 +376,9 @@ try:
               clones() == [])
     finally:
         os.environ["PATH"] = saved_path
-    shutil.rmtree(os.path.join(mac, "ai-config"))
-    shutil.rmtree(os.path.join(mac, "board"))
-    shutil.rmtree(os.path.join(mac, "courses"))
+        if saved_url is not None:
+            os.environ["ATLAS_AI_CONFIG_URL"] = saved_url
+    shutil.rmtree(os.path.join(mac, "ai-config"), ignore_errors=True)
 
     # --- a fresh clone -----------------------------------------------------------
     fresh = os.path.join(base, "fresh")

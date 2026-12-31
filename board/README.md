@@ -2,8 +2,9 @@
 
 A live tutoring board. A tutor turn writes lesson cards as files, and `serve.py` pushes them to
 every browser holding the session open, typeset. Handwriting, typed answers and uploads come
-back into an inbox that wakes the next turn. It runs on the owner's MacBook Air, the only
-machine where a model is called.
+back into an inbox that wakes the next turn. One brain per host: whoever runs a board runs
+every model turn and compile for their own clone and their own host. The owner's MacBook Air is
+the owner's host; a friend can run their own on Windows, Linux or macOS.
 
 [TEACHING.md](TEACHING.md) is the method every turn follows in a course or project;
 [COMPANION.md](COMPANION.md) is the media companion method for subjects under `media/`. The
@@ -11,7 +12,7 @@ repository's own [README](../README.md) has the hard constraints and machine set
 
 ## Processes
 
-### On the Mac
+### On the owner's Mac
 
 - **The board LaunchAgent**, label `tutor-board`, rendered from `scripts/launchd/tutor-board.plist`
   by `install.sh`. KeepAlive, an absolute interpreter path, ThrottleInterval 10. It runs one
@@ -57,7 +58,8 @@ repository's own [README](../README.md) has the hard constraints and machine set
   cwd at the Atlas root and `TUTORBOARD_SESSION=<session dir>` and `TUTORBOARD_TURN=1`. A message is recorded as owed before the turn runs
   and re-queued at startup, so a restart loses no message.
 - **The sync thread** (`sync.Sync`, only with `TUTORBOARD_SYNC=1`). Every 20 s one
-  `git ls-remote origin` asks for `main` and `refs/heads/code/*`. When main moved: a
+  `git ls-remote origin` asks for `main` and `refs/heads/code/*`; bringing main up to date
+  includes `upstream` when that remote exists. When main moved: a
   fast-forward pull, or, where HEAD (main tracking origin/main) is ahead too, a merge and a push
   of the sha checked (`gitops.merge_in`). The merge is tested with `git
   merge-tree --write-tree` and lands as a fast-forward, so git refuses any overlap with
@@ -65,9 +67,10 @@ repository's own [README](../README.md) has the hard constraints and machine set
   staged it waits, and `pull.json` and the health say `skipped: staged changes`. It merges and
   pushes only commits the board made (`gitops.commit` lists them in `board-commits` in the git
   common directory): origin is public, so an unpushed commit of the owner's stops it with
-  `skipped: unpushed commits of your own`. Every 5 min
-  it also fast-forwards `ai-config`, which Atlas's pull never moves, and reruns its
-  `scripts/install.sh` when that moved it (`gitops.sync_private`). `sync.health` reads
+  `skipped: unpushed commits of your own`. Every 5 min, when `ai-config/` is present, it also
+  fast-forwards `ai-config`, which Atlas's pull never moves, and reruns its `scripts/install.sh`
+  when that moved it (`gitops.sync_private`); `ai-config` is optional and its absence is never a
+  problem. `sync.health` reads
   `pull.json`: a failed or skipped pull is a "not synced" line, served with the `brew:` and
   `tools:` lines at `GET /sync.json` (home's health) and alone in the payload's `sync` (the
   board's health strip).
@@ -76,6 +79,31 @@ repository's own [README](../README.md) has the hard constraints and machine set
   runs or waits, the server exits 0 and launchd starts it on the new code.
 
 A server started by hand or by a test sets neither variable, so it never pulls the real origin.
+
+### On a friend host
+
+- **Cross-platform setup.** `python3 board/bin/board setup` (or `board setup` once the CLI is on
+  the PATH) is the standard-library Python setup path for Windows, Linux and macOS. It needs no
+  bash-only step, installs no LaunchAgent and needs no Homebrew, Tailscale or Azure. A second
+  run changes nothing.
+- **Optional `ai-config`.** A friend may place their own checkout at `ai-config/` or none. Its
+  absence is never a warning or a setup problem.
+- **Windows and Linux need no board server.** There they need no iPad, Tailscale,
+  LaunchAgent/launchd, Azure speech or Homebrew; the repository works as a coding workspace, and a friend on the
+  owner's repository works on a session branch the same way. The board, iPad and speech path is
+  a macOS-side convenience.
+- **Platform-conditional checks.** `board doctor --dry` and `board status` pass on a fresh host
+  with no `ai-config` and no Tailscale login, including a Windows-like host. On Windows/Linux
+  they never require launchd, Homebrew, Tailscale or Azure, and the tailnet check is skipped
+  when there is no Tailscale login.
+- **Loopback and the friend's own tailnet.** A friend's board runs loopback only, plus their own
+  `tailscale serve` when they want it on their own tailnet; never Funnel, never a new login of
+  its own. Two boards on one tailnet use distinct `--name` values and both open at their own
+  addresses. No Tailscale is needed for loopback or a coding workflow.
+- **Forks.** `origin` is the friend's fork and `upstream` the owner's repository. Bringing
+  `main` up to date includes `upstream` when present, through `board pull` and the sync thread.
+- **The owner's Mac stays the owner's.** launchd LaunchAgents, the reachability guard, machine
+  upkeep, Tailscale and Azure speech are the owner host's convenience, not universal steps.
 
 ## Layout
 
@@ -97,7 +125,7 @@ A server started by hand or by a test sets neither variable, so it never pulls t
 
 ## Sessions
 
-A session is `sessions/<YYYYMMDD-HHMMSS>/` under the Atlas root. It is Mac-only and ignored,
+A session is `sessions/<YYYYMMDD-HHMMSS>/` under the Atlas root. It is host-local and ignored,
 and the audit refuses any path under it.
 
 `session.json` holds `id`, `title`, `subject` (a subject id or null), `mode` (teach or do),
@@ -438,7 +466,7 @@ existing tree gets a `doc.json` written in place, so its ids hold.
   components, parts and progress live in `blueprint.json`, drawn on its Blueprint page. A media
   subject likewise holds no write-up and builds no LaTeX or PDF. The library never lists
   anything under `projects/*/docs` or `media/*/docs`, and neither shows a current write-up.
-- **Reader.** One reader (`web/reader.js`) shows every PDF as page pictures drawn on the Mac.
+- **Reader.** One reader (`web/reader.js`) shows every PDF as page pictures drawn on the host.
   Its pen draws on the page and saves the ink under `<subject>/.ink/`, keyed by the document.
   Ink drawn on an earlier build is flagged.
   One placed in a shared directory commits only its own files (`artifacts.kept`), never its
@@ -458,7 +486,7 @@ existing tree gets a `doc.json` written in place, so its ids hold.
   /s/<id>/canvas.pdf` draws the pages as vector ink (`burn.canvas_pdf`); the menu also keeps
   the page in hand as a PNG.
 - **Annotate a PDF.** From the iPad's Files, from an address (`POST /s/<id>/fetch {url}`: http
-  or https only, a body starting `%PDF-`, at most 1 GB), or from a Mac path (`board open
+  or https only, a body starting `%PDF-`, at most 1 GB), or from a local path (`board open
   <file.pdf> [--subject <id>]`, which copies it into a new session and prints the URL). Home's
   sheet preselects Random lessons. Ink it; the ink is kept in the subject the document is in.
   Filing the upload re-keys its ink.
@@ -579,24 +607,27 @@ On-device checks for the Blueprint page, tried on the iPad before the surface co
 
 ## Coding sessions
 
-One git ref per coding session, `code/<session-id>` (`code.py`).
+One git ref per coding session, `code/<session-id>` (`code.py`). A friend on their own fork
+works on a session branch the same way as the owner on the owner's host; on Windows/Linux this
+needs no board server, iPad, Tailscale, LaunchAgent, Azure speech or Homebrew.
 
-- `board code <session> <path>...`, run by the owner in a terminal on this Mac,
+- `board code <session> <path>...`, run by the owner in a terminal on the host,
   holds those paths. A new hold there fast-forwards main first; a refused pull is said and the
-  hold goes on. After 10 s of quiet it snapshots them through a temporary index, so HEAD,
+  hold goes on. Freshness is fetched from `upstream` when present. After 10 s of quiet it
+  snapshots them through a temporary index, so HEAD,
   the index and main never move. The commit-time gate and the subject's check run over the
   snapshot, and it is pushed fast-forward to `code/<session>` with `Step N` in the message.
-- The Mac's sync thread hears the ref, records it in `session.json` `code`, brings the held
+- The host's sync thread hears the ref, records it in `session.json` `code`, brings the held
   files in its working tree to the new tip, and wakes the session with `[code] step N`. The
-  tutor answers on the iPad.
-- A vibe push from the Mac while the session is open goes to the same ref, and the loop applies
+  tutor answers on the board; on the owner's Mac that is the iPad.
+- A vibe push from the host while the session is open goes to the same ref, and the loop applies
   it when its held paths are unchanged. Otherwise it prints "both sides changed".
 - `--end` takes `board-code.lock` in the git common directory, so two never overlap,
   makes one commit of the held paths on main, pushes it, then deletes the ref. `--abandon` deletes the ref only.
-- While a session is held, the Mac and the pre-commit hook refuse commits to its paths on
+- While a session is held, the host and the pre-commit hook refuse commits to its paths on
   main. `--end` alone lifts that, for its own session
   (`BOARD_CODE_END`).
-- **Mac-local**, where `sessions/<session>/session.json` exists (the board's own checkout): steps
+- **Host-local**, where `sessions/<session>/session.json` exists (the board's own checkout): steps
   go to the local `refs/heads/code/<session>`, never pushed. The sync thread lists local refs
   every pass without the network, brings nothing and never releases one. Only the registration's
   `local` makes a ref local; a branch checked out from origin's `code/<session>` is not. The loop
@@ -605,7 +636,8 @@ One git ref per coding session, `code/<session-id>` (`code.py`).
   changed is one step marked `by: tutor`, taken as it ends; the sync thread records it with a non-waking
   `[stepped]` line, so a do-mode edit never wakes a turn about itself. `--end` commits on main,
   pushes, deletes the local ref and clears `code`. A linked worktree of that checkout, or a
-  branch other than main, is refused.
+  branch other than main, is refused. On a friend's fork, `main` advance includes `upstream`
+  when present.
 
 `board code` answers before anything else in `bin/board` is imported, so it loads no server,
 runner or model module.
@@ -622,25 +654,33 @@ DeepSeek through OpenCode is the AI. Nothing chooses another assistant.
   picks no assistant: `provider`, `fallback`, `vision_agent` and `agents` in it are ignored.
 - Who uses the recipe: every board turn, the wrap-up, `board see`, `board doctor`, and
   anything outside the board through `agents/oneshot.py`.
-- The key is `DEEPSEEK_API_KEY` in `~/.config/tutor-board/keys.env`, else the file
-  `~/.config/api-keys/deepseek_key` (`keys.py`). It never reaches a command line, because argv
-  shows in `ps`.
+- Each person has their own DeepSeek key at the standard machine path: `DEEPSEEK_API_KEY` in
+  the environment, `~/.config/tutor-board/keys.env`, or the file
+  `~/.config/api-keys/deepseek_key` (`keys.py`), kept at mode 600 on POSIX. It never reaches a
+  command line, because argv shows in `ps`.
 - A spent balance or a rate limit is one record (`limits.py`); the message stays owed and the
   board says until when. A turn that goes through clears it.
 - `board see` sends an image to deepseek-flash at the chat-completions endpoint with a witness
   strip whose six digits must come back, so an answer that did not look is refused.
 - `board doctor` spends one real turn and sends the vision route one witness strip; `--dry`
-  spends neither. Its `tailnet:` line names the Tailscale state, this machine's tailnet
-  hostname and BackendState, and a `reachable:` line says yes only when Tailscale is Running
-  and linked, serve exposes the board's port, and `/health` answers 200; otherwise it prints
-  the reason and fix hint and `board doctor` exits 1. `BOARD_NO_TAILNET=1` skips the check.
-  `board status` prints the same `reachable:` line beside its `server:` line and exits 1 when
-  the board is not reachable over the tailnet (1 when the local server is down under
-  `BOARD_NO_TAILNET=1`). `board cost` adds up every session's `cost.jsonl`.
+  spends neither. On the owner's Mac its `tailnet:` line names the Tailscale state, the host's
+  tailnet hostname and BackendState, and a `reachable:` line says yes only when Tailscale is
+  Running and linked, serve exposes the board's port, and `/health` answers 200; otherwise it
+  prints the reason and fix hint and `board doctor` exits 1. The tailnet check is
+  platform-conditional: on Windows/Linux, or any host with no Tailscale login, no tailnet is
+  required and `board doctor --dry` and `board status` never fail for its absence; neither ever
+  requires launchd, Homebrew or Azure on Windows/Linux. A fresh host with no `ai-config` and no
+  Tailscale login passes both unchanged. `BOARD_NO_TAILNET=1` skips the check. `board status`
+  prints the `reachable:` line beside its `server:` line and exits 1 when the board is not
+  reachable over the tailnet, or when the local server is down on a host that requires one.
+  `board cost` adds up every session's `cost.jsonl`.
 
 ## Speech
 
-Every session speaks and listens; a subject's `speech.lang` only sets the default language.
+Every session on the owner's Mac speaks and listens; a subject's `speech.lang` only sets the
+default language. Speech is a macOS-side convenience: on Windows and Linux no Azure speech, key
+or local speech tool is required, and `board doctor --dry` never fails for their absence. Azure
+is optional with the local fallback.
 
 - `agents/speech.py` is a table of its own, `azure` then `local`, with an `order` per kind
   (`tts`, `stt`). config.json's `speech` block is laid over it: `recipes` per name,
@@ -669,8 +709,8 @@ Every session speaks and listens; a subject's `speech.lang` only sets the defaul
 - **Standard library only; add no runtime dependency.** Every dependency is one more thing to
   install on every machine.
 - **Never weaken the public-repository guards:** `test/tracked.py`, `audit.py`, the root
-  `.gitignore` and `.githooks/`. Each is the only thing between one mistake and a public
-  commit.
+  `.gitignore` and `.githooks/`. They stay in force on every host and every fork; each is the
+  only thing between one mistake and a public commit.
 - **Every commit is public.** Never commit a session, ink, an upload, a material, a third-party
   file, a log tail, a key or a machine's own path, because git keeps it forever.
   `.githooks/pre-commit` runs `audit.py` over the staged paths and refuses these.
@@ -679,8 +719,10 @@ Every session speaks and listens; a subject's `speech.lang` only sets the defaul
   `TUTORBOARD_TURN` is set, because those are the owner's decisions.
 - **Commit named paths only, through `gitops.commit`.** A commit carries the index, and a
   terminal in the same checkout may have staged something else.
-- **Edit `board/` only in a worktree under `~/Developer/Atlas-wt/`.** The main checkout serves
-  the iPad live, so a half-finished edit there is a broken lesson now.
+- **Edit `board/` only in a worktree under `~/Developer/Atlas-wt/` on the owner's Mac.** The
+  owner's main checkout serves the iPad live, so a half-finished edit there is a broken lesson
+  now. That is the owner host's workflow; a friend edits their own clone, and may use a worktree
+  the same way.
 - **Never `git stash`, never force-push.** A stash hides the owner's uncommitted work where
   nobody looks, and a force-push rewrites what another clone already pulled.
 - **A name from a browser never reaches a filesystem.** Routes take ids and look them up in what
@@ -698,9 +740,10 @@ python3 board/test/run.py sync code    the suites named
 
 A suite is any `*.py` or `*.js` file in `test/` that `run.py` does not list as a helper:
 discovery, not a registry. The run also covers each subject's `tests/board/*.py`,
-`tools/sync-macros.py --check`, and ai-config's own tests. The suite needs `node`;
-it installs a pinned jsdom into `board/node_modules` on first run, for
-development only.
+`tools/sync-macros.py --check`, and ai-config's own tests when `ai-config/` is present; absent,
+that run prints `ai-config: not present (optional)` and is never a problem. The suite needs
+`node`; it installs a pinned jsdom into `board/node_modules` on first run, for development
+only.
 
 - `tracked.py` audits every tracked path in Atlas for size, recordings, credentials and
   third-party work. It runs early, because a public commit cannot be taken back.
@@ -736,16 +779,20 @@ collide on ports when worktrees test at once, so re-run a failure alone before b
 
 ## Shipping
 
-1. Make a worktree under `~/Developer/Atlas-wt/` and change the board there.
+1. On the owner's Mac, make a worktree under `~/Developer/Atlas-wt/` and change the board
+   there. A friend changes the board in their own clone, or a worktree of it.
 2. Run `python3 board/test/run.py` and leave it green.
-3. Merge into main in the main checkout and push.
+3. Merge into main in the main checkout and push; on a fork, bringing `main` up to date
+   includes `upstream` when present. A friend pushes their branch to their fork.
 
-The freshness thread restarts the server on the new code once no turn runs.
+On the owner's Mac, the freshness thread restarts the server on the new code once no turn runs.
 `bash board/scripts/ship.sh "message"` commits only `board/` in the checkout it runs in,
 pushes, and restarts the LaunchAgent at once; a turn in flight is cut and its message stays
 owed. Changes outside `board/` go through `bash board/scripts/save-and-push.sh "message" --
 <paths>`.
 
-Commits are authored by the owner with no assistant trailers; `.githooks/commit-msg` strips
-them. `bootstrap.sh` points `core.hooksPath` at `.githooks/` by absolute path, so every
-worktree runs the same hooks.
+Commits are authored by the person at the keyboard with no assistant trailers;
+`.githooks/commit-msg` strips them. `bootstrap.sh` points `core.hooksPath` at `.githooks/` by
+absolute path, so every worktree runs the same hooks (`bootstrap.sh` clones `ai-config/` only
+when `ATLAS_AI_CONFIG_URL` or `config.json`'s `ai_config_url` is set; its absence is never a
+warning or a setup problem); on a cross-platform host `board setup` sets the same hooks.

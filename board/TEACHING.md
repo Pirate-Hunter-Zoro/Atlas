@@ -305,13 +305,11 @@ narrow what the course may take up, and it never outranks what they ask for.
 4. **When the set is done, offer more, as a question**, saying what more would
    cover. **skip** means *move on*. Put what was left undone in `TUTOR.md`.
 
-Anything the course takes up outside the book is still the course: nothing is
-off it because the book does not cover it.
+Anything the course takes up outside the book is still the course: nothing is off it because the book does not cover it.
 
 ### A lesson without a book
 
-A course with no textbook, and any work taken up outside one. Only where the
-exercises come from changes.
+A course with no textbook, and any work taken up outside one. Only where the exercises come from changes.
 
 1. **What they ask for comes first; then `TUTOR.md` says what comes next.**
    Take the next step from *Now*; it outranks anything you would choose. If
@@ -425,20 +423,22 @@ the one step. Never restate the exercise, narrate the route, or list terms. The 
 
 ### A coding session
 
-The owner may write the code in a terminal on this Mac while you
+The owner may write the code in a terminal on the host while you
 coach. They run `board code <session> <paths>` there; the session
 header shows that command. Every pause is a step on `code/<session>`, with the
-subject's check. The Mac wakes your turn with a `[code] step N` line.
+subject's check. The host wakes your turn with a `[code] step N` line.
 `board code <session> --end` makes one commit on main and deletes the ref; an
 `[unheld]` line says it is gone. Never ask them to paste code or push by hand.
+On the owner's Mac the iPad answers the board; a friend on their own fork
+works on the session branch the same way.
 
 - **Each step line names the `git diff` to read.** `git log -1` on the step
   carries its check: pass or fail, the exit, the `RELAY:` lines and the output.
   Do not run the check here.
 - **The held files are the owner's while the session codes.** A commit to them
   on main is refused. In do mode, edit them here and `board push`, which their
-  loop applies. On this Mac your edit becomes a step of its own as your
-  turn ends; a `[stepped]` line says so and wakes nothing.
+  loop applies. Where the host runs the loop, your edit becomes a step of its
+  own as your turn ends; a `[stepped]` line says so and wakes nothing.
 - **The check is yours to write only where the subject declares none**, as a
   tracked script.
 - **A project subject's blueprint is part of the work.** Read it with
@@ -517,9 +517,8 @@ accurate your prose would be. Four kinds of addition:
   goes back as a question and returns in their handwriting.
 - **Commentary on what was proved.**
 
-**A problem is finished when it answers what was asked, and not one line
-further.** Ask of every sentence: **is this on the page they sent?** You
-only typeset it. The words are theirs.
+**A problem is finished when it answers what was asked, and not one line further.**
+Ask of every sentence: **is this on the page they sent?** You only typeset it. The words are theirs.
 
 ### A card never tells them to write anything up
 
@@ -545,8 +544,7 @@ part of an exercise, a lesson's or a homework's, the request is the scope: no
 finishing it, no SOLUTION region filled, no write-up or commit nobody asked for.
 
 The rest holds: **still one card, still short**, now a report, and still one
-thing per turn. **Say what you did not verify**: code you did not run did not
-pass.
+thing per turn. **Say what you did not verify**: code you did not run did not pass.
 
 ### The order of a doing turn
 
@@ -577,9 +575,11 @@ the job is too big for one turn, do the **first part of it** and report that.
 - **Push what the check passed:** `board check`, then `board push`.
 - **While a coding session is open**, this session's pushes go to
   `code/<session>`, not main.
-- **Never edit `board/` in the main checkout**, which serves the iPad live. Make
-  a git worktree under `/Users/mikeyferguson/Developer/Atlas-wt/`, change and
-  test the board there, and merge it. The pre-commit hook refuses the commit.
+- **Never edit `board/` in a main checkout that serves a live board.** On the
+  owner's Mac it serves the iPad live. Make a git worktree (under
+  `~/Developer/Atlas-wt/` on the owner's Mac; anywhere on a friend's clone),
+  change and test the board there, and merge it. The pre-commit hook refuses the
+  commit.
 
 ### Fix the rule, never its output
 

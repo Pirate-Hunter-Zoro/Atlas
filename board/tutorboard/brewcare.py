@@ -16,14 +16,17 @@ import os
 import sys
 from datetime import datetime
 
-from . import paths, toolplan
+from . import paths, platforms, toolplan
 
 STALE_H = 72
 TOOL_STALE_DAYS = 14
 
 
 def _prefix():
-    """Homebrew's prefix on this machine, or None."""
+    """Homebrew's prefix on this Mac, or None. Homebrew is a Mac convenience,
+    so off a Mac there is no prefix to look for."""
+    if not platforms.is_mac():
+        return None
     for p in ("/opt/homebrew", "/usr/local"):
         if os.path.isfile(os.path.join(p, "bin", "brew")):
             return p
@@ -31,8 +34,10 @@ def _prefix():
 
 
 def upkeep_dir():
-    return os.environ.get("UPKEEP_STATE_DIR") or os.path.join(
-        os.path.expanduser("~"), ".local", "state", "upkeep")
+    safe = platforms.safe_abs_path(os.environ.get("UPKEEP_STATE_DIR"))
+    if safe:
+        return safe
+    return os.path.join(platforms.home_dir(), ".local", "state", "upkeep")
 
 
 def _json(path):
@@ -104,7 +109,10 @@ def lines_of(state, now=None):
 def lines(state_dir=None, now=None, upkeep=None):
     """upkeep's lines, the hook's, then `tool_lines_of` tools.json; [] when
     there is none of them. A tool the hook names as failed is not named
-    twice."""
+    twice. Off a Mac the Mac upkeep and Homebrew checks are optional and
+    skipped."""
+    if not platforms.is_mac():
+        return []
     out = []
     up = read_upkeep(upkeep)
     if up is not None:
@@ -216,13 +224,16 @@ def tools_doctor(state_dir=None, now=None, platform=None):
     said = tools_summary(state_dir, now)
     if said is not None:
         return said
-    if (platform or sys.platform) == "darwin":
+    if (platform or platforms.platform_name()) == "darwin":
         return "no tools.json yet (bash scripts/setup.sh)"
     return "not kept here (the descriptors and mise are Mac only)"
 
 
 def summary(state_dir=None, upkeep=None):
-    """`board doctor`'s upkeep line: upkeep's last run, then the hook's."""
+    """`board doctor`'s upkeep line: upkeep's last run, then the hook's.
+    Off a Mac the Mac upkeep is optional and skipped."""
+    if not platforms.is_mac():
+        return "optional (macOS upkeep is not required on %s)" % platforms.platform_name()
     up = read_upkeep(upkeep)
     if up is None or not up.get("last_attempt"):
         head = "no upkeep run yet (bash upkeep/setup-mac.sh)"

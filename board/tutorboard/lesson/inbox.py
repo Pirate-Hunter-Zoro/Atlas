@@ -15,9 +15,10 @@ line another writer appends meanwhile (the server, `sync.wake`, a route) is
 never lost: appends only ever land past what was read.
 """
 
-import fcntl
 import json
 import os
+
+from .. import platforms
 
 
 def wakes(m):
@@ -81,25 +82,25 @@ def take(repo, before=None):
     between the two loses nothing. Another taker waits on the file lock."""
     path = repo.messages_path
     try:
-        fh = open(path, "r+b")
+        probe = open(path, "r+b")
     except OSError:
         return "", []
-    with fh:
-        fcntl.flock(fh.fileno(), fcntl.LOCK_EX)
-        try:
-            lines = _lines(path)
-            picked = [(pos, raw, m) for pos, raw, m in lines
-                      if m is not None and not m.get("read")]
-            if not picked:
-                return "", []
-            msgs = [m for _, _, m in picked]
-            text = render(msgs, repo)
-            if before:
-                before(text)
+    probe.close()
+    # Lock a sidecar, never the messages file itself: on Windows the lock is
+    # mandatory, so locking it would block the server's readers and writers.
+    with platforms.file_lock(path + ".lock"):
+        lines = _lines(path)
+        picked = [(pos, raw, m) for pos, raw, m in lines
+                  if m is not None and not m.get("read")]
+        if not picked:
+            return "", []
+        msgs = [m for _, _, m in picked]
+        text = render(msgs, repo)
+        if before:
+            before(text)
+        with open(path, "r+b") as fh:
             _mark_read(fh, path, picked)
-            return text, msgs
-        finally:
-            fcntl.flock(fh.fileno(), fcntl.LOCK_UN)
+        return text, msgs
 
 
 def _mark_read(fh, path, picked):

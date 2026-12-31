@@ -46,10 +46,10 @@ import stat
 import subprocess
 import time
 
-from . import blueprint, gitops, media, memo, sessionbranch
+from . import blueprint, gitops, media, memo, platforms, sessionbranch
 from .course import homework
 
-_ENV = {"GIT_TERMINAL_PROMPT": "0", "GIT_ASKPASS": "/bin/false"}
+
 
 MEMO_NAMES = ("TUTOR.md",)
 MEDIA_FILES = ("guide.json", "map.json", "progress.json")
@@ -69,7 +69,7 @@ class ResolveFailed(RuntimeError):
 # git helpers (worktree-aware; kept here, out of gitops.py)
 # ---------------------------------------------------------------------------
 def _git(root, *args, **kw):
-    env = dict(os.environ, **_ENV)
+    env = platforms.git_env(os.environ)
     env.update(kw.get("env") or {})
     try:
         p = subprocess.run(["git"] + list(args), cwd=root, env=env,
@@ -123,7 +123,7 @@ def stages(root, rel):
 
 
 def _git_bytes(root, *args):
-    env = dict(os.environ, **_ENV)
+    env = platforms.git_env(os.environ)
     try:
         p = subprocess.run(["git"] + list(args), cwd=root, env=env,
                            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
@@ -802,7 +802,7 @@ def _end_refs(base):
         refs.append((head_main, sessionbranch.MAIN))
     code, remotes = _git(base, "remote")
     if code == 0 and sessionbranch.ORIGIN in remotes.split():
-        code, out = _git(base, "fetch", "--quiet", sessionbranch.ORIGIN,
+        code, out = _git(base, "fetch", "--quiet", "--", sessionbranch.ORIGIN,
                          sessionbranch.MAIN, timeout=gitops.NET_TIMEOUT)
         if code != 0:
             return refs, "could not fetch origin/%s: %s" % (
@@ -4301,7 +4301,7 @@ def _git_path_hash(root, rel):
     """`(code, sha)` of the on-disk `root/rel` as git's blob id."""
     try:
         p = subprocess.run(["git", "hash-object", "--", rel], cwd=root,
-                           env=dict(os.environ, **_ENV),
+                           env=platforms.git_env(os.environ),
                            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
                            timeout=gitops.LOCAL_TIMEOUT)
     except (OSError, subprocess.TimeoutExpired):

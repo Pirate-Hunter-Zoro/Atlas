@@ -48,9 +48,11 @@ with tempfile.TemporaryDirectory(prefix="subject-discovery-") as tmp:
     env.pop("TUTORBOARD_COURSES", None)
     env.pop("TUTORBOARD_SESSION", None)
     env.pop("TUTORBOARD_TURN", None)
+    env.pop("ATLAS_AI_CONFIG_URL", None)
     for name in ("memo", "writing_up", "subjects"):
         result = subprocess.run([sys.executable, str(root / "board/test" / (name + ".py"))],
-                                cwd=root / "board", env=env, capture_output=True, text=True, timeout=120)
+                                cwd=root / "board", env=env, capture_output=True,
+                                text=True, errors="replace", timeout=120)
         assert result.returncode == 0, name + "\n" + result.stdout + result.stderr
         print("ok subject-free " + name)
 print("subjects can be added, renamed, or removed without changing the test runner")

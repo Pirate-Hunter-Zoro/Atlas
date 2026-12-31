@@ -1,6 +1,10 @@
 #!/usr/bin/env bash
 # ---------------------------------------------------------------------------
-# tools.sh -- the tools neither brew nor mise keeps current, from descriptors.
+# tools.sh -- the macOS/owner convenience tool runner: the tools neither brew
+# nor mise keeps current, from subject descriptors.
+#
+# A friend on Windows, Linux or macOS does not need this bash script; the
+# cross-platform setup path is `python3 board/bin/board setup`.
 #
 #     bash scripts/tools.sh install          install each declared tool that is missing
 #     bash scripts/tools.sh update [--force] update each one T_EVERY_DAYS after its last try
@@ -33,7 +37,30 @@
 set -uo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-LOGS="${XDG_STATE_HOME:-$HOME/.local/state}/atlas-setup"
+# A relative, traversal or control-bearing HOME/XDG_STATE_HOME must not become
+# a write path: fall back to the account's home or ~/.local/state.
+safe_abs() {
+  local value="$1"
+  [ -n "$value" ] || return 1
+  case "$value" in /*) ;; *) return 1 ;; esac
+  [[ "$value" =~ [[:cntrl:]] ]] && return 1
+  case "/$value" in */../*|*/..) return 1 ;; esac
+  printf '%s' "$value"
+}
+account_home() {
+  local user home
+  user="$(id -un 2>/dev/null)" || return 1
+  if command -v getent >/dev/null 2>&1; then
+    home="$(getent passwd "$user" 2>/dev/null | cut -d: -f6)"
+  elif command -v dscl >/dev/null 2>&1; then
+    home="$(dscl . -read "/Users/$user" NFSHomeDirectory 2>/dev/null | awk '{print $2}')"
+  fi
+  safe_abs "$home"
+}
+SAFE_HOME="$(safe_abs "${HOME:-}")" || SAFE_HOME="$(account_home)" || SAFE_HOME="/"
+HOME="$SAFE_HOME"; export HOME
+SAFE_STATE="$(safe_abs "${XDG_STATE_HOME:-}")" || SAFE_STATE=""
+LOGS="${SAFE_STATE:-$HOME/.local/state}/atlas-setup"
 LOG="$LOGS/tools.log"
 mkdir -p "$LOGS"
 

@@ -43,7 +43,7 @@ LAYOUTS = (
 
 # A session's own write-up: no problem set (`sets` never lists it), found
 # only by its pin.
-DOCS_LAYOUT = os.path.join("docs", "*", "*.tex")
+DOCS_LAYOUT = "docs/*/*.tex"
 PINNABLE = LAYOUTS + (DOCS_LAYOUT,)
 WRITEUP_SOURCE = "writeup.tex"
 
@@ -285,7 +285,8 @@ def sets(root):
     found = {}
     for pattern in LAYOUTS:
         for tex in glob.glob(os.path.join(root, pattern)):
-            parts = os.path.relpath(tex, root).split(os.sep)
+            rel = os.path.relpath(tex, root).replace(os.sep, "/")
+            parts = rel.split("/")
             if "build" in parts or os.path.basename(tex).startswith("."):
                 continue
             # A chapter's notes file is not its homework.
@@ -298,7 +299,7 @@ def sets(root):
                 "title": title_for(root, name, full),
                 "chapter": _chapter_for(root, name, full, _read(full)),
                 "tex": full,
-                "rel": os.path.relpath(tex, root),
+                "rel": rel,
                 "dir": os.path.dirname(full),
             }
     return sorted(found.values(), key=lambda s: s["name"])
@@ -337,7 +338,8 @@ def _record(root, tex):
     full = os.path.abspath(tex)
     return {"name": name, "title": title_for(root, name, full),
             "chapter": _chapter_for(root, name, full, _read(full)),
-            "tex": full, "rel": os.path.relpath(full, root), "dir": os.path.dirname(full)}
+            "tex": full, "rel": os.path.relpath(full, root).replace(os.sep, "/"),
+            "dir": os.path.dirname(full)}
 
 
 def _pinned(root, every, pinned):
@@ -349,7 +351,7 @@ def _pinned(root, every, pinned):
     for s in every:
         if s["tex"] == want or s["name"] == pinned:
             return s
-    rel = os.path.relpath(want, root)
+    rel = os.path.relpath(want, root).replace(os.sep, "/")
     if fnmatch.fnmatch(rel, DOCS_LAYOUT) and os.path.isfile(want):
         return _record(root, want)
     return None
@@ -504,7 +506,8 @@ def status(root, state):
         "name": s["name"],
         "rel": s["rel"],
         "dir": s["dir"],
-        "assignment": [os.path.relpath(p, root) for p in sheets],
+        "assignment": [os.path.relpath(p, root).replace(os.sep, "/")
+                       for p in sheets],
         "ambiguous": [],
         "problems": probs,
         "total": len(probs),
@@ -599,8 +602,9 @@ def formal_build(root, session_dir, found, rec):
                          + os.path.basename(dest))[-1600:]
         return rec
     formal_pdf = compiled_pdf(root, dest)
-    rec["formal_tex"] = os.path.relpath(dest, root)
-    rec["formal_pdf"] = os.path.relpath(formal_pdf, root) if formal_pdf else None
+    rec["formal_tex"] = os.path.relpath(dest, root).replace(os.sep, "/")
+    rec["formal_pdf"] = (os.path.relpath(formal_pdf, root).replace(os.sep, "/")
+                         if formal_pdf else None)
     if not got["ok"]:
         rec["ok"] = False
         rec["detail"] = ((rec.get("detail") or "") + "\n" +
@@ -939,7 +943,8 @@ def build(root, session_dir, found):
     record = {"ok": bool(rec["ok"]), "at": time.time(),
               "iso": time.strftime("%Y-%m-%d %H:%M:%S"),
               "set": found["name"],
-              "pdf": os.path.relpath(pdf, root) if pdf else None,
+              "pdf": (os.path.relpath(pdf, root).replace(os.sep, "/")
+                      if pdf else None),
               "detail": out[-1600:]}
     # The formal copy is written from the source just built, so the two PDFs
     # are always the same body.

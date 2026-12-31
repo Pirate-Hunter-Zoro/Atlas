@@ -1,18 +1,18 @@
 """Who speaks and who listens: the speech table.
 
 Speech is not the tutor: DeepSeek has no audio model, so Azure Speech does
-the jobs it can and this Mac does the rest. Two jobs, each a `kind`:
+the jobs it can and this machine does the rest. Two jobs, each a `kind`:
 
     tts      text to an m4a the board plays
     stt      a 16 kHz mono WAV to the words heard, with timings when known
 
 `DEFAULT_SPEECH` holds the recipes, `azure` and `local`, and `order`, the
-order each kind tries them in: Azure first, this Mac last. `config.json`'s
+order each kind tries them in: Azure first, this machine last. `config.json`'s
 `speech` block is laid over it: `recipes` merges one level deeper
 (`"replace": true` replaces an entry) and `order` per kind.
 `chain(kind, lang)` passes over a recipe that is unkeyed, missing its
 command, out of allowance, stood down or without the language, and ALWAYS
-ends with `local`, which runs on this Mac alone and which the config cannot
+ends with `local`, which runs on this machine alone and which the config cannot
 remove. `run()` walks the chain, each refusal passing to the next, and writes
 one cost line for the recipe that answered.
 
@@ -32,7 +32,7 @@ import urllib.error
 import urllib.request
 import uuid
 
-from tutorboard import keys, machine, paths
+from tutorboard import keys, machine, paths, platforms
 from tutorboard.speech import audio
 
 KINDS = ("tts", "stt")
@@ -78,7 +78,7 @@ DEFAULT_SPEECH = {
             "prices": {"tts_per_char": 0.000016, "stt_per_minute": 0.0167},
         },
         "local": {
-            "label": "this Mac",
+            "label": "this machine",
             # `say` to m4a; espeak-ng for a language macOS has no voice for,
             # Irish (ga) first among them.
             "tts": {"cmd": ["say"], "fallback_cmd": ["espeak-ng"]},
@@ -141,7 +141,7 @@ def load(user=None):
 def _keep_local(cfg):
     """`local` ends every chain, so the config may tune it but never remove
     it: a recipe set to null or replaced gets back each job it lost, and it
-    stays this Mac's, unkeyed and in every language."""
+    stays this machine's, unkeyed and in every language."""
     have = cfg["recipes"].get(LOCAL)
     default = json.loads(json.dumps(DEFAULT_SPEECH["recipes"][LOCAL]))
     if not isinstance(have, dict):
@@ -267,16 +267,22 @@ def _local_missing(spec, kind, lang):
         alt = (job.get("fallback_cmd") or ["espeak-ng"])[0]
         if shutil.which(alt):
             return None
-        return ("macOS has no voice for %s and `%s` is not installed (brew "
-                "install espeak-ng)" % (lang, alt) if shutil.which("say")
-                else "neither `say` nor `%s` is here" % alt)
+        if shutil.which("say"):
+            hint = ("brew install espeak-ng" if platforms.is_mac()
+                    else "install espeak-ng with your package manager")
+            return ("macOS has no voice for %s and `%s` is not installed (%s)"
+                    % (lang, alt, hint))
+        return "neither `say` nor `%s` is here" % alt
     if kind == "stt":
         exe = (job.get("cmd") or ["whisper-cli"])[0]
         if not shutil.which(exe):
-            return "`%s` is not installed (brew install whisper.cpp)" % exe
+            hint = ("brew install whisper.cpp" if platforms.is_mac()
+                    else "install whisper.cpp with your package manager")
+            return "`%s` is not installed (%s)" % (exe, hint)
         if not model_path(spec):
-            return ("no whisper model in %s (bash scripts/speech-model.sh)"
-                    % paths.MODELS)
+            hint = ("bash scripts/speech-model.sh" if platforms.is_mac()
+                    else "place a ggml model in %s" % paths.MODELS)
+            return "no whisper model in %s (%s)" % (paths.MODELS, hint)
         return None
     return None
 

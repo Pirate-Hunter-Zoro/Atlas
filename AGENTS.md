@@ -6,22 +6,40 @@ Rules for any assistant working in Atlas. The rest is in [README.md](README.md),
 
 - **The repository is public.** A pushed commit is published and kept forever. Never commit a
   key, a session, a material or a machine's own path.
+- **The public-repository guards stay in force on every host and fork.**
+  `board/test/tracked.py`, `board/tutorboard/audit.py`, `.gitignore` and `.githooks/` are never
+  weakened.
+- **One brain per host.** Whoever runs a board runs every model turn and compile for their own
+  clone and their own host, with their own git identity and their own DeepSeek key at the
+  standard machine path (mode 600 on POSIX).
+- **Friend hosts and forks.** A friend uses their own fork (`origin` is their fork and
+  `upstream` the owner's repository) or the owner's repository when given write access, and
+  works on a session branch the same way. Bringing `main` up to date includes `upstream` when
+  present. Set up with
+  `python3 board/bin/board setup` (stdlib Python, no bash-only step) or `board setup` once the
+  CLI is linked. On Windows and Linux a friend needs no board server, iPad, Tailscale,
+  LaunchAgent/launchd, Azure speech or Homebrew. The owner's Mac keeps `setup-mac.sh`, Homebrew,
+  launchd, Tailscale and Azure as the owner host's convenience.
+- **`ai-config` is optional everywhere.** A friend may place their own checkout there or none,
+  and its absence is never a warning or a setup problem. The repository's own `AGENTS.md`,
+  `README.md` and `board/TEACHING.md` are enough for their assistant.
 - **Commit named paths only,** with `bash board/scripts/save-and-push.sh "message" -- <paths>`
-  (a tutor turn uses `board push "message" -- <paths>`). Never `git add -A`, `git add .` or
-  `git commit -a`, because the main checkout carries the owner's uncommitted work. Never
-  `git stash` or force-push.
-- **Edit `board/` only in a worktree** under `~/Developer/Atlas-wt/<item>`. The main checkout,
-  `~/Developer/Atlas`, serves the iPad live, so a half-finished edit there breaks a lesson in
-  progress.
+  or `board push "message" -- <paths>` (a tutor turn uses `board push`). Never `git add -A`,
+  `git add .` or `git commit -a`, because the owner's main checkout carries uncommitted work.
+  Never `git stash` or force-push.
+- **Edit `board/` only in a worktree under `~/Developer/Atlas-wt/<item>` on the owner's Mac.**
+  The owner's main checkout, `~/Developer/Atlas`, serves the iPad live, so a half-finished edit
+  there breaks a lesson in progress. That is the owner host's workflow; a friend edits their own
+  clone and may use a worktree the same way.
 - **Remove a worktree as soon as it is merged or abandoned,** in any repository:
   `git worktree remove <path>`, delete its branch, and remove the parent directory
-  (`~/Developer/Atlas-wt`) once it is empty. upkeep also removes merged, clean worktrees idle
-  for 24 hours; remove yours at once rather than leave them for it.
+  (`~/Developer/Atlas-wt`) once it is empty. On the owner's Mac, upkeep also removes merged,
+  clean worktrees idle for 24 hours; remove yours at once rather than leave them for it.
   Delete the scratch files and directories you made (clones, copies, test data, logs) as soon
   as the work is done with them.
-- **Run `python3 board/test/run.py` and leave it green before merging board code.** Merge only
-  when every `sessions/*/agent.json` has `turn_pid` null or absent and the owner is not
-  mid-lesson.
+- **Run `python3 board/test/run.py` and leave it green before merging board code.** On the
+  owner's Mac, merge only when every `sessions/*/agent.json` has `turn_pid` null or absent and
+  the owner is not mid-lesson.
 - **Write up in the actual homework document.** An agreed answer is typeset into the sitting's
   real homework document, its chapter set or worksheet, in the turn it is agreed. Bind the
   sitting with `board writeup use <set>` first. Never leave the write-up in a

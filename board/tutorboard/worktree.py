@@ -14,6 +14,8 @@ keeps, so it is cheap on every beat and cannot hang on a lock.
 import os
 import time
 
+from . import platforms
+
 
 def git_dir(root):
     """The `.git` of the repository this directory is in, or None.
@@ -107,15 +109,21 @@ def index_lock(root):
 def _lock_holder(path):
     """Whether a live process holds this file open: True, False, or None when
     it cannot be asked (the caller then uses age). Scans `/proc/<pid>/fd` on
-    Linux, `lsof` on a Mac."""
+    Linux, `lsof` on a Mac. Windows has neither, so the holder is unknown."""
+    if platforms.is_windows():
+        return None
     if not os.path.isdir("/proc"):
         return _lsof_holder(path)
     try:
         want = os.path.realpath(path)
     except OSError:
         return None
+    try:
+        pids = os.listdir("/proc")
+    except OSError:
+        return _lsof_holder(path)
     seen_any = False
-    for pid in os.listdir("/proc"):
+    for pid in pids:
         if not pid.isdigit():
             continue
         fd_dir = os.path.join("/proc", pid, "fd")
@@ -138,6 +146,8 @@ def _lsof_holder(path):
     """`_lock_holder` where there is no `/proc`: ask `lsof`, or None."""
     import shutil
     import subprocess
+    if platforms.is_windows():
+        return None
     exe = shutil.which("lsof") or ("/usr/sbin/lsof" if os.path.exists("/usr/sbin/lsof") else None)
     if not exe:
         return None

@@ -6,6 +6,7 @@ import hashlib
 import http.client
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -889,7 +890,13 @@ def _oneshot_dirs():
         return set()
 
 
+_oneshot_tmp = tempfile.mkdtemp(prefix="map-server-oneshot-tmp-")
+_saved_tempdir = tempfile.tempdir
 try:
+    # A private TMPDIR for this process: a parallel suite's oneshot call
+    # creates and cleans its own atlas-oneshot-* directory in the shared temp
+    # directory, which would race a global listing.
+    tempfile.tempdir = _oneshot_tmp
     mapbuild.run_ai = ORIGINAL_RUN_AI
     oneshot.run = _spy_oneshot
     before_dirs = _oneshot_dirs()
@@ -916,6 +923,8 @@ try:
           (len(_oneshot_calls), after_dirs - before_dirs,
            search_tree("The fake live answer.")))
 finally:
+    tempfile.tempdir = _saved_tempdir
+    shutil.rmtree(_oneshot_tmp, ignore_errors=True)
     oneshot.run = _real_oneshot_run
     os.environ.pop("TUTORBOARD_OPENCODE", None)
     mapbuild.run_ai = ORIGINAL_RUN_AI

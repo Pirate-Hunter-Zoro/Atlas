@@ -4,13 +4,16 @@
     python3 board/test/run.py              every suite, four at a time
     python3 board/test/run.py -j 1         one at a time
     python3 board/test/run.py --guards     the public-repository guards only
+    python3 board/test/run.py core         the portable core suites (Windows too)
     python3 board/test/run.py sync code    only the suites named
 
 A suite is any `*.py` or `*.js` file in this directory except those in
 HELPERS. Discovery, not a list: a suite added here runs without anyone
 registering it. The full set also discovers subjects' tests/board/*.py entry points and runs
 `tools/sync-macros.py --check` and ai-config's `scripts/test.sh`, which
-also runs with --guards. Where ai-config is absent the run says SKIPPED, loudly.
+also runs with --guards. Where ai-config is absent the run says it is not
+present, optional. On Windows the default run is the portable core suites and
+the Mac/POSIX-only suites are excluded.
 
 Each suite runs with board/ as its working directory and this process's
 environment less git's repository-local variables (GIT_DIR and the rest), plus
@@ -52,6 +55,12 @@ GUARDS = ["tracked.py", "precommit.py", "code.py"]
 # Started first, because they are the longest; the rest follow by name.
 FIRST = ["link.js", "plane.js", "seam.js", "hearing.py"]
 
+# The portable core: Python suites that run on Windows, Linux and macOS.
+# `run.py core` runs exactly these, and on Windows the default run is these.
+CORE = ["commands.py", "doctor.py", "friendhosts.py", "health.py",
+        "independence.py", "keys.py", "node.py", "resolver.py",
+        "serving.py", "sync.py"]
+
 
 class Suite(object):
     def __init__(self, name, argv, cwd, kind):
@@ -59,6 +68,34 @@ class Suite(object):
         self.argv = argv
         self.cwd = cwd
         self.kind = kind  # "py", "js", "subject", "macros" or "aiconfig"
+
+
+def find_exe(name):
+    """Absolute path of `name` on PATH, trying Windows script extensions."""
+    cands = ((name + ".cmd", name + ".exe", name)
+             if sys.platform == "win32" else (name,))
+    for cand in cands:
+        found = shutil.which(cand)
+        if found:
+            return found
+    return None
+
+
+def node_exe():
+    return find_exe("node")
+
+
+def npm_exe():
+    return find_exe("npm")
+
+
+def tool_argv(argv):
+    """argv, with a .cmd/.bat first word run through cmd.exe on Windows."""
+    argv = list(argv)
+    if sys.platform == "win32" and argv \
+            and str(argv[0]).lower().endswith((".cmd", ".bat")):
+        return [os.environ.get("ComSpec") or "cmd.exe", "/c"] + argv
+    return argv
 
 
 def discover():
@@ -71,7 +108,7 @@ def discover():
         if ext == ".py":
             suites.append(Suite(fn, [sys.executable, path], BOARD, "py"))
         else:
-            suites.append(Suite(fn, ["node", path], BOARD, "js"))
+            suites.append(Suite(fn, [node_exe() or "node", path], BOARD, "js"))
     return suites
 
 
@@ -95,15 +132,14 @@ def helper_users(suites):
 
 def ai_config():
     """ai-config's own tests, as a list of zero or one suite."""
-    if not os.path.isfile(AI_CONFIG_TESTS):
+    if not os.path.isfile(AI_CONFIG_TESTS) or not shutil.which("bash"):
         return []
     return [Suite("ai-config", ["bash", AI_CONFIG_TESTS],
                   os.path.dirname(os.path.dirname(AI_CONFIG_TESTS)), "aiconfig")]
 
 
 def skipped_ai_config():
-    print("ai-config SKIPPED: %s is not here, so ai-config's own tests "
-          "DID NOT RUN" % os.path.relpath(AI_CONFIG_TESTS, ROOT))
+    print("ai-config: not present (optional; its own tests are not run)")
 
 
 def subject_suites(root):
@@ -137,23 +173,25 @@ JSDOM = "26.1.0"
 def ensure_jsdom():
     """jsdom is development-only. Fetch the pinned version on first run, or
     when an older run installed another; carry on without it."""
-    if not shutil.which("node"):
+    node = node_exe()
+    if not node:
         print("node is not installed; the test suite needs it (the board itself does not)")
         sys.exit(1)
     have = subprocess.run(
-        ["node", "-e",
-         "try{process.exit(require('jsdom/package.json').version==='%s'?0:1)}"
-         "catch(e){process.exit(1)}" % JSDOM],
+        tool_argv([node, "-e",
+                   "try{process.exit(require('jsdom/package.json').version==='%s'?0:1)}"
+                   "catch(e){process.exit(1)}" % JSDOM]),
         cwd=BOARD, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     if os.path.isdir(os.path.join(BOARD, "node_modules")) and have.returncode == 0:
         return
-    if not shutil.which("npm"):
+    npm = npm_exe()
+    if not npm:
         print("no npm; the real-DOM suites will skip\n")
         return
     print("installing jsdom %s (development only, not needed to run the board)..."
           % JSDOM)
-    proc = subprocess.run(["npm", "install", "--no-save", "--silent",
-                           "jsdom@" + JSDOM],
+    proc = subprocess.run(tool_argv([npm, "install", "--no-save", "--silent",
+                                     "jsdom@" + JSDOM]),
                           cwd=BOARD, stdout=subprocess.DEVNULL,
                           stderr=subprocess.DEVNULL)
     print("  installed\n" if proc.returncode == 0
@@ -188,16 +226,40 @@ def run_one(suite):
     # And a state dir of its own: a suite's session worktrees and state never
     # land in the live board's state directory.
     state = tempfile.mkdtemp(prefix="suite-state-")
+    # The portable core suites (and every suite on Windows) get a home and a
+    # git configuration of their own, so no test can touch the real config.
+    home = tempfile.mkdtemp(prefix="suite-home-")
+    tmp = tempfile.mkdtemp(prefix="suite-tmp-")
+    env = dict(os.environ, TUTORBOARD_PAGES=pages, TUTORBOARD_SPEECH=speech,
+               UPKEEP_STATE_DIR=upkeep, BOARD_STATE_DIR=state)
+    isolated = (suite.name in CORE or os.path.basename(suite.name) in CORE
+                or sys.platform == "win32")
+    if isolated:
+        gitconfig = os.path.join(home, ".gitconfig")
+        with open(gitconfig, "w", encoding="utf-8") as fh:
+            fh.write("[core]\n\tautocrlf = false\n"
+                     "[safe]\n\tdirectory = *\n"
+                     "[user]\n\tname = Atlas Test\n"
+                     "\temail = atlas-test@example.invalid\n")
+        env.update(HOME=home, USERPROFILE=home, TEMP=tmp, TMP=tmp, TMPDIR=tmp,
+                   XDG_CONFIG_HOME=os.path.join(home, ".config"),
+                   XDG_CACHE_HOME=os.path.join(home, ".cache"),
+                   XDG_STATE_HOME=os.path.join(home, ".local", "state"),
+                   GIT_CONFIG_GLOBAL=gitconfig, GIT_CONFIG_NOSYSTEM="1")
+        for name in ("DEEPSEEK_API_KEY", "ATLAS_AI_CONFIG_URL",
+                     "TUTORBOARD_SESSION", "TUTORBOARD_TURN",
+                     "TUTORBOARD_COURSES", "GIT_ASKPASS", "GIT_DIR",
+                     "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR",
+                     "GIT_OBJECT_DIRECTORY"):
+            env.pop(name, None)
     try:
-        proc = subprocess.run(suite.argv, cwd=suite.cwd, stdin=subprocess.DEVNULL,
+        proc = subprocess.run(tool_argv(suite.argv), cwd=suite.cwd,
+                              stdin=subprocess.DEVNULL,
                               stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                               universal_newlines=True, errors="replace",
-                              env=dict(os.environ, TUTORBOARD_PAGES=pages,
-                                       TUTORBOARD_SPEECH=speech,
-                                       UPKEEP_STATE_DIR=upkeep,
-                                       BOARD_STATE_DIR=state))
+                              env=env)
     finally:
-        for d in (pages, speech, upkeep, state):
+        for d in (pages, speech, upkeep, state, home, tmp):
             shutil.rmtree(d, ignore_errors=True)
     secs = time.time() - start
     out = proc.stdout or ""
@@ -310,6 +372,15 @@ def main(argv):
         missing = []
         chosen = []
         for n in args.names:
+            if n.lower() in ("core", "core.py"):
+                for c in CORE:
+                    hit = [s for s in everything
+                           if s.name == c or os.path.basename(s.name) == c]
+                    if hit:
+                        chosen.extend(s for s in hit if s not in chosen)
+                    else:
+                        missing.append(c)
+                continue
             base = os.path.basename(n)
             hit = [s for s in everything
                    if s.name in (n, base) or os.path.splitext(os.path.basename(s.name))[0] == base]
@@ -320,6 +391,14 @@ def main(argv):
         if missing:
             print("no such suite: " + ", ".join(missing))
             return 2
+        if args.names == ["core"]:
+            # Keep the output short and neutral; suites outside core are host-only.
+            chosen = [s for s in chosen if s.name in CORE]
+    elif sys.platform == "win32":
+        chosen = [s for s in everything if s.kind == "py" and s.name in CORE]
+        print("windows: running the portable core suites; Mac/POSIX-only suites are excluded")
+        if not os.path.isfile(AI_CONFIG_TESTS):
+            print("ai-config: not present (optional)")
     else:
         chosen = everything
         if not ai_config():

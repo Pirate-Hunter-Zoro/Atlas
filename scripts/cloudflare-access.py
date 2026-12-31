@@ -29,6 +29,7 @@ import base64
 import glob
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -37,13 +38,43 @@ from datetime import datetime
 
 sys.dont_write_bytecode = True
 
-HOME = os.path.expanduser("~")
+def _safe_abs(value):
+    """An absolute path with no control characters and no `..` segment, or
+    None. Environment-derived directories fall back rather than escape."""
+    if not isinstance(value, str) or not value:
+        return None
+    if any(ord(c) < 32 or ord(c) == 127 for c in value):
+        return None
+    if ".." in re.split(r"[\\/]+", value):
+        return None
+    if not os.path.isabs(value):
+        return None
+    return value
+
+
+def _home():
+    """The home directory: HOME wins when absolute and safe, even on Windows,
+    then USERPROFILE, then HOMEDRIVE/HOMEPATH, then the OS lookup."""
+    for name in ("HOME", "USERPROFILE"):
+        said = _safe_abs(os.environ.get(name))
+        if said:
+            return said
+    drive = os.environ.get("HOMEDRIVE") or ""
+    path = os.environ.get("HOMEPATH") or ""
+    said = _safe_abs(drive + path)
+    if said:
+        return said
+    return _safe_abs(os.path.expanduser("~")) or os.path.abspath(os.sep)
+
+
+HOME = _home()
 ATLAS = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
-STATE_DIR = os.environ.get("BOARD_STATE_DIR") or os.path.join(
+STATE_DIR = _safe_abs(os.environ.get("BOARD_STATE_DIR")) or os.path.join(
     HOME, ".local", "state", "tutor-board")
 STATE = os.path.join(STATE_DIR, "cloudflare-access.json")
 SETUP_DIR = os.path.join(
-    os.environ.get("XDG_STATE_HOME") or os.path.join(HOME, ".local", "state"),
+    _safe_abs(os.environ.get("XDG_STATE_HOME"))
+    or os.path.join(HOME, ".local", "state"),
     "atlas-setup")
 LOG = os.path.join(SETUP_DIR, "cloudflare-access.log")
 LOG_MAX = 2000000

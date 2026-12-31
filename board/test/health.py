@@ -30,17 +30,26 @@ import urllib.request
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 box = tempfile.mkdtemp(prefix="tutor-health-box-")
+home = os.path.join(box, "home")
+tmp = os.path.join(box, "tmp")
+os.makedirs(home)
+os.makedirs(tmp)
 STATE = os.path.join(box, "state")
+os.environ["HOME"] = home
+os.environ["USERPROFILE"] = home
+os.environ["TEMP"] = tmp
+os.environ["TMP"] = tmp
+os.environ["TMPDIR"] = tmp
 os.environ["BOARD_STATE_DIR"] = STATE
 os.environ["UPKEEP_STATE_DIR"] = os.path.join(box, "upkeep")
 os.environ["XDG_CONFIG_HOME"] = os.path.join(box, "config")
 os.environ["TUTORBOARD_TRASH"] = os.path.join(box, "trash")
 os.environ["BOARD_NO_TAILNET"] = "1"
 for name in ("TUTORBOARD_SESSION", "TUTORBOARD_TURN", "TUTORBOARD_PORT",
-             "TUTORBOARD_SYNC", "TUTORBOARD_FRESH"):
+             "TUTORBOARD_SYNC", "TUTORBOARD_FRESH", "ATLAS_AI_CONFIG_URL"):
     os.environ.pop(name, None)
 
-from tutorboard import brief, sense, sessions, sync                   # noqa: E402
+from tutorboard import brief, platforms, sense, sessions, sync        # noqa: E402
 from tutorboard.server import app, hub                                # noqa: E402
 
 fails = []
@@ -149,40 +158,43 @@ try:
           code == 200 and got["ok"] and got["synced"] is False
           and got["lines"] == ["not synced: skipped: staged changes"], got)
 
-    # --- upkeep: /sync.json only ---------------------------------------------
-    upkeep_state = os.path.join(box, "upkeep", "state.json")
-    write(upkeep_state, json.dumps({
-        "last_attempt": "2099-10-12T03:30:00", "last_success": "2099-10-11T03:30:00",
-        "last_result": "partial", "failed": {"cask ffmpeg": "Error: a download failed"},
-        "held": {}, "problems": []}))
-    write(os.path.join(STATE, "atlas-upkeep.json"), json.dumps({
-        "problems": [{"what": "TeX is missing preview.sty", "fix": "tlmgr install preview"}]}))
-    sync.forget()
-    code, got = ask("GET", "/sync.json")
-    check("upkeep's failure and the hook's problem join /sync.json's lines, after "
-          "the not-synced one",
-          code == 200 and got["lines"][0].startswith("not synced")
-          and "upkeep: cask ffmpeg failed: Error: a download failed" in got["lines"]
-          and "atlas: TeX is missing preview.sty; tlmgr install preview" in got["lines"],
-          got.get("lines"))
-    sync.forget()
-    data = hub.Hub(sessions.repo(sid, mac), Worker()).build()
-    check("and the session's payload stays without them",
-          not any(l.startswith(("upkeep:", "atlas:")) for l in data["sync"]["lines"]),
-          data["sync"])
-    os.remove(upkeep_state)
-    os.remove(os.path.join(STATE, "atlas-upkeep.json"))
-    write(os.path.join(STATE, "tools.json"), json.dumps({
-        "tools": {"widget": {"failed": "T_UPDATE exited 3"}},
-        "pins": [{"subject": "projects/S", "tool": "node", "pinned": "20.0.0",
-                  "latest": "22.1.0"}]}))
-    sync.forget()
-    code, got = ask("GET", "/sync.json")
-    check("tools.json's failures and pins behind join them too, so home shows them",
-          code == 200 and "tools: widget failed: T_UPDATE exited 3" in got["lines"]
-          and "tools: pin behind: projects/S node 20.0.0 -> 22.1.0" in got["lines"],
-          got.get("lines"))
-    os.remove(os.path.join(STATE, "tools.json"))
+    # --- upkeep: /sync.json only (the Mac's upkeep is optional off a Mac) ----
+    if platforms.is_mac():
+        upkeep_state = os.path.join(box, "upkeep", "state.json")
+        write(upkeep_state, json.dumps({
+            "last_attempt": "2099-10-12T03:30:00", "last_success": "2099-10-11T03:30:00",
+            "last_result": "partial", "failed": {"cask ffmpeg": "Error: a download failed"},
+            "held": {}, "problems": []}))
+        write(os.path.join(STATE, "atlas-upkeep.json"), json.dumps({
+            "problems": [{"what": "TeX is missing preview.sty", "fix": "tlmgr install preview"}]}))
+        sync.forget()
+        code, got = ask("GET", "/sync.json")
+        check("upkeep's failure and the hook's problem join /sync.json's lines, after "
+              "the not-synced one",
+              code == 200 and got["lines"][0].startswith("not synced")
+              and "upkeep: cask ffmpeg failed: Error: a download failed" in got["lines"]
+              and "atlas: TeX is missing preview.sty; tlmgr install preview" in got["lines"],
+              got.get("lines"))
+        sync.forget()
+        data = hub.Hub(sessions.repo(sid, mac), Worker()).build()
+        check("and the session's payload stays without them",
+              not any(l.startswith(("upkeep:", "atlas:")) for l in data["sync"]["lines"]),
+              data["sync"])
+        os.remove(upkeep_state)
+        os.remove(os.path.join(STATE, "atlas-upkeep.json"))
+        write(os.path.join(STATE, "tools.json"), json.dumps({
+            "tools": {"widget": {"failed": "T_UPDATE exited 3"}},
+            "pins": [{"subject": "projects/S", "tool": "node", "pinned": "20.0.0",
+                      "latest": "22.1.0"}]}))
+        sync.forget()
+        code, got = ask("GET", "/sync.json")
+        check("tools.json's failures and pins behind join them too, so home shows them",
+              code == 200 and "tools: widget failed: T_UPDATE exited 3" in got["lines"]
+              and "tools: pin behind: projects/S node 20.0.0 -> 22.1.0" in got["lines"],
+              got.get("lines"))
+        os.remove(os.path.join(STATE, "tools.json"))
+    else:
+        print("ok   off a Mac, upkeep and tools lines are optional and skipped")
 
     # --- nothing of the cluster ---------------------------------------------
     check("GET /relay.json is gone", ask("GET", "/relay.json")[0] == 404)

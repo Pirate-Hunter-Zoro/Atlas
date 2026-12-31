@@ -1,8 +1,8 @@
 """Tailscale: who is up, what this machine is called on the tailnet, and how a
 board makes itself reachable from the other machine.
 
-Binding the tailnet address directly is the obvious way and it fails on the
-one machine that matters, so `publish_board` uses `tailscale serve --tcp`,
+Binding the tailnet address directly is the obvious way and it fails when a
+host's tailnet comes and goes, so `publish_board` uses `tailscale serve --tcp`,
 which works in userspace mode too.
 """
 
@@ -12,14 +12,15 @@ import shutil
 import subprocess
 import time
 
-from .. import paths
+from .. import paths, platforms
 
 
 # ---------------------------------------------------------------------------
 # Tailscale
 # ---------------------------------------------------------------------------
 # Overridable so a test never writes this machine's real tailnet state.
-TS_DIR = os.environ.get("BOARD_STATE_DIR") or os.path.join(paths.HOME, ".local", "state", "tailscale")
+TS_DIR = (platforms.safe_abs_path(os.environ.get("BOARD_STATE_DIR"))
+          or os.path.join(paths.HOME, ".local", "state", "tailscale"))
 TS_SOCK = os.path.join(TS_DIR, "tailscaled.sock")
 
 # Where a system Tailscale keeps its CLI off PATH: Homebrew's or the app's,
@@ -158,11 +159,13 @@ def unpublish_board(port, timeout=20):
 
 def daemon_running():
     """Is our tailscaled up on this machine? A system install is asked for its
-    `BackendState` (the Mac's daemon is a network extension); ours is found by
+    `BackendState` (on macOS the daemon is a network extension); ours is found by
     exact process name, since `pgrep -f` matches anything mentioning it.
     """
     if tailscale_cli()[1] == "system":
         return (_ts_status() or {}).get("BackendState") == "Running"
+    if platforms.is_windows():
+        return False
     try:
         p = subprocess.run(["pgrep", "-x", "tailscaled"], stdout=subprocess.PIPE)
         return p.returncode == 0
@@ -303,7 +306,9 @@ def reachable(port=None, timeout=8):
     if not prefix:
         r["tailscale"] = "not-installed"
         r["reason"] = "tailscale client not found"
-        r["fix"] = "install Tailscale.app or `brew install tailscale`"
+        r["fix"] = ("install Tailscale.app or `brew install tailscale`"
+                    if platforms.is_mac() else
+                    "install Tailscale from https://tailscale.com/download")
         r["board_reason"] = "not checked: tailscale is not installed"
         return r
     data, err = _probe_status(timeout)
@@ -312,7 +317,9 @@ def reachable(port=None, timeout=8):
         r["tailscale"] = ("daemon-down" if "refused" in low
                           or "not respond" in low or "tailscaled" in low else "unknown")
         r["reason"] = err or "tailscale status failed"
-        r["fix"] = "start Tailscale.app (or launchd's tailscaled)"
+        r["fix"] = ("start Tailscale.app (or launchd's tailscaled)"
+                    if platforms.is_mac() else
+                    "start the Tailscale service (tailscaled)")
         r["board_reason"] = "not checked: tailscale is not up"
         return r
     state = data.get("BackendState")
@@ -324,7 +331,9 @@ def reachable(port=None, timeout=8):
         r["tailscale"] = "not-logged-in" if state == "NeedsLogin" else "not-running"
         r["reason"] = ("tailscale is %s" % (state or "not Running"))
         r["fix"] = ("run `tailscale up` and sign in by hand" if state == "NeedsLogin"
-                    else "start Tailscale.app (or launchd's tailscaled)")
+                    else ("start Tailscale.app (or launchd's tailscaled)"
+                          if platforms.is_mac() else
+                          "start the Tailscale service (tailscaled)"))
         r["board_reason"] = "not checked: tailscale is not up"
         return r
     if not r["self_present"]:
@@ -365,7 +374,10 @@ def reachable(port=None, timeout=8):
         r["fix"] = ("tailscale serve --bg --https=443 http://127.0.0.1:%d" % port)
     elif not r["board_ok"]:
         r["reason"] = r["board_reason"]
-        r["fix"] = "launchctl kickstart -k gui/%d/tutor-board" % os.getuid()
+        if platforms.is_mac():
+            r["fix"] = "launchctl kickstart -k gui/%d/tutor-board" % os.getuid()
+        else:
+            r["fix"] = "start the board server on this machine"
     r["ok"] = bool(r["tailscale"] == "ok" and r["serve_ok"] and r["board_ok"])
     return r
 

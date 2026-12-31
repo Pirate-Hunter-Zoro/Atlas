@@ -33,7 +33,7 @@ keeps them current.
                the one-line `--why` (`clean_why`), and so is every mise config
                mise reads where the pin goes (`mise_chain_problem`). setup.sh
                and the upkeep hook install what those files declare, so a
-               declaration made on one Mac reaches every clone through git.
+               declaration made on one host reaches every clone through git.
                Nothing is uninstalled.
 
 State is tools.json in the board's state directory: one record per tool
@@ -44,7 +44,6 @@ tutorboard.toolplan` is tools.sh's and setup.sh's way in. Stdlib only, and
 3.7-clean.
 """
 
-import fcntl
 import hashlib
 import json
 import os
@@ -52,6 +51,8 @@ import re
 import sys
 import unicodedata
 from datetime import datetime
+
+from . import platforms
 
 # A marker's lockfile, which must sit beside it. build.zig.zon is its own:
 # it carries each dependency's content hash, and Zig writes no other lock.
@@ -73,13 +74,14 @@ WHOLE_FILE = "(the whole file)"
 
 
 def state_dir():
-    return os.environ.get("BOARD_STATE_DIR") or os.path.join(
-        os.path.expanduser("~"), ".local", "state", "tutor-board")
+    return platforms.safe_abs_path(os.environ.get("BOARD_STATE_DIR")) or \
+        os.path.join(platforms.home_dir(), ".local", "state", "tutor-board")
 
 
 def setup_dir():
-    return os.path.join(os.environ.get("XDG_STATE_HOME") or os.path.join(
-        os.path.expanduser("~"), ".local", "state"), "atlas-setup")
+    base = platforms.safe_abs_path(os.environ.get("XDG_STATE_HOME")) or \
+        os.path.join(platforms.home_dir(), ".local", "state")
+    return os.path.join(base, "atlas-setup")
 
 
 def union_path():
@@ -485,9 +487,7 @@ def update(change, where=None):
     only when it differs. True when it was written."""
     path = tools_path(where)
     os.makedirs(os.path.dirname(path), exist_ok=True)
-    fd = os.open(path + ".lock", os.O_RDWR | os.O_CREAT, 0o644)
-    try:
-        fcntl.flock(fd, fcntl.LOCK_EX)
+    with platforms.file_lock(path + ".lock"):
         doc = read(where)
         before = json.dumps(doc, sort_keys=True)
         change(doc)
@@ -500,8 +500,6 @@ def update(change, where=None):
             fh.write("\n")
         os.replace(tmp, path)
         return True
-    finally:
-        os.close(fd)
 
 
 def record(base, rows, where=None):
@@ -1123,7 +1121,7 @@ def declare(base, kind, name, version=None, subject=None, why=None, force=False)
     text `mise_text_problem` refuses or that would not pin `name` to
     `version`. `why` is `clean_why`'d, so it is one comment line.
     """
-    base = os.path.realpath(os.path.expanduser(base))
+    base = os.path.realpath(platforms.expanduser(base))
     kind = str(kind or "").strip()
     name = str(name or "").strip()
     why = clean_why(why)

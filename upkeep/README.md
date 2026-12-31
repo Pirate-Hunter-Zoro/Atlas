@@ -5,6 +5,10 @@ One machine upkeep, carried byte for byte by every repo that has `upkeep/`
 installed and kept current. Edit it in one repo, copy it to the other, and bump
 `VERSION`: the installed copy follows the highest `VERSION` among registered repos.
 
+`upkeep` is the owner Mac's host upkeep and is macOS, Homebrew and launchd only.
+It is not required for friends on Windows or Linux, or for terminal use, and it is
+never part of the cross-platform `board setup` path. A friend's host runs without it.
+
 ## Commands
 
     bash upkeep/setup-mac.sh          a bare Mac: Homebrew, install, a forced run, owner steps

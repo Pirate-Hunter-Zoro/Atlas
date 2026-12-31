@@ -341,7 +341,12 @@ A fixed statement.
                          "courses", "Algebra-Lab")
     hw_tex2 = os.path.join(bgal2, os.path.relpath(hw_tex, gal))
     before = read(hw_tex2)
-    code, out = board(["writeup", "add", "14"], d2,
+    # Without a TeX install (Windows CI, a fresh Linux host) the add still
+    # writes the source; only the build step is skipped.
+    add_args = ["writeup", "add", "14"]
+    if not can_build:
+        add_args.append("--no-build")
+    code, out = board(add_args, d2,
                       "A statement the sheet already has.\n---\n"
                       "Since $3^2 = 2$ and $3^3 = 6$ modulo $7$, $3$ is a primitive root.\n")
     after = read(hw_tex2)

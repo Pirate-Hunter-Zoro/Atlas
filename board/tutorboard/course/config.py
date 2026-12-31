@@ -6,7 +6,7 @@ import os
 import re
 import shlex
 
-from .. import subjects
+from .. import platforms, subjects
 
 
 # A session's MODE, in `session.json`: who writes the code. `teach` withholds
@@ -112,30 +112,73 @@ def clean_speech(raw):
 # `argv[0]` is one of `CHECK_PROGRAMS` or a workspace script, which the check
 # requires tracked and unchanged at HEAD. It runs without a shell, with `path`
 # put in front of PATH.
-CHECK_PROGRAMS = ("go", "lake", "uv", "python3", "bash", "make")
+CHECK_PROGRAMS = ("go", "lake", "uv", "python3", "python", "py", "bash",
+                  "cmd", "make")
 CHECK_HOLES = ("{dir}", "{file}", "{module}")
 _HOLE_RE = re.compile(r"\{[^}]*\}")
 
 
 def check_program(word):
     """Is this an allowed `argv[0]`: a `CHECK_PROGRAMS` name, or a workspace
-    script (a path with a directory or extension)?"""
+    script (a path with a directory or extension)? A drive-qualified or
+    drive-relative Windows path (`C:...`, `D:...`) is never a workspace
+    script."""
     word = str(word or "")
     if word in CHECK_PROGRAMS:
         return True
     rel = word.replace("\\", "/")
-    return (bool(rel) and not rel.startswith(("/", "~", "-"))
+    return (bool(rel) and ":" not in rel and not rel.startswith(("/", "~", "-"))
             and ".." not in rel.split("/") and "{" not in rel
             and ("/" in rel or "." in os.path.basename(rel)))
 
 
-def _leaves(word):
-    """Does this word of a check reach outside the workspace (absolute, home
-    or `..`, anywhere in it)? A check stays inside its own workspace."""
-    for part in _WORD_SPLIT.split(str(word).replace("\\", "/")):
+def _cmd_unescape(said):
+    """What cmd.exe's caret escaping leaves of a word: `^x` is the literal `x`.
+    A trailing caret vanishes."""
+    out, i, n = [], 0, len(said)
+    while i < n:
+        if said[i] == "^":
+            if i + 1 < n:
+                out.append(said[i + 1])
+                i += 2
+            else:
+                i += 1
+            continue
+        out.append(said[i])
+        i += 1
+    return "".join(out)
+
+
+def _leaves_one(said):
+    if any(ord(c) < 32 or ord(c) == 127 for c in said):
+        return True
+    if "%" in said:
+        # cmd.exe expands %USERPROFILE%, %TEMP% and the like even without a
+        # shell metacharacter; a check word never names outside its workspace.
+        return True
+    if _DRIVE_RE.search(said):
+        # A Windows drive-qualified or drive-relative path (`C:...`, `D:...`)
+        # would be resolved by ntpath outside the workspace.
+        return True
+    for part in _WORD_SPLIT.split(said.replace("\\", "/")):
         if part.startswith(("/", "~", "$")) or ".." in part.split("/"):
             return True
     return False
+
+
+def _leaves(word):
+    """Does this word of a check reach outside the workspace (absolute, home,
+    environment expansion or `..`, anywhere in it; control characters too)? A
+    check stays inside its own workspace. Both the word as written and what
+    cmd.exe's caret escaping leaves of it are checked: `^..\\x.py`,
+    `^\\abs\\x.py` and `C^:Users\\x.py` reach outside once cmd strips `^`."""
+    said = str(word)
+    if _leaves_one(said):
+        return True
+    return "^" in said and _leaves_one(_cmd_unescape(said))
+
+
+_DRIVE_RE = re.compile(r"(?:\A|[^A-Za-z0-9_])[A-Za-z]:")
 
 
 _WORD_SPLIT = re.compile(r"[\s;&|()<>'\"=`:,]+")
@@ -164,11 +207,15 @@ def clean_check(raw):
             words = shlex.split(line)
         except ValueError:
             return None, ["`check` is not a command a shell can read"]
-        out = [w for w in words if _leaves(w)]
+        # shlex (POSIX quoting) consumes backslashes, while Windows cmd runs
+        # the raw line: `..\x.py` would arrive as `..x.py` and `\abs\x.py` as
+        # `absx.py`. Check the raw words too, before any unescaping.
+        raw = [w.strip("\"'") for w in re.split(r"[\s;&|()<>`]+", line)]
+        out = [w for w in words + raw if w and _leaves(w)]
         if out:
             return None, ["`check` names %s, outside the workspace"
                           % ", ".join(out[:3])]
-        return {"all": ["bash", "-c", line], "line": line}, []
+        return {"all": platforms.shell_command(line), "line": line}, []
     if not isinstance(raw, dict):
         return None, ["`check` must be a shell command, or an object with "
                       "`all` and/or `one`"]

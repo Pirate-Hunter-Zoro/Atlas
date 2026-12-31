@@ -12,6 +12,8 @@ import os
 import re
 import threading
 
+from .. import platforms
+
 
 # The session a CLI process bound (`resolve`), for code holding only a root.
 _BOUND = {}
@@ -234,7 +236,7 @@ def resolve(root=None, create=True, need_session=True):
     """
     said = os.environ.get("TUTORBOARD_SESSION")
     if said:
-        session = os.path.abspath(os.path.expanduser(said))
+        session = os.path.abspath(platforms.expanduser(said))
         # A session directory or a path inside its branch worktree both name
         # the session; `session` stays the Atlas root's `sessions/<id>/`.
         inner = None

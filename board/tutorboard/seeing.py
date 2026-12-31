@@ -22,7 +22,7 @@ import urllib.error
 import urllib.request
 import zlib
 
-from . import keys
+from . import keys, platforms
 
 
 # The default question: read back a page of handwriting a tutor must mark.
@@ -301,7 +301,7 @@ def _answer(settings, images, prompt):
 def describe(path, page=None, prompt=None):
     """What is in this file, as text, and the route that read it. Raises
     `Refused` with the reason."""
-    path = os.path.abspath(os.path.expanduser(str(path or "")))
+    path = os.path.abspath(platforms.expanduser(str(path or "")))
     if not os.path.isfile(path):
         raise Refused("there is no file at %s" % path)
     settings = route()

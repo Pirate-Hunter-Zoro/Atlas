@@ -1,7 +1,7 @@
 """code.py -- a coding session: `board code`.
 
-The owner writes code in a terminal (on a laptop, or on the Mac itself) and
-the tutor coaches from the Mac. One git ref
+The owner writes code in a terminal (on a laptop, or on the host itself) and
+the tutor coaches from the host. One git ref
 carries it, `code/<session>`:
 
     board code <session> <path>...    hold these paths and watch them
@@ -17,7 +17,7 @@ refused pull is said and the hold goes on.
 
 A registration, `~/.local/state/tutor-board/code/<session>.json`, is the
 session on this machine: {session, subject, paths, base, last, step, root},
-and `local` in Mac-local mode;
+and `local` in host-local mode;
 paths are repository-relative inside one subject. Each step: after `QUIET`
 seconds without an mtime change the held paths are snapshot through a
 temporary index (`GIT_INDEX_FILE`), so HEAD, the real index and main never
@@ -27,10 +27,10 @@ commit the loop did not make (a vibe push) is applied when the held paths
 are unchanged since the last snapshot, else "both sides changed" waits.
 `--end` takes `board-code.lock` in the git common directory (`lock_path`),
 so two never overlap, and commits the held paths to main as one commit, then
-pushes. The Mac's side of the ref (`vibe`, `step_of`, `edited`) and
+pushes. The host's side of the ref (`vibe`, `step_of`, `edited`) and
 the check and its output rules live here too.
 
-Mac-local mode, where `<top>/sessions/<session>/session.json` exists (the
+host-local mode, where `<top>/sessions/<session>/session.json` exists (the
 board's own checkout): each step goes to the local `refs/heads/code/<session>`
 and is never pushed; the server's ear hears it there without the network. The
 loop takes no step while a turn is answering the session (`answering`),
@@ -48,16 +48,16 @@ than main, is refused.
 The constraint: standard library only.
 """
 
-import fcntl
 import json
 import os
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 import time
 
-from . import gitops, paths, sessionbranch, subjects
+from . import gitops, paths, platforms, sessionbranch, subjects
 
 POLL = 2.0
 QUIET = 10.0
@@ -72,7 +72,7 @@ SESSION_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$")
 # Never walked by the mtime poll.
 SKIP_DIRS = (".git", "node_modules", "__pycache__", ".lake")
 
-# The Mac's session store under the Atlas root: Mac-local mode.
+# The host's session store under the Atlas root: host-local mode.
 SESSIONS = "sessions"
 
 # A check's cap.
@@ -95,7 +95,7 @@ USAGE = """\
 board code <session> <path>...        hold these paths here and watch them:
                                       each pause of 10 s is a step on
                                       code/<session> with its check, pushed
-                                      (kept local in the Mac's own checkout);
+                                      (kept local in the host's own checkout);
                                       main is pulled first, except there
 board code <session>                  resume watching a session held here
 board code <session> --end [--title T]
@@ -115,7 +115,7 @@ project."""
 def _git(top, *args, **kw):
     """`(code, text)`: stdout stripped on success, stdout and stderr on a
     failure. `env` adds to the environment, `input` is stdin. Never raises."""
-    env = dict(os.environ, GIT_TERMINAL_PROMPT="0", GIT_ASKPASS="/bin/false")
+    env = platforms.git_env(os.environ)
     env.update(kw.get("env") or {})
     try:
         p = subprocess.run(["git"] + list(args), cwd=top, env=env,
@@ -155,7 +155,7 @@ def tracking(sid):
 def remote_tip(top, sid):
     """`(sha, error)`: `code/<sid>` as origin has it, fetched here. `("", "")`
     where origin has no such ref."""
-    code, out = _git(top, "ls-remote", "origin", ref(sid), timeout=60)
+    code, out = _git(top, "ls-remote", "--", "origin", ref(sid), timeout=60)
     if code != 0:
         return "", "could not ask origin for code/%s: %s" % (
             sid, (out.splitlines() or ["no answer"])[-1])
@@ -164,7 +164,7 @@ def remote_tip(top, sid):
         _git(top, "update-ref", "-d", tracking(sid))
         return "", ""
     if _git(top, "cat-file", "-e", sha + "^{commit}")[0] != 0:
-        code, out = _git(top, "fetch", "--quiet", "origin",
+        code, out = _git(top, "fetch", "--quiet", "--", "origin",
                          "+%s:%s" % (ref(sid), tracking(sid)), timeout=120)
         if code != 0:
             return "", "could not fetch code/%s: %s" % (
@@ -175,7 +175,7 @@ def remote_tip(top, sid):
 
 
 def local_tip(top, sid):
-    """`code/<sid>` as this checkout keeps it itself, or "": a Mac-local
+    """`code/<sid>` as this checkout keeps it itself, or "": a host-local
     session's ref, which is never pushed."""
     code, out = _git(top, "rev-parse", "--verify", "--quiet", ref(sid))
     return out if code == 0 else ""
@@ -183,14 +183,14 @@ def local_tip(top, sid):
 
 def tip_of(top, sid, local):
     """`(sha, error)`: `code/<sid>` where the session keeps it, the local ref
-    in Mac-local mode (no network), else origin's (`remote_tip`)."""
+    in host-local mode (no network), else origin's (`remote_tip`)."""
     if local:
         return local_tip(top, sid), ""
     return remote_tip(top, sid)
 
 
 # ---------------------------------------------------------------------------
-# Mac-local mode: the board's own checkout
+# host-local mode: the board's own checkout
 # ---------------------------------------------------------------------------
 def _stored(top, sid):
     # A session's store lives in the main checkout always; a branch worktree
@@ -287,7 +287,7 @@ def _json(path):
 
 
 def answering(top, sid, now=None):
-    """Is a turn answering Mac session `sid` now: its `agent.json` has `owed`
+    """Is a turn answering host session `sid` now: its `agent.json` has `owed`
     set, says `working` or `wrapping up`, and was written in the last
     `TURN_STALE` seconds. Such a turn may be writing the held files. `owed`
     alone is not enough: a turn nobody could take leaves it set, and only a
@@ -304,7 +304,7 @@ def answering(top, sid, now=None):
 
 
 def tutor_writes(top, sid):
-    """May a turn write the held files of Mac session `sid`: its session.json
+    """May a turn write the held files of host session `sid`: its session.json
     `mode` is `do`. In teach mode the tutor withholds the code, so a held file
     that changes is the owner's."""
     got = _json(os.path.join(top, SESSIONS, sid, "session.json")) or {}
@@ -329,7 +329,7 @@ def keeps_local(top, sid):
 
 
 def _unhold(top, sid, text):
-    """Clear Mac session `sid`'s session.json `code` and leave a non-waking
+    """Clear host session `sid`'s session.json `code` and leave a non-waking
     `[unheld]` line. The ear never releases a local ref, so `--end` and
     `--abandon` do it; nothing in the working tree moves."""
     from . import sessions
@@ -347,8 +347,7 @@ def _unhold(top, sid, text):
 # registrations
 # ---------------------------------------------------------------------------
 def reg_dir():
-    return os.path.join(os.environ.get("BOARD_STATE_DIR") or paths.STATE_DIR,
-                        "code")
+    return os.path.join(paths.STATE_DIR, "code")
 
 
 def reg_path(sid):
@@ -667,9 +666,9 @@ def apply(top, last, tip, held_paths):
 
 
 # ---------------------------------------------------------------------------
-# the Mac's side of the ref: a vibe push, and the held files it keeps current
+# the host's side of the ref: a vibe push, and the held files it keeps current
 # ---------------------------------------------------------------------------
-VIBE = "from the Mac"
+VIBE = "from the host"
 
 
 def _blob(top, rev, rel):
@@ -687,13 +686,13 @@ def edited(top, since, held_paths):
 
 
 def vibe(top, sid, held_paths, since, message):
-    """Push the working tree's held files to `code/<sid>` from the Mac (D17).
+    """Push the working tree's held files to `code/<sid>` from the host (D17).
     `(sha, said)`; sha "" when nothing was pushed.
 
     The parent is origin's tip; the tree is that tip's plus the held files
     changed since `since` (`code.seen`, else HEAD). A file the tip changed
     differently is refused by name. Gated first; fast-forward only. A
-    Mac-local session's ref is here (`keeps_local`): its loop takes the held
+    host-local session's ref is here (`keeps_local`): its loop takes the held
     files as they are in this working tree, so nothing is pushed. With no
     `message`, it is `save: <changed files>` (`gitops.save_message`).
     """
@@ -751,7 +750,7 @@ def vibe(top, sid, held_paths, since, message):
     code, sha = _git(top, "commit-tree", new, "-p", tip, "-F", "-", input=msg)
     if code != 0:
         return "", "commit-tree failed: %s" % sha
-    code, out = _git(top, "push", "--quiet", "origin",
+    code, out = _git(top, "push", "--quiet", "--", "origin",
                      "%s:%s" % (sha, ref(sid)), timeout=180)
     if code != 0:
         return "", "the push to code/%s failed: %s" % (
@@ -948,24 +947,64 @@ def crash_type(text):
 
 
 def check_argv(root, rel):
+    """The argv that runs the subject script `root/rel` without a shell: Python
+    through this interpreter (`sys.executable`), a batch file as itself, bash
+    only where bash exists, and a readable error on Windows for a script type
+    that cannot run there."""
     path = os.path.join(root, rel)
     ext = os.path.splitext(rel)[1].lower()
     if ext == ".py":
-        return ["python3", path]
+        py = sys.executable or ("python" if platforms.is_windows()
+                                else "python3")
+        return [py, path]
+    if platforms.is_windows():
+        if ext in (".cmd", ".bat"):
+            return [path]
+        if ext == ".sh":
+            bash = shutil.which("bash")
+            if not bash:
+                raise ValueError(
+                    "%s is a .sh script and bash is not installed on Windows; "
+                    "write the check in Python or provide bash" % rel)
+            return [bash, path]
+        raise ValueError(
+            "%s cannot be run as a check on Windows; use a .py, .cmd or .bat "
+            "script" % rel)
     if ext == ".sh" or not os.access(path, os.X_OK):
         return ["bash", path]
     return [path]
 
 
 def _argv_env(root, chk, cfg_path=None):
-    """`(argv, env)` for a check, run without a shell."""
+    """`(argv, env)` for a check, run without a shell. A check word that is a
+    workspace script is resolved through `check_argv`; on Windows the python
+    launchers resolve to this interpreter (`sys.executable`)."""
     env = dict(os.environ)
     if chk.get("script"):
-        return check_argv(root, chk["script"]), env
-    argv = list(chk.get("argv") or [])
-    from .course import config
-    if argv and argv[0] not in config.CHECK_PROGRAMS:
-        argv[0] = os.path.join(root, argv[0])
+        argv = check_argv(root, chk["script"])
+    else:
+        argv = list(chk.get("argv") or [])
+        from .course import config
+        if argv:
+            head = argv[0]
+            if head in config.CHECK_PROGRAMS:
+                if platforms.is_windows() and head in ("python3", "python", "py"):
+                    argv[0] = sys.executable or head
+            else:
+                argv = check_argv(root, head) + argv[1:]
+    if platforms.is_windows() and argv and platforms.is_batch(argv[0]):
+        # Windows starts a .cmd/.bat through cmd.exe, which parses the path
+        # and every argument as a command line: metacharacters there would be
+        # executed, not passed. Refuse anything that is not a plain literal.
+        if not platforms.batch_path_safe(argv[0]):
+            raise ValueError(
+                "%s has shell metacharacters in its path and cannot be run "
+                "as a check" % argv[0])
+        for word in argv[1:]:
+            if not platforms.cmd_arg_safe(word):
+                raise ValueError(
+                    "%r cannot be passed to the batch check %s; cmd.exe "
+                    "would interpret it" % (word, os.path.basename(argv[0])))
     if cfg_path:
         env["PATH"] = os.pathsep.join(list(cfg_path) + [env.get("PATH", "")])
     return argv, env
@@ -978,7 +1017,12 @@ def run_check(root, chk, run=subprocess.run, timeout=CHECK_SECONDS,
     """
     if isinstance(chk, str):
         chk = {"script": chk}
-    argv, env = _argv_env(root, chk, path)
+    try:
+        argv, env = _argv_env(root, chk, path)
+    except ValueError as exc:
+        return {"exit": 127, "relay": [], "seconds": 0.0,
+                "output": ["check not run: %s" % exc],
+                "output_total": 1, "output_cut": 0}
     t0 = time.time()
     try:
         p = run(argv, cwd=root, env=env, stdout=subprocess.PIPE,
@@ -1099,7 +1143,7 @@ class Loop(object):
             top, rec, say, clock, run)
         # The session's own store (its session.json, agent.json, lines) is
         # in the main checkout, also when `top` is the session's branch
-        # worktree: read there. A Mac-local session's held files and code ref
+        # worktree: read there. A host-local session's held files and code ref
         # live on main unless its registration named its branch worktree.
         if rec.get("local") and not rec.get("worktree") \
                 and not sessionbranch.is_workspace_top(top):
@@ -1233,7 +1277,7 @@ class Loop(object):
             return False
         if rec.get("local"):
             # Never pushed: the ear hears it here. Moved only from `parent`,
-            # or created only where it is not there yet. A Mac-local session
+            # or created only where it is not there yet. A host-local session
             # started on main keeps its steps on main (`steps_on`), so `--end`
             # commits them there; a registration naming a branch worktree's
             # steps stays there.
@@ -1241,7 +1285,7 @@ class Loop(object):
                              ref(rec["session"]), sha,
                              parent if rec.get("pushed") else "")
         else:
-            code, out = _git(top, "push", "--quiet", "origin",
+            code, out = _git(top, "push", "--quiet", "--", "origin",
                              "%s:%s" % (sha, ref(rec["session"])), timeout=180)
         if code != 0:
             self.say("step %d is not on code/%s (%s); tried again shortly"
@@ -1351,21 +1395,18 @@ def _lock(top, wait):
     path = lock_path(top)
     if path is None:
         return None
-    fh = open(path, "a+")
     deadline = time.time() + wait
     while True:
         try:
-            fcntl.flock(fh.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
-            return fh
+            return platforms.acquire_lock(path, blocking=False)
         except OSError:
             if time.time() >= deadline:
-                fh.close()
                 return None
             time.sleep(1)
 
 
 def _drop_ref(top, sid, local=False):
-    """Delete `code/<sid>` on origin, where it is, or here in Mac-local mode.
+    """Delete `code/<sid>` on origin, where it is, or here in host-local mode.
     "" or the error."""
     if local:
         if local_tip(top, sid):
@@ -1378,7 +1419,7 @@ def _drop_ref(top, sid, local=False):
     if err:
         return err
     if tip:
-        code, out = _git(top, "push", "--quiet", "origin", ":" + ref(sid),
+        code, out = _git(top, "push", "--quiet", "--", "origin", ":" + ref(sid),
                          timeout=180)
         if code != 0:
             return "could not delete code/%s on origin: %s" % (
@@ -1388,7 +1429,7 @@ def _drop_ref(top, sid, local=False):
 
 
 def end(top, sid, title=None, say=print, wait=LOCK_WAIT):
-    # (A Mac-local session holds its files on its branch worktree, never in
+    # (A host-local session holds its files on its branch worktree, never in
     # the main checkout; `--end` commits them there and never pushes.)
     """`--end`: the held paths as one commit on main, pushed; then the ref
     and the registration go. Exit code.
@@ -1424,7 +1465,7 @@ def end(top, sid, title=None, say=print, wait=LOCK_WAIT):
     try:
         # A code session whose registration names its branch worktree
         # (`worktree`): its held files live there, and `--end` commits there
-        # (the branch is host-local and merges at End). A Mac-local session
+        # (the branch is host-local and merges at End). A host-local session
         # started on main, with no branch worktree for it, commits on main as
         # before.
         wt = rec.get("worktree")
@@ -1459,7 +1500,7 @@ def end(top, sid, title=None, say=print, wait=LOCK_WAIT):
         if code != 0:
             say("board code: HEAD is detached; nothing was ended")
             return 1
-        code, out = _git(top, "fetch", "--quiet", "origin", branch, timeout=120)
+        code, out = _git(top, "fetch", "--quiet", "--", "origin", branch, timeout=120)
         if code != 0:
             say("board code: could not fetch origin/%s, so nothing was "
                 "ended: %s" % (branch, (out.splitlines() or [""])[-1]))
@@ -1525,7 +1566,7 @@ def end(top, sid, title=None, say=print, wait=LOCK_WAIT):
 
 
 def _end_branch(main, work, sid, rec, title=None, say=print, wait=LOCK_WAIT):
-    """`--end` for a Mac-local session whose held files live on its branch
+    """`--end` for a host-local session whose held files live on its branch
     worktree `work`: commit the held paths there (ledgered, exempt from its
     own hold), never push (the branch is host-local and merges at End), drop
     the local code ref and the registration, and clear `code` in the main
