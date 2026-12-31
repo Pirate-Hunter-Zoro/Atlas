@@ -132,8 +132,13 @@ def _hooks(root):
 
 # The Mac's session store under an Atlas root, and a session id in it.
 SESSIONS = "sessions"
-_SESSION_ID = re.compile(r"^\d{8}-\d{6}(?:-\d+)?$")
+_SESSION_ID = re.compile(r"\A\d{8}-\d{6}(?:-\d+)?\Z")
 MAIN = "main"
+# `exempt` value a board writer's own commit passes on a session branch: its
+# named paths are the writer's (a subject's `tutorboard.json` card is the
+# board's own record, written by `subjects.create` and the blueprint writer),
+# never a session's. It lifts nothing else.
+_WRITER = "board-writer"
 
 
 def held_paths(root):
@@ -174,12 +179,34 @@ def held_refusal(root, paths, exempt=None):
     holds, or "". Only the files the commit would change count: a commit of a
     whole subject whose held files are untouched goes through. Session
     `exempt`'s own paths are not refused: its `--end`."""
-    held = dict((sid, p) for sid, p in held_paths(root).items()
+    # The hold lives in the main checkout's session store: a session coding
+    # in its branch worktree is held there too, and so is a commit on main
+    # of a held path.
+    try:
+        from . import sessionbranch              # local: a cycle
+        store_root = sessionbranch.main_root(root) or root
+    except (OSError, ValueError):
+        store_root = root
+    try:
+        if sessionbranch.is_session_branch(
+                sessionbranch._current_branch(root)):
+            # A board writer's own commit may carry a subject's card for the
+            # exact paths it names (`writer`); no other owner/board path.
+            owner = sessionbranch._owner_refusal(
+                root, paths, staged=False,
+                writer=paths if exempt == _WRITER else None)
+            if owner:
+                return owner
+    except (OSError, ValueError):
+        pass
+    held = dict((sid, p) for sid, p in held_paths(store_root).items()
                 if sid != exempt)
     if not held:
         return ""
     code, branch = _git(root, "rev-parse", "--abbrev-ref", "HEAD")
-    if code != 0 or branch != MAIN:
+    if code != 0:
+        return ""
+    if branch != MAIN and not sessionbranch.is_session_branch(branch):
         return ""
     _, changed = _git(root, "diff", "HEAD", "--name-only", "--", *paths)
     _, new = _git(root, "ls-files", "--others", "--exclude-standard", "--",
@@ -262,8 +289,10 @@ def commit(root, paths, message, refuse=None, exempt=None):
                 "removal by itself: stage only it and commit with no pathspec."
                 % " ".join(kept))
     _, before = _git(root, "rev-parse", "--verify", "--quiet", "HEAD")
-    code, out = _git(root, *cmd, timeout=COMMIT_TIMEOUT,
-                     env={END_ENV: exempt or ""})
+    _menv = {END_ENV: exempt or ""}
+    if exempt == _WRITER:
+        _menv["BOARD_WRITER_PATHS"] = ",".join(paths)
+    code, out = _git(root, *cmd, timeout=COMMIT_TIMEOUT, env=_menv)
     if code != 0:
         said.append("git commit failed: %s" % out)
         return False, "\n".join(said)
@@ -279,10 +308,25 @@ LEDGER = "board-commits"
 LEDGER_KEEP = 2000
 
 
+def _current_branch(root):
+    """The branch checked out in `root`, or "" (detached or not a repo)."""
+    code, out = _git(root, "symbolic-ref", "--quiet", "--short", "HEAD")
+    return out.strip() if code == 0 else ""
+
+
+def _is_session_branch(branch):
+    """Is `branch` one of the board's own `session/<id>` branches? The id is
+    validated (`sessions.ID_RE`), the ref never built from anything else."""
+    said = str(branch or "")
+    return said.startswith("session/") and bool(
+        _SESSION_ID.match(said[len("session/"):]))
+
+
 def _ledger(root):
     code, out = _git(root, "rev-parse", "--git-common-dir")
     if code != 0 or not out:
         return None
+    # From a linked worktree git prints the common dir relative to `root`.
     return os.path.join(os.path.abspath(os.path.join(root, out)), LEDGER)
 
 
@@ -365,6 +409,9 @@ def push(root, timeout=NET_TIMEOUT, board=False):
     code, branch = _git(root, "rev-parse", "--abbrev-ref", "HEAD")
     if code != 0 or branch == "HEAD":
         return False, "HEAD is detached, so there is no branch to push"
+    if _is_session_branch(branch):
+        return False, ("not pushed: session branches are host-local and merge "
+                       "at End")
     code, up = _git(root, "rev-parse", "--abbrev-ref", "@{upstream}")
     if board and (branch != MAIN or code != 0 or up != "origin/" + MAIN):
         return False, ("not pushed: HEAD is on %s, and the board pushes only "
@@ -549,11 +596,38 @@ def _merge_tree(root, head, them, ours=False):
 
 
 def save(root, paths, message, refuse=None):
-    """`commit`, then `push` when the commit did not fail. `(ok, said)`."""
+    """`commit`, then `push` when the commit did not fail. `(ok, said)`. A
+    save on main is a board push: it never publishes an unpushed commit the
+    board did not make (`foreign`), and never pushes a session branch."""
     ok, said = commit(root, paths, message, refuse=refuse)
     if not ok:
         return False, said
-    ok, pushed = push(root)
+    # A commit saved in a session's branch worktree stays host-local: the
+    # branch merges into main at End. (`push` refuses a session branch by its
+    # name too; this keeps `save` from naming a branch's save as pushed.)
+    # Also when the current branch IS `session/<id>` (any session worktree,
+    # not only one under BOARD_STATE_DIR): never push it.
+    code_b, branch_b = _git(root, "rev-parse", "--abbrev-ref", "HEAD")
+    if code_b == 0 and _is_session_branch(branch_b):
+        return ok, "%s\nnot pushed: session branches are host-local and " \
+            "merge at End" % said
+    try:
+        top = os.path.realpath(_top(root))
+        from tutorboard import paths as _paths
+        worktrees = os.path.join(
+            os.environ.get("BOARD_STATE_DIR") or _paths.STATE_DIR,
+            "session-worktrees")
+        in_worktree = top.startswith(os.path.realpath(worktrees) + os.sep)
+    except (OSError, ValueError):
+        in_worktree = False
+    if in_worktree:
+        return ok, "%s\nnot pushed: session branches are host-local and merge " \
+            "at End" % said
+    code, _branch = _git(root, "rev-parse", "--abbrev-ref", "HEAD")
+    code2, _up = _git(root, "rev-parse", "--abbrev-ref", "@{upstream}")
+    on_main_tracking = (code == 0 and _branch == MAIN and code2 == 0
+                        and _up == "origin/" + MAIN)
+    ok, pushed = push(root, board=on_main_tracking)
     return ok, "%s\n%s" % (said, pushed)
 
 

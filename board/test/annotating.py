@@ -40,9 +40,19 @@ os.environ["TUTORBOARD_TRASH"] = os.path.join(box, "trash")
 for k in ("TUTORBOARD_SESSION", "TUTORBOARD_TURN", "TUTORBOARD_PORT"):
     os.environ.pop(k, None)
 
-from tutorboard import sessions  # noqa: E402
+from tutorboard import sessionbranch, sessions  # noqa: E402
 from tutorboard.course import burn, paper  # noqa: E402
 from tutorboard.server.routes import writing  # noqa: E402
+
+
+def session_subject(sid, rel="courses/Demo"):
+    """The subject directory `rel` inside session `sid`'s branch worktree:
+    a session writes tracked and filed files there, and main receives them
+    only at End."""
+    ws = sessionbranch.workspace(sid, atlas)
+    if not ws:
+        raise RuntimeError("no branch worktree for session %s" % sid)
+    return os.path.join(ws["root"], *rel.split("/"))
 
 fails = []
 
@@ -281,7 +291,10 @@ try:
                                                          TUTORBOARD_COURSES=atlas))
     check("`board file` puts the PDF in materials/",
           p.returncode == 0
-          and os.path.isfile(os.path.join(demo, "materials", "slides.pdf")), p.stdout)
+          and os.path.isfile(os.path.join(session_subject(sa), "materials",
+                                          "slides.pdf"))
+          and not os.path.isfile(os.path.join(demo, "materials",
+                                              "slides.pdf")), p.stdout)
     rec = json.load(open(os.path.join(atlas, "sessions", sa, "session.json")))
     check("filing rewrites the stored document id to the new one",
           (rec.get("doc") or {}).get("id") == "materials-slides"
@@ -328,7 +341,8 @@ try:
           and filed.get("to") == "materials/deck.pdf", filed)
     check("and the ink drawn while bound followed it",
           os.path.isfile(writing.ann_path(type("R", (), {"doc_ink": os.path.join(
-              demo, ".ink"), "notes": ""}), "doc/materials-deck/p1")))
+              session_subject(sb), ".ink"), "notes": ""}),
+              "doc/materials-deck/p1")))
     status, _ = server.js("/s/%s/file" % sb, {"upload": "deck.pdf"})
     check("a second filing of it is refused", status == 400)
 except SystemExit:

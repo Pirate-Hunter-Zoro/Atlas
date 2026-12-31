@@ -116,6 +116,8 @@ try:
     os.environ["TUTORBOARD_COURSES"] = os.path.join(work, "laptop")
     from tutorboard import code  # noqa: E402
 
+
+
     origin = os.path.join(work, "origin.git")
     subprocess.run(["git", "init", "-q", "--bare", "-b", "main", origin],
                    check=True)
@@ -397,7 +399,7 @@ try:
     git(laptop, "checkout", "-q", "--", "projects/Other/src/a.py")
 
     # --- Mac-local mode: the board's own checkout --------------------------------
-    from tutorboard import gitops, sessions, sync as ear_mod  # noqa: E402
+    from tutorboard import gitops, sessionbranch, sessions, sync as ear_mod  # noqa: E402
     git(mac, "checkout", "-q", "main")
     git(mac, "pull", "-q", "--ff-only", "origin", "main")
     git(mac, "config", "core.hooksPath", HOOKS)
@@ -760,6 +762,50 @@ try:
               asked == [])
     finally:
         code.watch = real_watch
+
+    # --- board code --end on a session branch ---------------------------------
+    # A board session's held files live on its branch worktree: `--end` commits
+    # them there (never on main, never pushed) and drops the local code ref and
+    # the registration.
+    SBr = sessions.new("coded lesson", base=mac, now=clock.t - 3000)["id"]
+    sessions.bind(SBr, "projects/Open", base=mac)
+    sbr_ws = sessionbranch.workspace(SBr, mac)
+    sbr_branch = "session/" + SBr
+    sbr_main = git(mac, "rev-parse", "refs/heads/main")
+    write(os.path.join(sbr_ws["root"], "projects", "Open", "src", "d.py"),
+          "d = 1\n")
+    git(sbr_ws["root"], "add", "--", "projects/Open/src/d.py")
+    git(sbr_ws["root"], "commit", "-qm", "C: d")
+    sbr_tip = git(mac, "rev-parse", "refs/heads/" + sbr_branch)
+    # The coding registration as `board code` writes it for the session's
+    # branch worktree (its root stays the main checkout the store lives in).
+    rec_br = code.start(sbr_ws["root"], SBr, ["projects/Open/src"],
+                        cwd=sbr_ws["root"])[0]
+    check("a coding session on the session branch worktree keeps its steps "
+          "there, not on main",
+          rec_br is not None and rec_br.get("steps_on") != "main"
+          and os.path.realpath(rec_br.get("root") or "")
+          == os.path.realpath(sbr_ws["root"]), rec_br)
+    write(os.path.join(sbr_ws["root"], "projects", "Open", "src", "d.py"),
+          "d = 2\n")
+    del said[:]
+    rc = code.end(mac, SBr, title="board code end", say=say, wait=1)
+    new_branch = git(mac, "rev-parse", "refs/heads/" + sbr_branch)
+    check("board code --end commits the session branch's held files on "
+          "session/<id>, never main, and never pushes",
+          rc == 0 and new_branch != sbr_tip
+          and git(mac, "rev-parse", "refs/heads/main") == sbr_main
+          and git(mac, "rev-parse", "origin/main") == sbr_main
+          and git(mac, "log", "-1", "--format=%s", new_branch)
+          == "projects/Open: board code end"
+          and git(mac, "diff-tree", "-r", "--name-only", "--no-commit-id",
+                  new_branch) == "projects/Open/src/d.py"
+          and git(mac, "show", "%s:projects/Open/src/d.py" % sbr_branch) == "d = 2"
+          and local_tip(SBr) == "",
+          (rc, "\n".join(said), new_branch, sbr_tip))
+    check("and the registration and session.json `code` are gone",
+          code.read(SBr, mac) is None
+          and sessions.get(SBr, mac).get("code") is None)
 
     # --- `board code --help` imports no server or runner module ---------------
     p = subprocess.run([sys.executable, "-X", "importtime",

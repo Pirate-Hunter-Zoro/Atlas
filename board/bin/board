@@ -553,9 +553,14 @@ def cmd_session(live, args):
     rest = args[1:]
     try:
         if sub == "new":
-            rec = sessions.new(title=" ".join(rest).strip() or None)
-            print(rec["id"])
-            print(sessions.path(rec["id"]))
+            said = []
+            rec = sessions.new(title=" ".join(rest).strip() or None,
+                               say=said.append)
+            print(rec["id"], flush=True)
+            print(sessions.path(rec["id"]), flush=True)
+            for line in said:
+                if line:
+                    print(line, file=sys.stderr, flush=True)
             return 0
         if sub == "list":
             for rec in sessions.all():
@@ -581,6 +586,13 @@ def cmd_session(live, args):
                       file=sys.stderr)
                 return 2
             sid = rest[0]
+            if not isinstance(sid, str) or not sessions.ID_RE.match(sid):
+                raise sessions.Refused("%r is not a session id" % (sid,))
+            # The session must exist before any branch or worktree is made
+            # from its id: a valid-format nonexistent id leaves no worktree.
+            if not sessions.get(sid, subjects.root()):
+                raise sessions.NoSession(
+                    "no session %r in %s" % (sid, sessions.store()))
             if sub == "reopen":
                 sessions.reopen(sid)
                 print("reopened %s" % sid)
@@ -588,7 +600,19 @@ def cmd_session(live, args):
             if sub == "delete":
                 print("moved %s to %s" % (sid, sessions.delete(sid)))
                 return 0
-            rec, ok, said = sessions.end(sid)
+            ws = None
+            try:
+                from tutorboard import sessionbranch              # local: a cycle
+                ws = sessionbranch.ensure(sid, subjects.root())
+            except (OSError, ValueError):
+                pass
+            if ws:
+                # End merges the branch into main and pushes from the main
+                # checkout; the session's store is the main checkout's.
+                sessions_end_base = ws["base"]
+            else:
+                sessions_end_base = None
+            rec, ok, said = sessions.end(sid, base=sessions_end_base)
             print("ended %s at %s" % (sid, rec.get("ended")))
             if said:
                 print(said)
@@ -601,6 +625,24 @@ def cmd_session(live, args):
     return 2
 
 
+def _check_session_flag(args, who):
+    """Validate `--session <id>` before a command that takes no `live` runs
+    (`tools`, `progress`, `guide`, `map`, `blueprint`, `textbook`): the id
+    must match `sessions.ID_RE` and name a stored session. `ValueError`
+    otherwise; the command's own `_session_flag` then resolves the same id."""
+    if "--session" not in args:
+        return None
+    n = args.index("--session")
+    if n + 1 >= len(args):
+        raise ValueError("%s: --session needs an id" % who)
+    sid = args[n + 1]
+    if not isinstance(sid, str) or not sessions.ID_RE.match(sid):
+        raise ValueError("%s: %r is not a session id" % (who, sid))
+    if not sessions.get(sid, subjects.root()):
+        raise sessions.NoSession("no session %r" % sid)
+    return sid
+
+
 def _session_flag(args, who):
     """`(session id, Atlas root, the other words)`: `--session <id>`, else the
     session TUTORBOARD_SESSION names, whose Atlas root holds its store."""
@@ -611,11 +653,108 @@ def _session_flag(args, who):
             raise sessions.Refused("%s: --session needs an id" % who)
         sid = rest[n + 1]
         del rest[n:n + 2]
-    elif sessions.current():
-        sid = sessions.current()
-        here = os.path.abspath(os.environ["TUTORBOARD_SESSION"])
-        base = os.path.dirname(os.path.dirname(here))
+        # `--session <id>` names a session in the Atlas root this command's
+        # TUTORBOARD_COURSES names (or the default one), not in a directory
+        # that happens to be the current working directory's tree: the
+        # session store lives in the Atlas root, beside the board's own tree
+        # unless TUTORBOARD_COURSES says otherwise.
+        if not base:
+            base = subjects.root()
+    elif sessions.current() or os.environ.get("TUTORBOARD_SESSION"):
+        # Inside a session's turn or a command run with TUTORBOARD_SESSION:
+        # the session's store is the main checkout's (its sessions/<id>),
+        # and the tree its writes land in is its branch worktree when it has
+        # one.
+        here = os.path.abspath(os.environ.get("TUTORBOARD_SESSION")
+                               or os.path.join(sessions.store(), sessions.current()))
+        cand = os.path.dirname(os.path.dirname(here))
+        sid = sessions.current() or os.path.basename(here)
+        if sessions.get(sid, cand):
+            base = cand
+        elif not sid:
+            sid = sessions.current()
+    if sid:
+        sid, base, _ws = _active_session(sid, base, who)
     return sid, base, rest
+
+
+def _active_session(sid, base, who):
+    """`(session id, main Atlas root, its branch workspace or None)` for a
+    command that works on board session `sid`: the id is checked against
+    `sessions.ID_RE` and the stored session before anything derives a branch
+    or a path from it. An open session with no branch gets one from local
+    main (no network), so the command's writes land on `session/<id>`; if
+    that branch cannot be made the command fails closed (`Refused`), never
+    falling back to the main checkout."""
+    if not isinstance(sid, str) or not sessions.ID_RE.match(sid):
+        raise sessions.Refused("%s: %r is not a session id" % (who, sid))
+    base = base or subjects.root()
+    if not sessions.get(sid, base):
+        # The session may live in the Atlas root a `TUTORBOARD_SESSION` names
+        # (the store of the main checkout beside the TUTORBOARD_COURSES
+        # worktree), when the cwd is elsewhere: look there before refusing.
+        found_base = None
+        here = os.environ.get("TUTORBOARD_SESSION")
+        for cand in ([os.path.dirname(os.path.dirname(os.path.abspath(here)))]
+                     if here else []) + [subjects.root()]:
+            if cand != base and sessions.get(sid, cand):
+                found_base = cand
+                break
+        if not found_base:
+            raise sessions.NoSession("no session %r" % sid)
+        base = found_base
+    ws = None
+    from tutorboard import sessionbranch                  # local: a cycle
+    rec = sessions.get(sid, base) or {}
+    if not rec.get("ended") and sessionbranch.gitops.git_here(base) \
+            and sessionbranch._main_exists(base):
+        ws = sessionbranch.ensure(sid, base)
+        if ws:
+            base = ws["base"]
+    return sid, base, ws
+
+
+def _tree_base(sid, base):
+    """The tree a command for session `sid` writes: its branch worktree when
+    it has one. Fail closed: `sessionbranch.Refused`/an error is raised as
+    `sessions.Refused`, never a silent fall back to the main checkout."""
+    if not sid:
+        return base
+    from tutorboard import sessionbranch                  # local: a cycle
+    try:
+        return sessionbranch.tree_root(sid, base or subjects.root())
+    except sessionbranch.Refused as exc:
+        if sessionbranch.gitops.git_here(base or subjects.root()) \
+                and sessionbranch._main_exists(base or subjects.root()):
+            raise sessions.Refused(str(exc))
+        # A repository without main (a fixture) has no session branch to make:
+        # the command works in main as before.
+        return base or subjects.root()
+
+
+def _main_for(sid, base):
+    """The main checkout root a session `sid`'s store lives in for a
+    command: `base`, or, where `base` is a worktree of it (a session turn's
+    TUTORBOARD_COURSES), its main checkout."""
+    try:
+        from tutorboard import sessionbranch                  # local: a cycle
+        return sessionbranch._main_of(base or subjects.root())
+    except (OSError, ValueError):
+        return base or subjects.root()
+
+
+def _subject_in_session(want, main, sid):
+    """`want`'s subject record in `main`, or on session `sid`'s branch
+    worktree when main lacks it (a subject the session made or was bound to
+    on its branch). None when neither tree has it."""
+    found = subjects.find(want, main or subjects.root()) if want else None
+    if found or not sid:
+        return found
+    from tutorboard import sessionbranch                     # local: a cycle
+    ws = sessionbranch.workspace(sid, main or subjects.root())
+    if ws:
+        found = subjects.find(want, ws["root"])
+    return found
 
 
 def cmd_bind(live, args):
@@ -663,7 +802,10 @@ def cmd_bind(live, args):
                 print("board bind: a media subject needs --medium from: %s"
                       % ", ".join(subjects.MEDIA_MEDIUMS), file=sys.stderr)
                 return 1
-            made, ok, said = subjects.create(subject, base=base, medium=medium)
+            # A new subject made by a session is committed on the session's
+            # branch worktree, never on main.
+            tree = _tree_base(sid, base) if sid else base
+            made, ok, said = subjects.create(subject, base=tree, medium=medium)
             if not ok:
                 print("board bind: %s was not made: %s" % (subject, said),
                       file=sys.stderr)
@@ -677,7 +819,11 @@ def cmd_bind(live, args):
             print("board bind: name a session (--session <id>) or run inside "
                   "one (TUTORBOARD_SESSION)", file=sys.stderr)
             return 2
-        rec, changed = sessions.bind(sid, subject, base=base, force=force)
+        # With this tree the subject lookup reads the session's own tree:
+        # a subject made by `--create` lives in the branch worktree, and the
+        # session's store (sessions/<id>/) is always the main checkout's.
+        _bind_base = _tree_base(sid, base) if sid else base
+        rec, changed = sessions.bind(sid, subject, base=_bind_base, force=force)
         print("%s %s to %s" % ("bound" if changed else "already bound",
                                rec["id"], rec["subject"]))
         return 0
@@ -690,10 +836,11 @@ def cmd_bind(live, args):
         return 1
 
 
-def _media_subject(want, who, base):
+def _media_subject(want, who, base, sid=None):
     """The media subject `want` names, or `(None, exit code)` after printing
     why. Reads discovery only; never builds a path from the argument."""
-    found = subjects.find(want, base) if want else None
+    found = (_subject_in_session(want, base, sid) if sid and want
+             else (subjects.find(want, base) if want else None))
     if not found:
         print("%s: no subject called %r: name it as media/<Name>"
               % (who, want), file=sys.stderr)
@@ -719,7 +866,8 @@ def cmd_progress(live, args):
     Run it only when the owner states where they are; never invent one.
     """
     try:
-        _sid, base, rest = _session_flag(args, "board progress")
+        sid, base, rest = _session_flag(args, "board progress")
+        found_base = lambda: _tree_base(sid, base)
         if len(rest) < 2:
             print("usage: board progress <subject> \"<position>\"",
                   file=sys.stderr)
@@ -731,7 +879,7 @@ def cmd_progress(live, args):
                       file=sys.stderr)
                 return 2
         from tutorboard import media
-        found, code = _media_subject(rest[0], "board progress", base)
+        found, code = _media_subject(rest[0], "board progress", found_base(), sid)
         if not found:
             return code
         position = " ".join(rest[1:])
@@ -805,7 +953,8 @@ def cmd_guide(live, args):
     """
     from tutorboard import media
     try:
-        _sid, base, rest = _session_flag(args, "board guide")
+        sid, base, rest = _session_flag(args, "board guide")
+        base = _tree_base(sid, base)
         if not rest or rest[0] not in ("add", "update", "list"):
             print("usage: board guide add|update|list <subject> ... "
                   "(`board guide --help`)", file=sys.stderr)
@@ -816,7 +965,7 @@ def cmd_guide(live, args):
                   file=sys.stderr)
             return 2
         subject, rest = rest[0], rest[1:]
-        found, code = _media_subject(subject, "board guide", base)
+        found, code = _media_subject(subject, "board guide", base, sid)
         if not found:
             return code
         root = found["root"]
@@ -997,7 +1146,8 @@ def cmd_map(live, args):
     """
     from tutorboard import media
     try:
-        _sid, base, rest = _session_flag(args, "board map")
+        sid, base, rest = _session_flag(args, "board map")
+        base = _tree_base(sid, base)
         if not rest or rest[0] not in _MAP_SUBS:
             print("usage: board map %s <subject> ... (`board map --help`)"
                   % "|".join(sorted(_MAP_SUBS)), file=sys.stderr)
@@ -1008,7 +1158,7 @@ def cmd_map(live, args):
                   % sub, file=sys.stderr)
             return 2
         subject, rest = rest[0], rest[1:]
-        found, code = _media_subject(subject, "board map", base)
+        found, code = _media_subject(subject, "board map", base, sid)
         if not found:
             return code
         root = found["root"]
@@ -1208,10 +1358,11 @@ def cmd_map(live, args):
         return 1
 
 
-def _project_subject(want, who, base):
+def _project_subject(want, who, base, sid=None):
     """The project subject `want` names, or `(None, exit code)` after printing
     why. Reads discovery only; never builds a path from the argument."""
-    found = subjects.find(want, base) if want else None
+    found = (_subject_in_session(want, base, sid) if sid and want
+             else (subjects.find(want, base) if want else None))
     if not found:
         print("%s: no subject called %r: name it as projects/<Name>"
               % (who, want), file=sys.stderr)
@@ -1365,7 +1516,8 @@ def cmd_blueprint(live, args):
     """
     from tutorboard import blueprint
     try:
-        _sid, base, rest = _session_flag(args, "board blueprint")
+        sid, base, rest = _session_flag(args, "board blueprint")
+        base = _tree_base(sid, base)
         if not rest or (rest[0] != "list" and rest[0] not in _BLUEPRINT_FLAGS):
             print("board blueprint: usage: board blueprint list|add-component|"
                   "update-component|add-relation|update-relation|add-part|"
@@ -1390,7 +1542,7 @@ def cmd_blueprint(live, args):
                       "[--json]", file=sys.stderr)
                 return 2
             found, code = _project_subject(positionals[0], "board blueprint",
-                                           base)
+                                           base, sid)
             if not found:
                 return code
             doc = blueprint.read_blueprint(found["root"])
@@ -1412,7 +1564,7 @@ def cmd_blueprint(live, args):
                                                   len(positionals)),
                   file=sys.stderr)
             return 2
-        found, code = _project_subject(positionals[0], "board blueprint", base)
+        found, code = _project_subject(positionals[0], "board blueprint", base, sid)
         if not found:
             return code
         root = found["root"]
@@ -1642,7 +1794,12 @@ def cmd_open(live, args):
             print("board open: no subject %r: name one of courses/<name>, "
                   "projects/<name> or media/<name>" % subject, file=sys.stderr)
             return 1
-    rec = sessions.new(title="Annotate %s" % os.path.basename(src), base=base)
+    said = []
+    rec = sessions.new(title="Annotate %s" % os.path.basename(src), base=base,
+                       say=said.append)
+    for line in said:
+        if line:
+            print(line, file=sys.stderr)
     sid = rec["id"]
     repo = sessions.repo(sid, base, create=True)
     os.makedirs(repo.uploads, exist_ok=True)
@@ -2115,6 +2272,8 @@ def cmd_brief(live, args):
     at HEAD and its TUTOR.md (`tutorboard.brief`). Every lesson turn is handed
     it; this prints it by hand.
     """
+    # A stored session's state is read from its own session.json above its
+    # branch worktree root, never from a directory that does not exist.
     sys.stdout.write(brief.briefing(live, sense))
     return 0
 
@@ -2309,6 +2468,8 @@ def cmd_build(live, args):
     documentation and is never built.
     """
     from tutorboard import build
+    sid, base, args = _session_flag(args, "board build")
+    tree = _tree_base(sid, base) if sid else ''
     files, keep_aux = [], False
     for a in args:
         if a == "--keep-aux":
@@ -2323,6 +2484,12 @@ def cmd_build(live, args):
         return 2
     status = 0
     for f in files:
+        # A relative path names the subject in the session's own tree (its
+        # branch worktree when it has one), the way every other writer does.
+        if tree and not os.path.isabs(f):
+            cand = os.path.join(tree, f)
+            if os.path.isfile(cand):
+                f = cand
         rec = build.build(f, keep_aux=keep_aux)
         if rec.get("detail"):
             print(rec["detail"], file=sys.stdout if rec["ok"] else sys.stderr)
@@ -2920,6 +3087,11 @@ def cmd_pull(live, args):
     the by-hand one.
     """
     base = _flag_value(args, "--atlas") or subjects.root()
+    # `board pull` is about the main checkout only: a session's worktree is
+    # never pulled (it merges main and origin at End).
+    from tutorboard import sessionbranch                      # local: a cycle
+    if sessionbranch.base_for_path(base):
+        base = sessionbranch._main_of(base)
     _, before = gitops._git(base, "rev-parse", "HEAD")
     got = gitops.pull(base, quiet="--quiet" in args)
     if got is None and "--quiet" not in args:
@@ -3125,13 +3297,21 @@ def cmd_tools(live, args):
     `npm:@scope/pkg` is a name. list reads the repository's declarations and
     tools.json, and touches neither brew nor the network.
     """
-    from tutorboard import toolplan
-    base = subjects.root()
-    rest = list(args)
+    from tutorboard import sessionbranch, toolplan
+    sid, base, rest = _session_flag(list(args), "board tools")
+    base = base or subjects.root()
+    if sid:
+        # A session's tool declaration commits on its branch, never main.
+        base = _tree_base(sid, base)
+        os.environ["TUTORBOARD_COURSES"] = base
     if not rest:
         print("usage: board tools list | board tools add brew|cask|mise <name> "
               "[--subject <id>] [--why <text>] [--force]", file=sys.stderr)
         return 2
+    if not os.path.isdir(base) or not gitops.git_here(base):
+        # No repository here (a session's branchless tree outside git):
+        # nothing to write or commit into.
+        raise ValueError("board tools: %s is not a git repository" % base)
     if rest[0] == "list":
         if len(rest) != 1:
             print("usage: board tools list", file=sys.stderr)
@@ -3213,7 +3393,16 @@ def cmd_tools(live, args):
         message = "tools: pin %s %s" % (name, version or "latest")
     else:
         message = "tools: declare %s %s" % (kind, name)
-    ok, said = gitops.save(base, paths, message)
+    if sid:
+        # A session's tool declaration commits on its branch, never main.
+        ok, said = sessionbranch.save(base, paths, message)
+    else:
+        # A CLI run on a session branch worktree (cwd inside it) commits on
+        # that branch too, never pushes it; on main as before.
+        if sessionbranch.is_workspace_top(base):
+            ok, said = sessionbranch.save(base, paths, message)
+        else:
+            ok, said = gitops.save(base, paths, message)
     print(said)
     if lock_note:
         print(lock_note)
@@ -3224,7 +3413,7 @@ def cmd_tools(live, args):
         "subject": decl.get("subject") or subject or "", "why": decl.get("why") or "",
         "at": toolplan.now_stamp()})
     started = _tools_kick(base, decl)
-    pushed = ok and not any(
+    pushed = ok and not sid and not any(
         line.startswith("push failed") or "not pushed" in line
         or "could not fetch" in line or "committed locally" in line
         for line in said.splitlines())
@@ -3316,9 +3505,16 @@ def main(argv):
         return help_for(cmd, fn)
     if cmd in NO_LIVE or (cmd in SESSION_OPTIONAL
                           and not os.environ.get("TUTORBOARD_SESSION")):
+        if "--session" in rest:
+            # A command naming its session on the command line works on that
+            # session's branch worktree when there is one (`_session_flag`
+            # and `_tree_base`), never on main.
+            _check_session_flag(rest, cmd)
         return fn(None, rest)
     live = course_repo.resolve(root, create=False,
                                need_session=cmd not in SUBJECT_ONLY)
+    if not getattr(live, "sessionless", False) and not live.root:
+        live = course_repo.sessionless("", atlas=course_repo.ATLAS)
     if not live.sessionless:
         live.ensure_dirs(cli=True)
     return fn(live, rest)

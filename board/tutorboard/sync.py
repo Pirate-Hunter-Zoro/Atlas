@@ -65,6 +65,15 @@ def atlas_of(subject):
     `projects/` or `media/`, else `subject` itself -- the Atlas root an unbound
     session's Repo names, or a tree that stands alone."""
     subject = os.path.abspath(subject)
+    # A session's branch worktree is host-local: the sync state, notices and
+    # health it means are the main checkout's.
+    try:
+        from . import sessionbranch                     # local: a cycle
+        inner = sessionbranch.base_for_path(subject)
+    except (OSError, ValueError):
+        inner = None
+    if inner:
+        return sessionbranch._main_of(inner)
     parent = os.path.dirname(subject)
     if os.path.basename(parent) in dict(subjects.DIRS):
         return os.path.dirname(parent)
@@ -214,6 +223,15 @@ def health(atlas, state_dir=None, brew=True, fresh=False):
     pull = pull_health(state_dir)
     synced = not (pull and not pull["ok"])
     lines = [] if synced else [pull["said"]]
+    # A session whose End failed to merge or push keeps its branch; the
+    # failure is in sessions/<id>/push.json and says so here until it ends.
+    from . import sessionbranch                       # local: a cycle
+    failed = sessionbranch.health_lines(atlas)
+    if failed:
+        synced = False
+        lines = [l[:400] for l in failed]
+        if pull and not pull["ok"] and pull.get("said"):
+            lines.insert(0, pull["said"])
     if brew:
         lines += brewcare.lines(state_dir)
     out = {"ok": True, "synced": synced, "down": not synced, "pull": pull,

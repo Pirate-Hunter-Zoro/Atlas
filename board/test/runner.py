@@ -344,8 +344,14 @@ try:
     got = cards(sa)
     check("/say is answered with one card", len(got) == 1, (got, agent_log(sa)))
     one = (calls(sa, "turn") or [{}])[0]
-    check("the turn ran in the Atlas root, on its session, flagged as a turn",
-          os.path.realpath(one.get("cwd", "")) == os.path.realpath(atlas)
+    # The turn runs in the session's branch worktree (not the main
+    # checkout, which serves the iPad), on its session, flagged as a turn.
+    from tutorboard import sessionbranch
+    ws_a = sessionbranch.workspace(sa, atlas) or {}
+    check("the turn ran in the session's branch worktree, on its session, "
+          "flagged as a turn",
+          os.path.realpath(one.get("cwd", "")) == os.path.realpath(ws_a.get("root", ""))
+          and one.get("cwd", "") != atlas
           and one.get("turn") == "1" and one.get("key") == "sk-test"
           and one.get("port") == str(server.port), one)
     check("its prompt carries the message, and names no live/ path",
@@ -373,6 +379,40 @@ try:
     check("and the next turn's prompt carries the quiet line", "[mode]" in last["prompt"]
           and "go on" in last["prompt"],
           agent_log(sa)[-1500:])
+
+    # -----------------------------------------------------------------------
+    # End over HTTP: unbound and zero-card sessions finish the branch, and
+    # End while a turn is running queues the wrap-up behind it
+    # -----------------------------------------------------------------------
+    sz = new_session(None, "zero card")
+    wsz = sessionbranch.workspace(sz, atlas)
+    write(os.path.join(sessions.path(sz, atlas), "cards", "0001-x.md"), "x\n")
+    got = server.post("/s/%s/end" % sz)
+    until(lambda: sessionbranch.workspace(sz, atlas) is None
+          and not git("branch", "--list", "session/%s" % sz, cwd=atlas).stdout.strip(),
+          40)
+    push_z = json.load(open(os.path.join(sessions.path(sz, atlas), "push.json")))
+    check("End on a card-less board session merges, pushes and deletes its "
+          "branch (no wrap-up turn)",
+          got.get("ok") and not calls(sz) and wsz is not None
+          and sessionbranch.workspace(sz, atlas) is None
+          and not git("branch", "--list", "session/%s" % sz, cwd=atlas).stdout.strip()
+          and push_z.get("ok") is True, (got, push_z, agent_log(sz)[-400:]))
+    sbusy = new_session("courses/Demo", "busy end")
+    ctl(sbusy, "sleep:4")
+    server.post("/s/%s/say" % sbusy, {"text": "a long turn"})
+    until(lambda: calls(sbusy, "turn"), 30)
+    got = server.post("/s/%s/end" % sbusy)
+    until(lambda: sessionbranch.workspace(sbusy, atlas) is None
+          and not git("branch", "--list", "session/%s" % sbusy, cwd=atlas).stdout.strip()
+          and "TUTOR.md written" in agent_log(sbusy), 60)
+    check("End while a turn is running queues the wrap-up after that turn, "
+          "and the branch is finished",
+          got.get("ok") and got.get("wrapup") is not False
+          and calls(sbusy, "wrapup")
+          and sessionbranch.workspace(sbusy, atlas) is None
+          and not git("branch", "--list", "session/%s" % sbusy, cwd=atlas).stdout.strip(),
+          (got, agent_log(sbusy)[-500:]))
 
     # -----------------------------------------------------------------------
     # two sessions at once are both answered; a third queues
@@ -477,17 +517,27 @@ try:
     check("End sets ended and queues the wrap-up",
           got.get("ok") and got["session"].get("ended") and got.get("wrapup"), got)
     until(lambda: "TUTOR.md written" in agent_log(sa), 30)
-    check("the wrap-up turn brings TUTOR.md up to date with `board memo`",
+    # The wrap-up writes TUTOR.md through `board memo` in the branch
+    # worktree; End's finish then merges the branch into main, pushes and
+    # deletes the branch and its worktree.
+    until(lambda: "They reached the end." in git(
+        "show", "HEAD:courses/Demo/TUTOR.md", cwd=atlas).stdout
+        and not git("status", "--porcelain", "--", "courses/Demo/TUTOR.md",
+                    cwd=atlas).stdout.strip()
+        and sessionbranch.workspace(sa, atlas) is None, 40)
+    check("the wrap-up turn brings TUTOR.md up to date with `board memo`, and "
+          "End merges it into main",
           "TUTOR.md written" in agent_log(sa)
           and "They reached the end." in open(os.path.join(
-              atlas, "courses", "Demo", "TUTOR.md"), encoding="utf-8").read(),
+              atlas, "courses", "Demo", "TUTOR.md"), encoding="utf-8").read()
+          and "They reached the end." in git(
+              "show", "HEAD:courses/Demo/TUTOR.md", cwd=atlas).stdout
+          and not git("status", "--porcelain", "--", "courses/Demo/TUTOR.md",
+                      cwd=atlas).stdout.strip()
+          and sessionbranch.workspace(sa, atlas) is None
+          and git("branch", "--list", "session/%s" % sa,
+                  cwd=atlas).stdout.strip() == "",
           agent_log(sa)[-600:])
-    demo_dirty = lambda: git("status", "--porcelain", "--", "courses/Demo/TUTOR.md",
-                             cwd=atlas).stdout.strip()
-    until(lambda: not demo_dirty(), 30)
-    check("and the edit is committed once the wrap-up is done, by End run again",
-          not demo_dirty() and "They reached the end." in git(
-              "show", "HEAD:courses/Demo/TUTOR.md", cwd=atlas).stdout, demo_dirty())
     su = new_session(None, "unbound")
     write(os.path.join(sessions.path(su, atlas), "cards", "0001-x.md"), "x\n")
     got = server.post("/s/%s/end" % su)

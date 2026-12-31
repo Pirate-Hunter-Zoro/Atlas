@@ -593,6 +593,17 @@ if (sendPanel) {
 
 /* Show which question is being answered, so the full-screen view is not
    context-free. A canvas answers none: it shows its title and its buttons. */
+/* A warning served into this page or kept from the reply that opened it
+   (`sbwarn.js` -> BoardWarning), said once: main was not brought up to date
+   before the session opened, or its branch could not be made. */
+(function () {
+  if (!window.BoardWarning || !window.BoardWarning.take) return;
+  var text = "";
+  try { text = window.BoardWarning.take() || ""; } catch (e) { text = ""; }
+  if (!text) return;
+  var said = document.getElementById("notes-boot-warning");
+  if (said) { said.textContent = text; said.hidden = false; }
+})();
 fetch(BASE + "/board.json").then(function (r) { return r.json(); }).then(function (d) {
   var state = d.state || {};
   if (state.view === "slate") {

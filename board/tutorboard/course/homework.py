@@ -418,6 +418,24 @@ def problems(tex):
         return []
 
 
+_CONFLICT_MARKER = re.compile(r"^(<{7}|={7}|>{7}|\|{7})(\s|$)", re.M)
+
+
+def check_text(text):
+    """Read-only validation for the conflict resolver: `text` is a write-up's
+    source with no conflict markers left and parses under `problems_in`.
+    `(ok, reason)`; nothing is written and nothing is built."""
+    said = str(text or "")
+    if _CONFLICT_MARKER.search(said):
+        return False, "the write-up still has conflict markers"
+    try:
+        problems_in(said)
+    except Exception as exc:                                 # noqa: BLE001
+        return False, "the write-up does not parse: %s: %s" % (
+            type(exc).__name__, exc)
+    return True, "ok"
+
+
 def problems_in(text):
     """`problems` over the text of a set already read."""
     lines = text.splitlines()

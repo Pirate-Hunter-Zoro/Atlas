@@ -145,6 +145,16 @@ git("commit", "-qm", "fixture")
 random_dir = os.path.join(atlas, "courses", "Random")
 
 
+def wt(sid):
+    """The session's branch worktree root: a canvas's filed pages and the
+    session's TUTOR.md live there, and main receives them at End."""
+    from tutorboard import sessionbranch
+    ws = sessionbranch.workspace(sid, atlas)
+    if not ws:
+        raise RuntimeError("no branch worktree for session %s" % sid)
+    return ws["root"]
+
+
 def png_data():
     """An 8-bit RGB PNG as a data URL, as a slate save carries one."""
     w, h = 30, 20
@@ -281,7 +291,8 @@ try:
     status, got = server.js("/s/%s/bind" % sid, {"subject": "courses/Random"})
     rec = sessions.get(sid, atlas)
     slug = ((rec or {}).get("canvas") or {}).get("dir", "")
-    d = os.path.join(random_dir, *slug.split("/")) if slug else ""
+    d = (os.path.join(wt(sid), "courses", "Random", *slug.split("/"))
+         if slug else "")
     check("\"Save to\" binds it (POST /bind) and records where its pages are filed",
           status == 200 and rec.get("subject") == "courses/Random"
           and slug == "docs/canvas-2026-10-24", (got, rec))
@@ -302,7 +313,8 @@ try:
     check("a page written after is filed at the next filing, into the same directory",
           os.path.isfile(os.path.join(d, "handwritten", "page-04.png"))
           and "handwritten/page-04.png" in open(os.path.join(d, "notes.md")).read()
-          and len(os.listdir(os.path.join(random_dir, "docs"))) == 1)
+          and len(os.listdir(os.path.join(wt(sid), "courses", "Random",
+                                          "docs"))) == 1)
 
     # -----------------------------------------------------------------------
     # 3. the PDF
@@ -394,7 +406,8 @@ try:
     s4 = server.js("/sessions/new", {"view": "slate", "title": "Erased"})[1]["id"]
     write_pages(server, s4, 3)
     server.js("/s/%s/bind" % s4, {"subject": "courses/Random"})
-    e_dir = os.path.join(random_dir, "docs", "erased")
+    e_dir = os.path.join(wt(s4), "courses", "Random", "docs", "erased")
+    os.makedirs(e_dir, exist_ok=True)
     e_notes = os.path.join(e_dir, "notes.md")
     with open(e_notes, "w") as fh:
         fh.write("# Erased\n\n![page 1](handwritten/page-01.png)\n\nfirst words\n\n"
@@ -404,9 +417,12 @@ try:
                                          "png": PNG, "strokes": []})
     before = head()
     status, got = server.js("/s/%s/end" % s4, {})
-    kept = open(e_notes).read()
+    # End merges the branch worktree into main and removes the worktree: the
+    # filed pages and notes.md are read on the main checkout afterwards.
+    kept = open(os.path.join(random_dir, "docs", "erased", "notes.md")).read()
     check("a page erased after filing loses its picture at End",
-          status == 200 and sorted(os.listdir(os.path.join(e_dir, "handwritten")))
+          status == 200 and sorted(os.listdir(os.path.join(
+              random_dir, "docs", "erased", "handwritten")))
           == ["page-01.png", "page-02.png"], got)
     check("and its section of notes.md, the others' words kept",
           "page-03" not in kept and "third words" not in kept
@@ -420,14 +436,18 @@ try:
     s5 = server.js("/sessions/new", {"view": "slate", "title": "Elsewhere"})[1]["id"]
     write_pages(server, s5, 1)
     server.js("/s/%s/bind" % s5, {"subject": "courses/Random"})
-    before_notes = open(e_notes).read()
+    before_notes = open(os.path.join(random_dir, "docs", "erased",
+                                     "notes.md")).read()
     rec5 = sessions.get(s5, atlas)
     rec5["canvas"] = {"subject": "courses/Random", "dir": "docs/erased"}
     sessions._save(sessions.path(s5, atlas), rec5)
     got = sessions.file_canvas(s5, atlas)
     check("a canvas.dir whose doc.json names another session is not written into",
-          got and got != "docs/erased" and open(e_notes).read() == before_notes
-          and json.load(open(os.path.join(e_dir, "doc.json"))).get("sessions") == [s4],
+          got and got != "docs/erased"
+          and open(os.path.join(random_dir, "docs", "erased",
+                                "notes.md")).read() == before_notes
+          and json.load(open(os.path.join(random_dir, "docs", "erased",
+                                          "doc.json"))).get("sessions") == [s4],
           got)
     for bad in ("docs/../docs/erased", "docs/erased/handwritten"):
         rec5 = sessions.get(s5, atlas)

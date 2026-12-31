@@ -46,42 +46,38 @@ Rules that hold throughout:
 
 ## The work
 
-1. **Session branches.** Every tutoring session runs on its own branch on the
-   host that holds it (`session/<id>`), from up-to-date `main` to End, as
-   decided below. Re-inventory every place a session commits or writes tracked
-   paths: `sessions.new` and `sessions.end`, the wrap-up in
-   `runner/service.py`, `gitops.commit` and `push`, `bin/board`'s `session new`,
-   `bind --create`, `tools add` and `push`, the subject routes that create a
-   session, `code.end`, and `sync.Sync`. The main checkout stays on `main`; the
-   sync and freshness threads and any other open session are unaffected. Done
-   when tests cover both new-session entry points, a turn and a do-mode push
-   landing on the branch, a mid-session `main` advance, a clean merge, a
-   conflict resolved with both sides kept, a conflict left safely unmerged with
-   the branch kept and a clear failure, End retry and reopen, and no leftover
-   working-tree diff; `python3 board/test/run.py` is green; and the on-device
-   lines (new session on the iPad makes the branch; End merges, resolves,
-   pushes and deletes it) are added to *On the glass* when it lands.
-2. **A friend hosts their own board.** Make a friend able to run Atlas on their
-   own Mac with their own Tailscale account, own DeepSeek key and own git
-   credentials, and a friend on the owner's repository work on a session branch
-   the same way. Re-inventory every owner-only assumption: the clone URL and
+1. **A friend hosts their own board (device-agnostic: Windows, Linux, macOS).**
+   Make a friend able to use Atlas on their own Windows, Linux or macOS
+   machine with their own DeepSeek key and own git credentials, and a friend
+   on the owner's repository work on a session branch the same way. On
+   Windows/Linux they need no board server, iPad, Tailscale, LaunchAgent,
+   Azure speech or Homebrew: the repository is a coding workspace whose TUI
+   AI tutor (the terminal coaching path, e.g. DeepSeek through the person's own
+   CLI/Claude-style TUI) follows the repository's rules, session branches and
+   write-ups; the board, iPad and speech paths stay macOS-side conveniences.
+   Re-inventory every owner-only and macOS-only assumption: the clone URL and
    `ai-config` clone in `bootstrap.sh` and `gitops.py`, `scripts/setup-mac.sh`,
-   `scripts/setup.sh`, `scripts/tools.sh`, the tests that expect them
-   (`host.py`, `hearing.py`, `commands.py`, `opencode_setup.py`), and every
-   document that says there is one Mac. `ai-config` becomes optional and its
+   `scripts/setup.sh`, `scripts/tools.sh`, launchd and Homebrew assumptions,
+   `/Users` paths, the tests that expect them (`host.py`, `hearing.py`,
+   `commands.py`, `opencode_setup.py`), and every document that says there is
+   one Mac. Add a cross-platform setup path (stdlib Python, no bash-only step
+   required) and ensure setup/doctor/status never require launchd, brew,
+   Tailscale or Azure on Windows/Linux. `ai-config` becomes optional and its
    absence is never a setup problem; a fork's `upstream` is part of bringing
    `main` up to date. Done when a fresh synthetic home with no `ai-config` and
-   no Tailscale login runs `scripts/setup-mac.sh` twice, the second run
-   unchanged with no problems, and `board doctor --dry` and `board status` pass
-   on such a host; a fork with an `upstream` advances main; the owner's
-   existing host test stays green; and the iPad lines for a second tailnet are
-   in *On the glass*.
-3. **Terminal coaching and the workflow directives.** Add
+   no Tailscale login runs the setup twice, the second run unchanged with no
+   problems, and `board doctor --dry` and `board status` pass on such a host
+   (including a Windows-like synthetic host); a GitHub Actions
+   `windows-latest` job clones the repository and runs the Windows setup,
+   doctor, status and core tests; a fork with an `upstream` advances main;
+   the owner's existing Mac host test stays green; and the on-the-glass lines
+   for a second tailnet are in *On the glass*.
+2. **Terminal coaching and the workflow directives.** Add
    `board tutor [<subject>] [--session <id>]` and the friend/terminal setup
    path from the Owner decisions: a terminal session uses the same session
    store, subject rules, mode, write-ups, `TUTOR.md` and session branch as the
-   board, needs no Tailscale, LaunchAgents or browser, and ends with the same
-   merge and push. Update the repository's `AGENTS.md`, `README.md`,
+   board, needs no Tailscale, LaunchAgents or browser, works on Windows, Linux
+   and macOS, and ends with the same merge and push. Update the repository's `AGENTS.md`, `README.md`,
    `board/README.md` and `board/TEACHING.md` (under 600 lines) for session
    branches, friend hosts, forks, optional `ai-config` and terminal coaching,
    and update `ai-config/INSTRUCTIONS.md` in ai-config's own repository. Done
@@ -300,6 +296,8 @@ These are built but not yet used for real. Strike each one after an evening on t
   - A new course made from the send picker at End.
   - The session header: subject chip, teach and do, Make, End.
   - Teach and do persist until switched, and a do turn runs `board check`.
+  - A new session on the iPad makes its `session/<id>` branch, even with `origin` unreachable.
+  - End merges the branch into `main`, resolves conflicts, pushes `main` and deletes the branch.
 - **Documents:**
   - One course write-up all the way round: build, read, ink.
   - Pinch-zoom on a write-up in the reader. Safari's page zoom never starts, ink stays on its

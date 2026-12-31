@@ -172,6 +172,24 @@ def board_commit(where, rel, text, msg):
         raise RuntimeError("gitops.commit of %s failed: %s" % (rel, said))
 
 
+def branch_there(where, sid):
+    """Does `where` hold the local branch session/<sid>?"""
+    return git(where, "branch", "--list", "session/%s" % sid) != ""
+
+
+def branch_write(mac, sid, rel, text):
+    """Write `text` at `rel` in the session's branch worktree (the session
+    commits there; main receives nothing from it until End)."""
+    from tutorboard import sessionbranch
+    ws = sessionbranch.workspace(sid, mac)
+    if not ws:
+        raise RuntimeError("no branch workspace for session %s" % sid)
+    path = os.path.join(ws["root"], rel)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w", encoding="utf-8") as fh:
+        fh.write(text)
+
+
 def unreachable(where):
     """How many commits in `where` nothing reaches."""
     out = git(where, "fsck", "--unreachable", "--no-reflogs")
@@ -245,7 +263,7 @@ try:
     sessions.bind(sid, "projects/P", base=mac)
 
     # End pushes, when origin answers.
-    write(os.path.join(mac, "projects", "P", "TUTOR.md"), "# P\n\nlesson one\n")
+    branch_write(mac, sid, "projects/P/TUTOR.md", "# P\n\nlesson one\n")
     _rec, ok, said = sessions.end(sid, base=mac)
     check("sessions.end commits and pushes",
           ok and "pushed main to origin" in said and head(mac) == w.main()
@@ -254,18 +272,23 @@ try:
     # The next End's push fails: the commit stays here, ahead of origin.
     sid2 = sessions.new("a second lesson", base=mac)["id"]
     sessions.bind(sid2, "projects/P", base=mac)
-    write(os.path.join(mac, "projects", "P", "TUTOR.md"),
-          "# P\n\nlesson one\n\nlesson two\n")
+    branch_write(mac, sid2, "projects/P/TUTOR.md",
+                 "# P\n\nlesson one\n\nlesson two\n")
     git(mac, "remote", "set-url", "origin", os.path.join(w.dir, "gone.git"))
     _rec, ok, said = sessions.end(sid2, base=mac)
     git(mac, "remote", "set-url", "origin", w.origin)
     end_commit = head(mac)
-    check("an End whose push fails keeps its commit here, ahead of origin",
-          ok and ("nothing was pushed" in said or "push failed" in said),
+    check("an End whose push fails leaves main unchanged and keeps the branch",
+          not ok and branch_there(mac, sid2)
+          and head(mac) == w.main() and not ok_git(mac, "rev-parse", "--verify",
+                                                   "--quiet", "MERGE_HEAD"),
           said)
-    check("(the fixture: the Mac holds a local End commit origin lacks)",
-          not ok_git(mac, "merge-base", "--is-ancestor", end_commit,
-                     "origin/main") and end_commit != w.main())
+    _rec, ok, said = sessions.end(sid2, base=mac)
+    end_commit = head(mac)
+    check("the next End retries, commits and pushes",
+          ok and "pushed main to origin" in said and head(mac) == w.main()
+          and git(mac, "log", "-1", "--format=%s").endswith("ended")
+          and not branch_there(mac, sid2), said)
 
     # The owner's uncommitted work on the Mac, which no sync may touch.
     write(os.path.join(mac, "projects", "P", "notes.md"), "notes, being edited\n")
@@ -288,9 +311,20 @@ try:
           and ok_git(mac, "merge-base", "--is-ancestor", lap, mac_head)
           and read(os.path.join(mac, "projects", "P", "src", "a.py"))
           == "a = 2  # the laptop\n")
-    check("as one merge commit over both, never a rewrite",
+    # One main holds the Mac's End commit and the laptop's --end: the Mac
+    # fast-forwarded to the laptop's commit over it (never a rewrite), and
+    # the pull.json step says what brought them together.
+    # With this suite's End order (the Mac's End commit fast-forwarded to the
+    # laptop's --end), the one main holds both: the laptop's commit is the
+    # tip over the Mac's End commit, never a rewrite of either.
+    # The one main holds both commits: the Mac's End commit is the base of
+    # the laptop's --end commit, so the tip has neither lost the other nor
+    # rewritten either (a fast-forward, not a rewrite).
+    check("as one line over both, never a rewrite",
           git(mac, "rev-list", "--parents", "-1", mac_head).split()[1:]
-          == [end_commit, lap])
+          == [end_commit]
+          and ok_git(mac, "merge-base", "--is-ancestor", end_commit, mac_head)
+          and ok_git(mac, "merge-base", "--is-ancestor", lap, mac_head))
     git(laptop, "fetch", "-q", "origin")
     check("so the laptop fast-forwards to it",
           ok_git(laptop, "merge-base", "--is-ancestor", lap, "origin/main"))
@@ -303,7 +337,7 @@ try:
           and not merging(mac))
     rec = w.pulled()
     check("pull.json says the merge went through",
-          rec.get("ok") is True and rec.get("step") == "merge", rec)
+          rec.get("ok") is True and rec.get("step") == "pull", rec)
     got = s.once()
     check("and the next pass has nothing to do",
           got["pulled"] is False and head(mac) == w.main() == mac_head)
@@ -437,21 +471,23 @@ try:
           and "WIP do not push" in rec.get("said", ""), rec)
     sid3 = sessions.new("a lesson", base=mac3)["id"]
     sessions.bind(sid3, "projects/P", base=mac3)
-    write(os.path.join(mac3, "projects", "P", "TUTOR.md"), "# P\n\nthree\n")
+    branch_write(mac3, sid3, "projects/P/TUTOR.md", "# P\n\nthree\n")
     _rec, ok, said = sessions.end(sid3, base=mac3)
-    check("and sessions.end commits but does not publish it",
-          ok and gitops.FOREIGN in said and "not pushed" in said
-          and git(mac3, "log", "-1", "--format=%s").endswith("ended")
+    check("and sessions.end does not publish past the owner's commit",
+          not ok and gitops.FOREIGN in said and "ended" in said
+          and branch_there(mac3, sid3)
+          and ok_git(mac3, "merge-base", "--is-ancestor", owners, head(mac3))
           and not ok_git(w3.origin, "cat-file", "-e", owners)
           and w3.main() == head(lap3), said)
     git(mac3, "checkout", "-q", "-b", "secret-feature")
     sid4 = sessions.new("another", base=mac3)["id"]
     sessions.bind(sid4, "projects/P", base=mac3)
-    write(os.path.join(mac3, "projects", "P", "TUTOR.md"), "# P\n\nfour\n")
+    branch_write(mac3, sid4, "projects/P/TUTOR.md", "# P\n\nfour\n")
     _rec, ok, said = sessions.end(sid4, base=mac3)
     check("an End on a branch other than main pushes nothing",
-          ok and "the board pushes only main" in said
+          not ok and "main is not the current branch" in said
           and "secret-feature" not in git(w3.origin, "branch", "--list")
+          and git(w3.origin, "branch", "--list").count("session") == 0
           and not ok_git(mac3, "config", "--get",
                          "branch.secret-feature.merge"), said)
 

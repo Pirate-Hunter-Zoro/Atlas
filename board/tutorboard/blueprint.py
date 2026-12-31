@@ -455,6 +455,47 @@ def read_blueprint(root):
     }
 
 
+def validate(root):
+    """Read-only validation for the conflict resolver: `read_blueprint(root)`
+    runs and returns nothing fatal. `(ok, reason)`. Nothing is written."""
+    try:
+        read_blueprint(root)
+    except Refused as exc:
+        return False, str(exc)
+    except OSError as exc:
+        return False, "blueprint.json could not be read: %s" % exc
+    return True, "ok"
+
+
+def record_ids(doc):
+    """The identities and text of a normalized blueprint (`read_blueprint`
+    shape), so a resolver's output can be checked against both sides:
+    `{components: {id: (name, kind, summary, status)}, relations: {id:
+    (from, to, label, explanation)}, parts: {id: (...)},
+    part_relations: {id: (...)}, progress: [(seq, component, text)]}`."""
+    doc = doc if isinstance(doc, dict) else {}
+
+    def rows(key, fields):
+        out = {}
+        for rec in doc.get(key) or ():
+            if isinstance(rec, dict) and rec.get("id"):
+                out[rec["id"]] = tuple(rec.get(f) for f in fields)
+        return out
+
+    return {
+        "components": rows("components", ("name", "kind", "summary", "status")),
+        "relations": rows("relations", ("from", "to", "label", "explanation")),
+        "parts": rows("parts", ("component", "name", "kind", "summary", "status")),
+        "part_relations": rows("part_relations",
+                               ("from", "to", "label", "explanation")),
+        "progress": [(p.get("seq"), p.get("component"), p.get("text"))
+                     for p in (doc.get("progress") or ())
+                     if isinstance(p, dict)],
+        "next": doc.get("next"),
+        "current": doc.get("current"),
+    }
+
+
 def _write_blueprint(real, doc):
     """Write the filtered blueprint in fixed key order."""
     nxt = doc.get("next")

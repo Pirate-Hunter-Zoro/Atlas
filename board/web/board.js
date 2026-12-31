@@ -2572,6 +2572,25 @@ function paintSession(state, push, agent, hwBuilt) {
   }
 
   paintBanner(push, hwBuilt);
+  sayBootWarning();
+}
+
+/* A WARNING SERVED INTO THIS PAGE OR KEPT FROM THE REPLY THAT OPENED IT
+   (`sbwarn.js` -> BoardWarning): main was not brought up to date before the
+   session opened, or its branch could not be made, and the session opened
+   anyway. Said once, in the banner, on the first frame. */
+var bootWarningSaid = false;
+function sayBootWarning() {
+  if (bootWarningSaid) return;
+  if (!window.BoardWarning || !window.BoardWarning.take) return;
+  var text = "";
+  try { text = window.BoardWarning.take() || ""; } catch (e) { text = ""; }
+  if (!text) return;
+  bootWarningSaid = true;
+  els.pushed.hidden = false;
+  els.pushed.className = "pushed bad";
+  els.pushedIcon.textContent = "!";
+  els.pushedText.textContent = text;
 }
 
 /* THE BANNER, WHICH IS ABOUT A DOCUMENT AND NOT ABOUT THE SESSION: its

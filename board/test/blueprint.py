@@ -125,11 +125,13 @@ try:
     rec, ok, said = subjects.create("media/Story-Manga", base=base, medium="manga")
     check("the fixture media subject is made", ok, said)
     course_root = os.path.join(base, "courses", "Topology")
-    project_root = os.path.join(base, "projects", "App")
     media_root = os.path.join(base, "media", "Story-Manga")
     project_sid = sessions.new("App work", base=base)["id"]
     sessions.bind(project_sid, "projects/App", base=base)
     project_sess = sessions.path(project_sid, base)
+    from tutorboard import sessionbranch
+    project_root = os.path.join(
+        sessionbranch.workspace(project_sid, base)["root"], "projects", "App")
 
     # -----------------------------------------------------------------------
     # direct store API on its own project
@@ -1134,9 +1136,9 @@ try:
     # -----------------------------------------------------------------------
     rec, ok, said = subjects.create("projects/Filter", base=base)
     check("the filtering fixture project is made", ok, said)
-    filter_root = os.path.join(base, "projects", "Filter")
     filter_sid = sessions.new("Filter work", base=base)["id"]
     sessions.bind(filter_sid, "projects/Filter", base=base)
+    filter_root = os.path.join(sessionbranch.workspace(filter_sid, base)["root"], "projects", "Filter")
     filter_sess = sessions.path(filter_sid, base)
     malformed = {
         "components": [
@@ -1339,6 +1341,9 @@ try:
         end_sess = os.path.join(end_root, "sessions", end_sid)
         check("a fixture session is made for End", code == 0 and bool(end_sid),
               out)
+        # The session's branch exists (session new made it): the bind sets
+        # the subject on its branch worktree and `--create` makes it there;
+        # main receives nothing until End.
         code, out = board(["bind", "projects/End-Project", "--create"],
                           session=end_sess, atlas=end_root, cwd=end_root)
         check("a project subject is made for End", code == 0, out)
@@ -1356,6 +1361,8 @@ try:
         check("TUTOR.md is written for End", code == 0, out)
         before_end_head = git("rev-parse", "HEAD", cwd=end_root)[1]
         before_origin = git("rev-parse", "main", cwd=end_origin)[1]
+        end_branch = git("rev-parse", "refs/heads/session/%s" % end_sid,
+                         cwd=end_root)[1]
         code, out = board(["session", "end", end_sid], atlas=end_root,
                           cwd=end_root)
         check("board session end ends it and commits",
@@ -1365,11 +1372,20 @@ try:
         check("End commits TUTOR.md and blueprint.json, and nothing else",
               files == ["projects/End-Project/TUTOR.md",
                         "projects/End-Project/blueprint.json"], (files, out))
-        check("the commit is one, and it is pushed to origin/main",
-              git("rev-list", "--count",
-                  "%s..HEAD" % before_end_head, cwd=end_root)[1] == "1"
+        # The session's writes sat on its branch; End merges the branch into
+        # main and pushes main. The session's commits are on main beyond the
+        # seed: the binding subject's creation and the session's own writes.
+        check("the session's commits are on main and pushed to origin/main",
+              end_branch != before_end_head
+              and int(git("rev-list", "--count",
+                          "%s..HEAD" % before_end_head, cwd=end_root)[1])
+              == int(git("rev-list", "--count", "%s..%s" % (
+                  before_end_head, end_branch), cwd=end_root)[1]) + 1
+              and git("rev-parse", "HEAD~1", cwd=end_root)[1] == end_branch
+              and git("log", "-1", "--format=%s", cwd=end_root)[1]
+              == "projects/End-Project: session %s ended" % end_sid
               and git("rev-parse", "HEAD", cwd=end_root)[1]
-                  == git("rev-parse", "main", cwd=end_origin)[1]
+              == git("rev-parse", "main", cwd=end_origin)[1]
               and git("rev-parse", "main", cwd=end_origin)[1] != before_origin
               and "pushed" in out, out)
         check("origin carries the blueprint and TUTOR.md End committed",

@@ -30,6 +30,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
@@ -60,7 +61,7 @@ os.environ["TUTORBOARD_TRASH"] = trash
 os.environ.pop("TUTORBOARD_SESSION", None)
 os.environ.pop("TUTORBOARD_TURN", None)
 
-from tutorboard import gitops, sessions                               # noqa: E402
+from tutorboard import gitops, sessionbranch, sessions                # noqa: E402
 from tutorboard.lesson import git as lesson_git                       # noqa: E402
 from tutorboard.server.routes import lesson as lesson_route           # noqa: E402
 from tutorboard.server.routes import saving as saving_route           # noqa: E402
@@ -74,6 +75,27 @@ def git(*args):
 
 def head():
     return git("rev-parse", "HEAD").stdout.strip()
+
+
+def bhead(sid):
+    """The tip of the session's branch: a session commits to its branch
+    worktree, and main receives nothing from it until End."""
+    return git("rev-parse", "refs/heads/session/%s" % sid).stdout.strip()
+
+
+def bfiles(sid, base_ref):
+    return git("show", "--name-only", "--pretty=format:",
+               "%s..%s" % (base_ref, bhead(sid))).stdout.split()
+
+
+def bcount(sid, base_ref):
+    return git("rev-list", "--count", "%s..%s" % (base_ref, bhead(sid))
+               ).stdout.strip()
+
+
+def root_of(sid):
+    ws = sessionbranch.workspace(sid, base)
+    return os.path.join(ws["root"], "projects", "Probe")
 
 
 def board(args, session, stdin=""):
@@ -120,6 +142,11 @@ try:
     git("init", "-q", "-b", "main")
     git("config", "user.email", "t@example.com")
     git("config", "user.name", "t")
+    # The board's own save message reads the commits' committer dates; give
+    # them a clock inside the beside-the-lesson window.
+    stamp = "@%d +0000" % int(time.time())
+    os.environ["GIT_AUTHOR_DATE"] = stamp
+    os.environ["GIT_COMMITTER_DATE"] = stamp
     write(os.path.join(base, ".gitignore"), "/sessions/\n")
     proj = os.path.join(base, "projects", "Probe")
     write(os.path.join(proj, "tutorboard.json"),
@@ -138,17 +165,20 @@ try:
     start = head()
 
     code, out = board(["memo", "Now"], sess, "wire the loader to the split\n")
-    check("`board memo` writes TUTOR.md", code == 0 and "wire the loader" in
+    check("`board memo` writes TUTOR.md on the session's branch",
+          code == 0 and "wire the loader" in
+          open(os.path.join(root_of(sid), "TUTOR.md"), encoding="utf-8").read()
+          and "wire the loader" not in
           open(os.path.join(proj, "TUTOR.md"), encoding="utf-8").read(), out)
-    check("and commits nothing on its own", head() == start)
+    check("and commits nothing on its own", bhead(sid) == start == head())
 
     code, out = board(["push"], sess)
     check("a `board push` whose only change is TUTOR.md commits nothing",
-          code == 0 and head() == start, out)
+          code == 0 and bhead(sid) == start, out)
     check("and says it waits for End or real work", lesson_git.QUIET in out, out)
 
     code, out = board(["push", "the tutor's notes"], sess)
-    check("nor with a message of its own", code == 0 and head() == start, out)
+    check("nor with a message of its own", code == 0 and bhead(sid) == start, out)
 
     lesson_git.invalidate_dirty()
     check("the badge counts the memo-only change as one unsaved file",
@@ -157,17 +187,22 @@ try:
 
     rec = lesson_git.run_push(sessions.repo(sid, base))
     check("a run_push without commit_memo (the terminal path) commits nothing",
-          rec.get("ok") is True and head() == start, rec)
+          rec.get("ok") is True and bhead(sid) == start, rec)
     check("and push.json says why",
           lesson_git.QUIET in (rec.get("detail") or ""), rec)
     check("so the lesson has left no commit",
-          git("rev-list", "--count", "%s..HEAD" % start).stdout.strip() == "0")
+          bcount(sid, start) == "0" and head() == start)
 
     rec, ok, said = sessions.end(sid, base=base)
     files = git("show", "--name-only", "--pretty=format:", "HEAD").stdout.split()
-    check("End commits it, in one commit",
-          ok and git("rev-list", "--count", "%s..HEAD" % start).stdout.strip()
-          == "1" and files == ["projects/Probe/TUTOR.md"], (said, files))
+    check("End commits it on the branch then merges it into main, in one commit",
+          ok and head() != start
+          and git("rev-list", "--count", "%s..HEAD" % start).stdout.strip()
+          == "1"
+          and files == ["projects/Probe/TUTOR.md"]
+          and "wire the loader" in
+          open(os.path.join(proj, "TUTOR.md"), encoding="utf-8").read(),
+          (said, files))
 
     push_file = os.path.join(sessions.path(sid, base), "push.json")
     record = (json.load(open(push_file, encoding="utf-8"))
@@ -176,6 +211,10 @@ try:
           record.get("ok") is True
           and record.get("workspace") == "projects/Probe"
           and "no 'origin' remote" in (record.get("detail") or ""), record)
+    check("and leaves no session branch or worktree behind",
+          git("branch", "--list", "session/*").stdout.strip() == ""
+          and sessionbranch.workspace(sid, base) is None
+          and git("status", "--porcelain").stdout.strip() == "", record)
     js = open(os.path.join(ROOT, "web", "board.js"), encoding="utf-8").read()
     check("the board paints the End's push record from the reply",
           "if (got.push) paintBanner(got.push, null);" in js)
@@ -188,11 +227,12 @@ try:
     repo3 = sessions.repo(sid3, base)
     before = head()
     rec = lesson_git.run_push(repo3, commit_memo=True)
-    files = git("show", "--name-only", "--pretty=format:", "HEAD").stdout.split()
-    check("the save button commits TUTOR.md alone, in one commit",
-          rec.get("ok") is True
-          and git("rev-list", "--count", "%s..HEAD" % before).stdout.strip()
-          == "1" and files == ["projects/Probe/TUTOR.md"], (rec, files))
+    files = bfiles(sid3, before)
+    check("the save button commits TUTOR.md alone, on the branch, in one commit",
+          rec.get("ok") is True and head() == before
+          and bcount(sid3, before) == "1"
+          and files == ["projects/Probe/TUTOR.md"]
+          and "not pushed" in (rec.get("detail") or ""), (rec, files))
     check("and its push.json records it",
           json.load(open(os.path.join(sess3, "push.json"),
                          encoding="utf-8")).get("ok") is True, rec.get("detail"))
@@ -279,13 +319,13 @@ try:
     sess2 = sessions.path(sid2, base)
     sessions.bind(sid2, "projects/Probe", base=base)
     code, out = board(["memo", "Done recently"], sess2, "- the loader\n")
-    write(os.path.join(proj, "notes.md"), "first\nsecond\n")
+    write(os.path.join(root_of(sid2), "notes.md"), "first\nsecond\n")
     before = head()
     rec = lesson_git.run_push(sessions.repo(sid2, base))
-    files = git("show", "--name-only", "--pretty=format:", "HEAD").stdout.split()
-    subject = git("log", "-1", "--format=%s").stdout.strip()
-    check("a save with real work commits, TUTOR.md riding along",
-          rec.get("ok") is True and head() != before
+    files = bfiles(sid2, before)
+    subject = git("log", "-1", "--format=%s", bhead(sid2)).stdout.strip()
+    check("a save with real work commits on the branch, TUTOR.md riding along",
+          rec.get("ok") is True and head() == before and bhead(sid2) != before
           and set(files) == {"projects/Probe/notes.md",
                              "projects/Probe/TUTOR.md"}, (rec, files))
     check("and with no message says `save: <changed files>` under the prefix",
@@ -316,6 +356,12 @@ try:
           == "save: a, b, c and 2 more"
           and gitops.save_message(["a"]) == "save: a")
 
+    # Committed after the sitting opened, as the owner's work beside the
+    # lesson always is.
+    stamp = "@%d +0000" % int(time.time())
+    os.environ["GIT_AUTHOR_DATE"] = stamp
+    os.environ["GIT_COMMITTER_DATE"] = stamp
+    git("config", "user.name", "owner")
     for name, msg in (("w1", "board: HANDOFF drops the commit decision"),
                       ("w2", "HANDOFF: the owner's answers"),
                       ("s1", "Probe: lesson transcript"),
@@ -327,13 +373,21 @@ try:
     write(os.path.join(proj, "src.py"), "x = 1\n")
     git("add", "-A")
     git("commit", "-q", "-m", "Probe: the owner's loader")
-    beside = lesson_git.beside_the_lesson(sessions.repo(sid2, base)) or {}
+    # The owner's commits are the ones on main beside the lesson (the
+    # session's own saves live on its branch, unmerged until End).
+    # Read from the main checkout: the lesson's own commits live on its
+    # branch worktree, unmerged until End.
+    main_repo = sessions.repo(sid2, base)
+    main_repo.root = proj
+    beside = lesson_git.beside_the_lesson(main_repo) or {}
     said = [c["subject"] for c in beside.get("commits") or []]
-    check("beside the lesson, the owner's commits are listed and the board's "
-          "saves are not",
-          {"Probe: the owner's loader",
-           "board: HANDOFF drops the commit decision",
-           "HANDOFF: the owner's answers"} <= set(said)
+    # The lesson's own saves, bare or under the subject's id, are the board's
+    # and never listed; a plain subject with no save word is the owner's.
+    check("beside the lesson, the owner's plain commit is listed and the "
+          "board's own saves are not",
+          sorted(said) == sorted(["Probe: the owner's loader",
+                                  "board: HANDOFF drops the commit decision",
+                                  "HANDOFF: the owner's answers"])
           and not {"Probe: lesson transcript", "lesson transcript",
                    "projects/Probe: save: notes.md"} & set(said), said)
 finally:

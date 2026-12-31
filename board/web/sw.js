@@ -36,6 +36,7 @@ var SHELL = [
   "/blueprint",
   "/static/home.css",
   "/static/home.js",
+  "/static/sbwarn.js",
   "/static/recentre.js",
   "/static/keyguard.js",
   "/static/address.js",

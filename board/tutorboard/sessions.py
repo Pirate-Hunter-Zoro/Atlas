@@ -46,6 +46,7 @@ import json
 import os
 import re
 import shutil
+import subprocess
 import threading
 import time
 import urllib.parse
@@ -54,7 +55,7 @@ from . import gitops, paths, subjects
 from .course import repo as course_repo
 
 STORE = "sessions"
-ID_RE = re.compile(r"^\d{8}-\d{6}(?:-\d+)?$")
+ID_RE = re.compile(r"\A\d{8}-\d{6}(?:-\d+)?\Z")
 DOC_ID = re.compile(r"^[a-z0-9-]{1,40}$")
 # A document with this id is the session's own upload (`library.UPLOADS`):
 # it opens on the board whatever subject the session is bound to.
@@ -86,13 +87,23 @@ MATERIALS = "materials"
 
 
 def store(base=None):
-    """`<Atlas root>/sessions`."""
-    return os.path.join(base or subjects.root(), STORE)
+    """`<Atlas root>/sessions`; a session's branch worktree folds to the main
+    checkout that holds the store (the store is always main's)."""
+    said = base or subjects.root()
+    try:
+        from . import sessionbranch
+        inner = sessionbranch.base_for_path(os.path.realpath(
+            os.path.expanduser(said)))
+    except (ImportError, OSError, ValueError):
+        inner = None
+    if inner:
+        said = sessionbranch._main_of(inner) or said
+    return os.path.join(said, STORE)
 
 
 def path(sid, base=None):
     """The directory of session `sid`, or None when there is no such session."""
-    sid = str(sid or "").strip()
+    sid = str(sid or "")
     if not ID_RE.match(sid):
         return None
     where = os.path.join(store(base), sid)
@@ -151,6 +162,77 @@ def repo(sid, base=None, create=False):
                             create=create)
 
 
+def _store_base(sid, base):
+    """The main checkout whose `sessions/` holds session `sid`: `base`
+    itself, or the main checkout above it when `base` is the session's branch
+    worktree (the store is always the main checkout's)."""
+    mod = _branch()
+    if mod is None:
+        return base
+    try:
+        main = mod.main_root(base)
+    except (OSError, ValueError):
+        return base
+    if main and main != os.path.realpath(base) and _has_session(sid, main):
+        return main
+    return base
+
+
+def _find_subject(subject, base, tree):
+    """The subject `subject` names for a session: main's own subject,
+    looked up in the session's tree (its branch worktree while open: the
+    files there are the session's), or a subject made there and not yet on
+    main; else the main checkout. When the session is on its own branch
+    (`tree` is that worktree), its subject lives there only: a session's
+    writes never fall through to the main checkout's copy."""
+    if not subject:
+        return None
+    if tree and os.path.realpath(tree) != os.path.realpath(base):
+        # The subject in the session's own tree (its branch worktree): the
+        # session's writes land there, so its subject record is the tree's.
+        # A subject the branch lacks is picked up from main only by the
+        # branch itself (End merges main in); filling another subject's
+        # materials on main would leave main changed before End.
+        there = _subject_there(subject, tree)
+        if there:
+            return there
+        return None
+    return subjects.find(subject, base)
+
+
+def _subject_there(subject, tree):
+    """The subject `subject` names in the tree `tree` itself (a session's
+    branch worktree included), by id, slug or path; None when it is absent.
+    Never falls through to the main checkout."""
+    if not subject or not tree or not os.path.isdir(tree):
+        return None
+    raw = str(subject).strip().rstrip("/")
+    for parent, kind in subjects.DIRS:
+        here = os.path.join(tree, parent)
+        try:
+            names = sorted(os.listdir(here))
+        except OSError:
+            continue
+        for slug in names:
+            if slug.startswith("."):
+                continue
+            where = os.path.join(here, slug)
+            if not os.path.isdir(where):
+                continue
+            if "%s/%s" % (parent, slug) == raw or slug == raw \
+                    or os.path.realpath(where) == os.path.realpath(raw):
+                return subjects._record(parent, kind, slug, where)
+    return None
+
+
+def _has_session(sid, base):
+    """Is session `sid` stored under `base`'s sessions/?"""
+    sid = str(sid or "")
+    if not ID_RE.match(sid) or not base:
+        return False
+    return course_repo.is_stored(os.path.join(store(base), sid))
+
+
 def _save(where, rec):
     course_repo._write_json(os.path.join(where, course_repo.SESSION_JSON), rec)
 
@@ -159,13 +241,147 @@ def _save(where, rec):
 VIEWS = ("board", "slate")
 
 
-def new(title=None, base=None, now=None, view="board"):
+def _branch():
+    """The session-branch module, or None where it is not there."""
+    try:
+        from . import sessionbranch
+    except ImportError:
+        return None
+    return sessionbranch
+
+
+def _branch_error():
+    """The exception type a session branch refusal raises (`Refused`), or a
+    type nothing raises when the module is absent."""
+    mod = _branch()
+    return getattr(mod, "Refused", LookupError) if mod is not None else LookupError
+
+
+def _say(say, msg):
+    if say is not None and msg:
+        say(msg)
+
+
+def open_session(sid, base=None, refresh=True, say=None):
+    """Open session `sid` from the app: bring main up to date (origin, and
+    upstream when that remote exists; failures are said and the session
+    still opens on local main) and create or reuse its host-local branch
+    `session/<id>`. Returns `sessionbranch.open`'s dict, or None for a bad
+    id or a missing session."""
+    base = base or subjects.root()
+    if not isinstance(sid, str) or not ID_RE.match(sid) or not path(sid, base):
+        return None
+    mod = _branch()
+    if mod is None:
+        return {"ok": False, "workspace": None, "warnings": [],
+                "said": [], "sid": sid, "branch": None, "path": None}
+    return mod.open(sid, base, refresh=refresh, say=say)
+
+
+def _write_tree(sid, base):
+    """The tree an open session's writes land in, fail closed: its branch
+    worktree, or the branch made from local main here; `base` only outside
+    git, for an ended session, or with no session-branch module. Raises
+    sessionbranch.Refused when an open session's branch cannot be made, so a
+    session-caused write never falls back to the main checkout."""
+    base = base or subjects.root()
+    mod = _branch()
+    if mod is None:
+        return base
+    inner = mod.base_for_path(base)
+    if inner:
+        return inner
+    try:
+        main = mod._main_of(base) or base
+    except (OSError, ValueError):
+        main = base
+    rec = get(sid, main) or get(sid, base) or {}
+    abs_main = os.path.abspath(main)
+    if not gitops.git_here(abs_main):
+        return abs_main
+    ws0 = mod.workspace(sid, abs_main)
+    if ws0 and ws0.get("root"):
+        return ws0["root"]
+    if rec.get("ended"):
+        # An ended session keeps working in the branch worktree while its
+        # branch still exists (End retry, wrap-up); when that worktree cannot
+        # be opened, fail closed: never a commit on main.
+        if mod._branch_exists(abs_main, mod.branch_name(sid)):
+            ws1 = mod.ensure(sid, abs_main, strict=True)
+            if ws1 and ws1.get("root"):
+                return ws1["root"]
+            raise Refused("session %s has a branch but no branch worktree"
+                          % sid)
+        return abs_main
+    # A repository with no main branch (a legacy fixture) has no session
+    # branch to make; the session works in the local main checkout as before.
+    try:
+        has_main = mod._main_exists(abs_main)
+    except (OSError, ValueError):
+        has_main = False
+    if not has_main:
+        return abs_main
+    if not os.path.exists(os.path.join(abs_main, "sessions", sid,
+                                       "session.json")):
+        raise Refused("no session %s here, so no branch was made" % sid)
+    ws = mod.ensure(sid, abs_main, strict=True)
+    if not ws or not ws.get("root"):
+        raise Refused("session %s has no branch worktree" % sid)
+    return ws["root"]
+
+
+def work_base(sid, base=None, ensure_branch=True):
+    """The tree session `sid`'s writes land in: its branch worktree when it
+    has one; an open session with no branch gets one from local main here
+    (`ensure_branch`); an ended session keeps working in the main checkout
+    until reopened. Raises sessionbranch.Refused when an open session's
+    branch cannot be made (fail closed; never the main checkout)."""
+    base = base or subjects.root()
+    _need(sid, base)
+    mod = _branch()
+    if mod is None or not ensure_branch:
+        return base
+    return mod.chain_root(sid, base)
+
+
+def _branch_root(sid, base):
+    """The tree a session's writes land in: its branch worktree when it has
+    one, else `base` (the main checkout, where a session the board is not
+    branching writes)."""
+    base = base or subjects.root()
+    mod = _branch()
+    if mod is None:
+        return base
+    try:
+        return mod.work_root(sid, base) or base
+    except (ValueError, OSError):
+        return base
+
+
+def _worktree_root(sid, base):
+    """The session branch worktree of `sid` when it has one, else None."""
+    mod = _branch()
+    if mod is None:
+        return None
+    ws = mod.workspace(sid, base or subjects.root())
+    return ws["root"] if ws else None
+
+
+def new(title=None, base=None, now=None, view="board", say=None):
     """Create a session and return its session.json. The id is the local
     second (`-2`, ... on a clash); `os.mkdir` claims it, so two callers never
-    share one. `view` is one of VIEWS."""
+    share one. `view` is one of VIEWS.
+
+    Opening a session brings main up to date first (`refresh_main`: origin,
+    and upstream when that remote exists; against a guarded pull/merge, never
+    a stash, reset or force), then makes the host-local branch `session/<id>`
+    from it. A refresh or branch failure is said through `say` and the
+    session opens on local main anyway. `base` may be given as the session's
+    store root (always the main checkout's)."""
     if view not in VIEWS:
         raise Refused("a session's view is board or slate, not %r" % (view,))
     now = time.time() if now is None else now
+    base = base or subjects.root()
     top = store(base)
     os.makedirs(top, exist_ok=True)
     stem = time.strftime(STAMP, time.localtime(now))
@@ -185,6 +401,15 @@ def new(title=None, base=None, now=None, view="board"):
     _save(where, rec)
     for d in LAYOUT:
         os.makedirs(os.path.join(where, d), exist_ok=True)
+    mod = _branch()
+    if mod is not None:
+        try:
+            got = mod.open(sid, base, refresh=True, say=say)
+        except (OSError, ValueError) as exc:
+            _say(say, "no session branch was made: %s" % exc)
+        else:
+            for line in (got or {}).get("warnings") or ():
+                _say(say, line)
     return rec
 
 
@@ -195,6 +420,53 @@ def _artifacts(base, subject, sid):
     from . import artifacts                              # local: artifacts imports this
     return ["%s/%s" % (subject, a["rel"])
             for a in artifacts.for_session(os.path.join(base, subject), sid)]
+
+
+def _carry_pending_to_branch(sid, base, tree, rec):
+    """A branchless open session's uncommitted session files (its subject's
+    non-owner pending paths in the main checkout) move with it into its new
+    branch worktree, so End commits them on the branch, never on main."""
+    subject = rec.get("subject")
+    if not subject:
+        return []
+    try:
+        from . import sessionbranch as _sb
+        pending = gitops.pending(base)
+    except (OSError, ValueError):
+        return []
+    moved = []
+    for rel in pending:
+        rel = rel.replace("\\", "/")
+        if not (rel == subject or rel.startswith(subject + "/")):
+            continue
+        if _sb._is_owner_file(rel):
+            continue
+        src = os.path.join(base, rel)
+        dst = os.path.join(tree, rel)
+        try:
+            if not os.path.isfile(src) or os.path.islink(src):
+                continue
+            os.makedirs(os.path.dirname(dst), exist_ok=True)
+            shutil.copyfile(src, dst)
+            with open(src, "rb") as fh:
+                was = fh.read()
+            moved.append(rel)
+            # The session's pending file now lives on its branch: restore
+            # main's copy to HEAD so the merge lands cleanly (only when the
+            # worktree still holds exactly what was moved).
+            proc = subprocess.run(
+                ["git", "show", "HEAD:" + rel], cwd=base,
+                stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+            if proc.returncode == 0:
+                with open(src, "rb") as fh:
+                    if fh.read() == was:
+                        with open(src, "wb") as out:
+                            out.write(proc.stdout)
+            else:
+                os.remove(src)
+        except (OSError, ValueError):
+            continue
+    return moved
 
 
 def _kept(base, subject, sid):
@@ -245,75 +517,202 @@ def _remember_push(where, ok, workspace, said):
     return record
 
 
-def end(sid, base=None, now=None):
-    """End session `sid`: set `ended`, then commit the bound subject's
-    TUTOR.md and every artifact listing the session (`_kept`), and push
-    (`gitops.push(board=True)`: main only, and not past a commit of the
-    owner's), recording the outcome in the session's `push.json` for the
-    board's banner. `(record, ok, said)`: `ok` is the commit's; a push that
-    failed is in `said`. Ending again keeps the time and retries the commit
-    and the push. Every path writes `push.json`, so a failed End never leaves
-    the last success to paint."""
+def _end_commit(sid, main, rec):
+    """First stage of End: commit what the session left -- the bound
+    subject's TUTOR.md, the artifacts listing the session, a media
+    subject's tracked store and a project's blueprint -- on the session's
+    branch worktree (or, for a session with no branch: the main checkout when
+    it has been reopened, an unbound session, nothing at all). `(subject, ok,
+    said)`."""
+    mod = _branch()
+    if mod is None or not gitops.git_here(main):
+        tree = main
+    else:
+        # An open session gets its branch from local main; an ended session
+        # with a kept branch uses (or re-adds) its worktree and never commits
+        # on main. Fail closed: a branch that cannot be made raises
+        # `Refused`, never a commit on main.
+        tree = _write_tree(sid, main)
+    if tree == main or os.path.realpath(tree) == os.path.realpath(main):
+        tree = main
+    found = _find_subject(rec.get("subject"), main, tree) \
+        if rec.get("subject") else None
+    if not found:
+        return None, True, ("ended; the session is bound to no subject, so "
+                            "nothing was committed")
+    subject = found["id"]
+    # A canvas's pages are filed in the session's tree (its branch worktree
+    # while open): a failure is said, never swallowed.
+    if tree != main:
+        found = subjects.find(subject, tree) or found
+    try:
+        if tree == main or rec.get("ended"):
+            file_canvas(sid, base=main)
+        else:
+            file_canvas(sid, base=tree)
+    except (Refused, OSError, ValueError) as exc:
+        said_canvas = "canvas pages not filed: %s" % exc
+    else:
+        said_canvas = ""
+    rec = get(sid, main) or rec
+    keep = []
+    if os.path.isfile(os.path.join(tree, subject, "TUTOR.md")):
+        keep.append("%s/TUTOR.md" % subject)
+    keep += _kept(tree, subject, sid)
+    if found.get("kind") == "media":
+        for name in ("guide.json", "progress.json", "map.json"):
+            rel = "%s/%s" % (subject, name)
+            if rel not in keep and os.path.isfile(
+                    os.path.join(tree, subject, name)):
+                keep.append(rel)
+    if found.get("kind") == "project":
+        rel = "%s/blueprint.json" % subject
+        if rel not in keep and os.path.isfile(
+                os.path.join(tree, subject, "blueprint.json")):
+            keep.append(rel)
+    if not keep:
+        said = "ended; nothing of %s to commit" % subject
+        said = "%s\n%s" % (said, said_canvas) if said_canvas else said
+        return subject, True, said
+    if tree != main:
+        ok, said = gitops.commit(tree, keep, "%s: session %s ended" % (
+            subject, sid))
+        if ok and mod is not None:
+            tip = mod._tip(tree, mod.branch_name(sid))
+            if tip:
+                mod._ledger_add(main, [tip])
+    elif keep:
+        # No branch worktree (outside git, or a session ended without one):
+        # commit on main as before. Never push here; `end`/`finish` push
+        # only when a branch was merged. A kept artifact can be an owner or
+        # board path: a session-caused commit never carries one.
+        bad = [p for p in keep if mod._is_owner_file(p)] if mod is not None \
+            else []
+        if bad:
+            return subject, False, ("%s is the owner's and a session-sourced "
+                                    "commit never carries it" % ", ".join(
+                                        bad[:6]))
+        ok, said = gitops.commit(main, keep, "%s: session %s ended" % (
+            subject, sid))
+    if said_canvas:
+        said = "%s\n%s" % (said, said_canvas)
+    return subject, ok, said
+
+
+def finish(sid, base=None, now=None):
+    """Second stage of End, on the main checkout: merge `session/<id>` into
+    main (cleanly merged automatically, conflicts resolved by a tutor turn
+    keeping both sides), push main only after the merge (board push: never
+    forced, never past an unpushed commit of the owner's), delete the branch.
+    Any failure leaves main unchanged, keeps the branch and records it in
+    `push.json` and the board's health. `(record, ok, said)`."""
+    base = base or subjects.root()
+    where = _need(sid, base)
+    rec = get(sid, base) or {}
+    mod = _branch()
+    if mod is None:
+        said = "ended; no session branch to merge"
+        _remember_push(where, True, rec.get("subject"), said)
+        return rec, True, said
+    ok, said = mod.finish(sid, base)
+    return get(sid, base) or rec, ok, said
+
+
+def mark_wrapped(sid, base=None):
+    """Record that the End wrap-up turn has run for `sid` (`wrapped`), so the
+    next End finishes the branch instead of queueing a second wrap-up."""
+    where = _need(sid, base)
+    rec = get(sid, base) or {}
+    if not rec.get("wrapped"):
+        rec["wrapped"] = True
+        _save(where, rec)
+    return rec
+
+
+def end(sid, base=None, now=None, final=True):
+    """End session `sid`: set `ended`, then commit what the session leaves.
+    With `final` (the default) the branch is merged into main, main pushed
+    and the branch deleted (`sessionbranch.finish`) in the same call.
+    `final=False` is End's first stage only: the commit lands on the
+    session's branch worktree (`session/<id>`) and main receives nothing
+    until `finish`. `(record, ok, said)`: `ok` is the commit's and, with
+    `final`, the merge and push's; every outcome is in `push.json`. Ending
+    again keeps the time and retries. Every path writes `push.json`, so a
+    failed End never leaves the last success to paint."""
     base = base or subjects.root()
     where = _need(sid, base)
     rec = get(sid, base)
+    # The branch is made (fail closed) before `ended` is stamped: an open
+    # session whose branch cannot be made raises `Refused` and its record is
+    # left open (nothing has changed yet).
+    if rec.get("ended") is None and _branch() is not None \
+            and gitops.git_here(base):
+        before_ws = _worktree_root(sid, base)
+        new_tree = _write_tree(sid, base)   # fail closed; legacy no-main repos stay local
+        rec = get(sid, base) or rec
+        if not before_ws and new_tree and os.path.realpath(new_tree) != os.path.realpath(base):
+            _carry_pending_to_branch(sid, base, new_tree, rec)
     if not rec.get("ended"):
         now = time.time() if now is None else now
         rec["ended"] = time.strftime(WHEN, time.localtime(now))
         _save(where, rec)
-    found = subjects.find(rec.get("subject"), base) if rec.get("subject") else None
-    if not found:
-        said = ("ended; the session is bound to no subject, so nothing was "
-                "committed")
-        _remember_push(where, True, rec.get("subject"), said)
-        return rec, True, said
-    subject = found["id"]
-    rec = _filed(rec["id"], base, rec)
-    keep = []
-    if os.path.isfile(os.path.join(base, subject, "TUTOR.md")):
-        keep.append("%s/TUTOR.md" % subject)
-    keep += _kept(base, subject, rec["id"])
-    if found.get("kind") == "media":
-        # A media subject's tracked store travels with TUTOR.md: its guide,
-        # its progress positions and its map, when any exists in the working
-        # tree.
-        for name in ("guide.json", "progress.json", "map.json"):
-            rel = "%s/%s" % (subject, name)
-            if rel not in keep and os.path.isfile(
-                    os.path.join(base, subject, name)):
-                keep.append(rel)
-    if found.get("kind") == "project":
-        # A project subject's tracked blueprint travels with TUTOR.md when it
-        # exists in the working tree.
-        rel = "%s/blueprint.json" % subject
-        if rel not in keep and os.path.isfile(
-                os.path.join(base, subject, "blueprint.json")):
-            keep.append(rel)
-    if not keep:
-        said = "ended; nothing of %s to commit" % subject
-        _remember_push(where, True, subject, said)
-        return rec, True, said
-    ok, said = gitops.commit(base, keep, "%s: session %s ended" % (subject, rec["id"]))
+    try:
+        subject, ok, said = _end_commit(sid, base, rec)
+    except (Refused, _branch_error()) as exc:
+        # Fail closed: a branch that cannot be opened never commits on main;
+        # the failure is recorded like any other failed End.
+        _remember_push(where, False, rec.get("subject"), str(exc))
+        return get(sid, base) or rec, False, str(exc)
+    rec = get(sid, base) or rec
     if not ok:
         _remember_push(where, False, subject, said)
-        return rec, ok, said
-    # Pushed at once, so a laptop's `board code --end` meanwhile never leaves
-    # main diverged here; a failed push leaves the commit, and the sync
-    # thread merges and pushes once origin moves. A board push: main only,
-    # and never a commit of the owner's not pushed yet.
-    _pushed, pushed = gitops.push(base, board=True)
-    said = "%s\n%s" % (said, pushed)
-    _remember_push(where, bool(ok and _pushed), subject, said)
-    return rec, ok, said
+        return rec, False, said
+    if not final:
+        _remember_push(where, True, subject, said)
+        return rec, True, said
+    mod = _branch()
+    if mod is not None and (mod.workspace(sid, base)
+                            or mod._branch_exists(base, mod.branch_name(sid))):
+        # The branch holds the session's work: merge it into main, push
+        # main only after the merge, delete the branch. A failure keeps the
+        # branch and is recorded in push.json and the board's health.
+        finished, fin_said = mod.finish(sid, base)
+        said = "%s\n%s" % (said, fin_said)
+        rec = get(sid, base) or rec
+        if not finished:
+            return rec, False, said
+        _remember_push(where, True, subject, said)
+        return rec, True, said
+    _remember_push(where, True, subject, said)
+    return rec, True, said
 
 
 def reopen(sid, base=None):
-    """Clear `ended`. A coding step for an ended session reopens it."""
+    """Clear `ended`. A coding step for an ended session reopens it. The
+    session's branch is reused, or recreated from current main by the next
+    write (and here when a branch can be made: `sessionbranch.open`)."""
     where = _need(sid, base)
     rec = get(sid, base)
     if rec.get("ended"):
         rec["ended"] = None
         _save(where, rec)
+    mod = _branch()
+    if mod is not None:
+        # Reopening reuses the branch or makes a fresh one from current main
+        # (`refresh_main` + branch), whichever spelling the caller passed (no
+        # base means this checkout's root). The refresh is network work for a
+        # branch that is gone; a failure is said and the branch is still
+        # made from local main by `open`/`ensure`.
+        root = (base or subjects.root())
+        try:
+            ws = mod.workspace(sid, root)
+            if ws is None and mod._branch_exists(
+                    mod._main_of(root), mod.branch_name(sid)):
+                ws = mod.ensure(sid, root)
+            if ws is None:
+                mod.open(sid, root, refresh=True)
+        except (OSError, ValueError):
+            pass
     return rec
 
 
@@ -361,8 +760,15 @@ def prune_trash(now=None, days=TRASH_DAYS):
 
 
 def delete(sid, base=None, now=None):
-    """Move session `sid` to `<trash>/<stamp>/<id>` and return that path."""
+    """Move session `sid` to `<trash>/<stamp>/<id>` and return that path. Its
+    branch worktree and branch go too (`sessionbranch.discard`)."""
     where = _need(sid, base)
+    mod = _branch()
+    if mod is not None:
+        try:
+            mod.discard(sid, base or subjects.root())
+        except (OSError, ValueError):
+            pass
     dest = trash(os.path.basename(where), now)
     shutil.move(where, dest)
     return dest
@@ -418,8 +824,12 @@ def bind(sid, subject, base=None, now=None, force=False):
     otherwise sends every later turn's notes and write-up into the wrong
     subject."""
     base = base or subjects.root()
+    base = _store_base(sid, base)
     where = _need(sid, base)
-    found = subjects.find(subject, base) if subject else None
+    has = subjects.find(subject, base) if subject else None
+    tree = _write_tree(sid, base) if gitops.git_here(base) else base
+    found = _find_subject(subject, base, tree) \
+        or (has if os.path.realpath(tree) == os.path.realpath(base) else None)
     if not found:
         raise Refused("no subject %r: name one of courses/<name>, "
                       "projects/<name> or media/<name>, or make it with "
@@ -459,12 +869,20 @@ def bind(sid, subject, base=None, now=None, force=False):
 def _filed(sid, base, rec):
     """A canvas's pages filed where it is bound (`file_canvas`), and its
     record as that leaves it; any other session's record as it is. A filing
-    that fails leaves the pages in the session, and End files them again."""
+    that fails leaves the pages in the session, says why in its inbox (an
+    error line), and End files them again."""
     if rec.get("view") != "slate":
         return rec
     try:
         file_canvas(sid, base=base)
-    except (Refused, OSError, ValueError):
+    except (Refused, OSError, ValueError) as exc:
+        where = path(sid, base)
+        if where:
+            try:
+                _line(where, "[error] canvas pages not filed: %s" % exc,
+                      "error")
+            except OSError:
+                pass
         return rec
     return get(sid, base) or rec
 
@@ -528,7 +946,8 @@ def send(sid, subject, base=None, now=None, late=False):
 
 def _send(sid, subject, base, now, late):
     where = _need(sid, base)
-    found = subjects.find(subject, base) if subject else None
+    found = _find_subject(subject, base, _branch_root(sid, base)) \
+        if subject else None
     if not found:
         raise Refused("no subject %r: name one of courses/<name>, "
                       "projects/<name> or media/<name>" % subject)
@@ -690,9 +1109,16 @@ def file(sid, upload, dest=None, base=None, now=None):           # noqa: A001
     `keys` old ink key to new, `doc` the file's ink id now.
     """
     base = base or subjects.root()
+    base = _store_base(sid, base)
     where = _need(sid, base)
     rec = get(sid, base)
-    found = subjects.find(rec.get("subject"), base) if rec.get("subject") else None
+    found0 = _find_subject(rec.get("subject"), base, base) \
+        if rec.get("subject") else None
+    tree = _write_tree(sid, base) if found0 else _branch_root(sid, base)
+    found = _find_subject(rec.get("subject"), base, tree) \
+        if rec.get("subject") else None
+    if not found and found0 and os.path.realpath(tree) == os.path.realpath(base):
+        found = found0
     if not found:
         raise Refused("this session is bound to no subject, so an upload has "
                       "nowhere to go: bind it first (board bind <subject>)")
@@ -714,8 +1140,20 @@ def file(sid, upload, dest=None, base=None, now=None):           # noqa: A001
     moves = []
     try:
         # Ink drawn while bound is already in `.ink/`, earlier ink in the
-        # session; `.ink/` first, so it wins a key held in both.
-        for folder in (ink, notes):
+        # session; `.ink/` first, so it wins a key held in both. Ink drawn
+        # before the session was bound (on a document in an unbound session)
+        # sits in the branch worktree's top-level `.ink/`.
+        ink_dirs = [ink]
+        try:
+            mod = _branch()
+            inner = mod.base_for_path(found["root"]) if mod else None
+            if inner:
+                top_ink = os.path.join(inner, INK)
+                if os.path.realpath(top_ink) != os.path.realpath(ink):
+                    ink_dirs.append(top_ink)
+        except (OSError, ValueError):
+            pass
+        for folder in ink_dirs + [notes]:
             for fname, key, ext in _ink_of(folder, old):
                 page = key.rsplit("/p", 1)[1]
                 nkey = "doc/%s/p%s" % (new, page)
@@ -1030,11 +1468,18 @@ def file_canvas(sid, base=None):
     is not a canvas."""
     from . import artifacts                              # local: artifacts imports this
     base = base or subjects.root()
+    base = _store_base(sid, base)
     where = _need(sid, base)
     rec = get(sid, base)
     if rec.get("view") != "slate":
         raise Refused("session %s is not a canvas" % sid)
-    found = subjects.find(rec.get("subject"), base) if rec.get("subject") else None
+    found0 = _find_subject(rec.get("subject"), base, base) \
+        if rec.get("subject") else None
+    tree = _write_tree(sid, base) if found0 else _branch_root(sid, base)
+    found = _find_subject(rec.get("subject"), base, tree) \
+        if rec.get("subject") else None
+    if not found and found0 and os.path.realpath(tree) == os.path.realpath(base):
+        found = found0
     if not found:
         return None
     pngs = []
