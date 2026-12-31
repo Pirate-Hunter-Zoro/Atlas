@@ -265,6 +265,10 @@ class Box(object):
         if version is not None:
             with open(os.path.join(root, "upkeep", "VERSION"), "w") as fh:
                 fh.write("%d\n" % version)
+        gc = os.path.join(root, "upkeep", "greedy-casks")
+        if os.path.exists(gc):
+            with open(gc, "a") as fh:
+                fh.write("flutter\n")
         if hook:
             self.write(os.path.join(root, "upkeep.d", "hook"),
                        '#!/bin/bash\necho "$1 dry=$UPKEEP_DRY_RUN" >>"%s/hook.log"\n'
@@ -628,7 +632,7 @@ class Install(Case):
             os.path.join(b.home, ".local", "bin") + ":" + b.bin))
         zp = b.read(os.path.join(b.home, ".zprofile"))
         self.assertIn(U.MANAGED_BEGIN, zp)
-        self.assertIn('export ANDROID_HOME="$HOME/Library/Android/sdk"', zp)
+        self.assertNotIn("ANDROID_HOME", zp)
         self.assertIn('export PATH="$HOME/bin:$PATH"', zp)
         self.assertIn("opencode/shell.zsh", zp)
 
@@ -905,7 +909,7 @@ class FullRun(Case):
         self.assertEqual(prefs["Startup Window Settings"], "Comic Mono 24pt")
         with open(os.path.join(HERE, "appearance", "Comic Mono 24pt.terminal"), "rb") as fh:
             self.assertEqual(prefs["Window Settings"]["Comic Mono 24pt"], plistlib.load(fh))
-        self.assertIn("--install-extension Dart-Code.flutter", b.argv("code"))
+        self.assertNotIn("Dart-Code.flutter", b.argv("code"))
 
     def test_second_run_is_quiet(self):
         b = self.b
@@ -1026,7 +1030,7 @@ class FullRun(Case):
         b.upkeep("run", "--force")
         union = b.read(os.path.join(b.state_dir, "Brewfile.all"))
         self.assertNotIn("visual-studio-code", union)
-        self.assertIn('cask "flutter"', union)
+        self.assertIn('cask "font-comic-mono"', union)
         self.assertIn("installed by hand; brew bundle leaves it", b.log())
         self.assertFalse([a for a in b.argv("brew") if a.startswith(("install", "upgrade"))
                           and "visual-studio-code" in a])
@@ -1528,11 +1532,11 @@ class Misc(Case):
         self.assertIn("~/.config/api-keys/deepseek_key", p.stdout, "the key is the one step left")
         self.assertEqual(p.returncode, 1, p.stdout)
 
-    def test_brewfile_has_what_flutter_doctor_checks(self):
+    def test_brewfile_has_no_mobile_toolchain(self):
         casks = re.findall(r'^cask "([^"]+)"', self.b.read(os.path.join(HERE, "Brewfile")),
                            re.M)
-        for c in ("flutter", "android-studio", "android-commandlinetools", "google-chrome"):
-            self.assertIn(c, casks)
+        for c in ("flutter", "android-studio", "android-commandlinetools"):
+            self.assertNotIn(c, casks)
 
     def test_setup_mac_homebrew_only(self):
         b = self.b

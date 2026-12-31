@@ -200,9 +200,9 @@ Homebrew first, which asks for the password once.
 
 `upkeep/` keeps the Mac current; `upkeep/README.md` has its commands, files and rules. Media-Orchestrator
 carries the same bytes, so a Mac with either repo gets it. Hourly, gated to once a day in
-03:00-07:59, it upgrades brew (never `--greedy`, except flutter and android-studio), installs the
-Brewfile union, updates brew's npm globals, keeps opencode, the DeepSeek key, the Android SDK,
-Flutter, Xcode's checks, fonts, VS Code and Terminal in order, and makes `flutter doctor` green.
+03:00-07:59, it upgrades brew (never `--greedy`), installs the Brewfile union, updates brew's npm
+globals, keeps opencode, the DeepSeek key, fonts, VS Code and Terminal in order. Android, Flutter
+and Xcode are not installed and their upkeep phases skip.
 
 A second LaunchAgent, `com.mikeyferguson.storage`, runs `upkeep/storage.py` daily at
 13:20 and reclaims only allowlisted caches and old logs; `upkeep/README.md` (*Storage*)

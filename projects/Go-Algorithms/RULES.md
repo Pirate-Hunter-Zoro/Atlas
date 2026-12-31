@@ -2,9 +2,8 @@
 
 ## Purpose
 
-This project serves the owner's growth toward a software engineering role in May 2027, beside
-Skirmish. Skirmish builds whole systems; this project is the mathematical side of
-computer science. The owner implements classical data structures and algorithms in Go and
+This project serves the owner's growth toward a software engineering role in May 2027.
+It is the mathematical side of computer science. The owner implements classical data structures and algorithms in Go and
 argues why each one is correct and what it costs.
 
 No competition or paywalled platform is used: no LeetCode, HackerRank, Codeforces, or

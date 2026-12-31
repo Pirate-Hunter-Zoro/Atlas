@@ -24,13 +24,12 @@
 #                       library that ships one; then lake build
 #      go.mod           go mod download
 #    and by what it pins, each counted at its root and one directory down
-#    (never in target/, build/, .dart_tool/, .venv/, node_modules/, zig-out/,
+#    (never in target/, build/, .venv/, node_modules/, zig-out/,
 #    .zig-cache/ or zig-pkg/):
 #      mise.toml        mise install --locked -- <its tools>, which installs
 #                       only what mise.lock records (with a URL for this
 #                       platform; `mise lock` writes it)
 #      Cargo.toml       mise exec -- cargo fetch --locked
-#      pubspec.yaml     mise exec -- flutter pub get --enforce-lockfile
 #      build.zig.zon    mise exec -- zig build --fetch, only when the nearest
 #                       mise.toml pins zig (else "zig skipped"); it is its
 #                       own lockfile, holding each dependency's hash
@@ -242,12 +241,6 @@ for id in $workspaces; do
     mise_in "$d" mise exec -- cargo fetch --locked >>"$log" 2>&1 || bad=1
     case "$did" in *"cargo fetch"*) ;; *) did="${did:+$did, }cargo fetch" ;; esac
   done < <(marker_dirs "$id" Cargo.toml)
-  while IFS= read -r d; do
-    [ -n "$d" ] || continue
-    mise_ok "$d" "$log" || continue
-    mise_in "$d" mise exec -- flutter pub get --enforce-lockfile >>"$log" 2>&1 || bad=1
-    case "$did" in *"flutter pub get"*) ;; *) did="${did:+$did, }flutter pub get" ;; esac
-  done < <(marker_dirs "$id" pubspec.yaml)
   # Zig is pre-1.0, so a fetch runs only under a zig the nearest mise.toml
   # pins, never one mise exec would borrow from the PATH or a global config.
   while IFS= read -r d; do

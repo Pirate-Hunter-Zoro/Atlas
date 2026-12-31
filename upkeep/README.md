@@ -31,7 +31,7 @@ installed and kept current. Edit it in one repo, copy it to the other, and bump
 | `~/.config/upkeep/repos.json` | registered repo roots; a root whose directory is gone is dropped |
 | `~/.config/upkeep/off` | the off switch |
 | `~/.local/state/upkeep/` | `state.json`, `doctor.json`, `upkeep.log` (trimmed at 2 MB), `upkeep.lock`, `Brewfile.all` |
-| `~/.zprofile` | the block between `# >>> upkeep >>>` and `# <<< upkeep <<<`: JAVA_HOME, ANDROID_HOME, SDK paths, `opencode/shell.zsh` |
+| `~/.zprofile` | the block between `# >>> upkeep >>>` and `# <<< upkeep <<<`: `~/bin`, `opencode/shell.zsh` |
 | `launchd/` | `com.mikeyferguson.upkeep` (hourly), `com.mikeyferguson.opencode-doctor` (every 60 s) and `com.mikeyferguson.storage` (daily 13:20) |
 | `storage.py` | the storage tick the `storage` agent runs (below); `run` and `status` |
 | `opencode/` | the DeepSeek parity layer: `install.py`, `coder`, `shell.zsh`; its `launchd/*.plist` load like the others |
@@ -60,18 +60,14 @@ Each failure is recorded and the run goes on.
 4. `npm update -g` with brew's npm, after npm's `allow-scripts` names opencode-ai.
 5. The opencode doctor, the DeepSeek key sync, then `opencode/install.py` and
    `npm install` of the plugin's pinned packages when one is missing or off its pin.
-6. Android: `sdkmanager --update`, the newest stable platform and build-tools,
-   licenses, `flutter config` to the SDK and Android Studio's JBR, `flutter precache`
-   when flutter moved, then `flutter doctor -v`: every section not `[✓]` is a problem.
-7. Xcode: missing, xcode-select, first launch, license, App Store auto-updates, the
-   root helper's status, and an iOS simulator runtime for the SDK this Xcode ships (downloaded
-   when missing, because an Xcode update otherwise turns `flutter doctor` red). `mas outdated` is shown in `status`, not counted.
-8. Appearance: the VS Code keys in `appearance/vscode.json` (comments and other keys
-   kept), the Terminal profile as default and startup, the `Dart-Code.flutter` extension.
-9. Each repo's `upkeep.d/hook`: `after-brew`, `toolchain`, then `status` (its stdout
+6. Android, Flutter and Xcode: skipped unless installed. A machine without them logs
+   `skipped` and reports nothing.
+7. Appearance: the VS Code keys in `appearance/vscode.json` (comments and other keys
+   kept), and the Terminal profile as default and startup.
+8. Each repo's `upkeep.d/hook`: `after-brew`, `toolchain`, then `status` (its stdout
    lines are problems). `locked-install` (pinned tools at their locked versions, nothing
    upgraded) runs only after a pull (*Pull* below).
-10. `brew cleanup --prune=7` (never autoremove; skipped while a brew runs, such as a
+9. `brew cleanup --prune=7` (never autoremove; skipped while a brew runs, such as a
     hook's worker), state, and a notification for each new problem line.
 
 ## Storage

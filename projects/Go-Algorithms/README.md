@@ -1,10 +1,7 @@
 # Go Algorithms
 
 Classical data structures and algorithms, implemented in Go by hand, each with a
-correctness argument, a cost analysis, and tests that scale. The mathematical companion to
-Skirmish.
-
-Only coaching documents and Atlas metadata exist. There is no code or `go.mod` yet.
+correctness argument, a cost analysis, and tests that scale.
 
 - `RULES.md`: the coaching contract, loaded by Atlas, and the design of the test system.
 - `QUESTS.md`: the topics, their default order, and which one uses which.

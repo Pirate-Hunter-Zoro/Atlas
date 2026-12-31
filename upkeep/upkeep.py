@@ -81,7 +81,6 @@ OPENCODE_SCHEMA = "https://opencode.ai/config.json"
 MANAGED_BEGIN = "# >>> upkeep >>>"
 MANAGED_END = "# <<< upkeep <<<"
 TERMINAL_DOMAIN = "com.apple.Terminal"
-FLUTTER_EXTENSION = "Dart-Code.flutter"
 
 DRY = False
 ECHO_INDENT = ""
@@ -788,14 +787,9 @@ def retire():
 
 def shell_block():
     upkeep_sh = os.path.join(SHARE, "opencode", "shell.zsh")
-    jbr = os.path.join(APPS, "Android Studio.app", "Contents", "jbr", "Contents", "Home")
     return "\n".join([
         MANAGED_BEGIN,
         "# Written by upkeep install; edits between these lines are replaced.",
-        'export JAVA_HOME="%s"' % jbr,
-        'export ANDROID_HOME="$HOME/Library/Android/sdk"',
-        'export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:'
-        '$ANDROID_HOME/emulator:$PATH"',
         'export PATH="$HOME/bin:$PATH"',
         '[ -f "%s" ] && source "%s"' % (upkeep_sh.replace(HOME, "$HOME", 1),
                                         upkeep_sh.replace(HOME, "$HOME", 1)),
@@ -1902,6 +1896,10 @@ def flutter_doctor_problems(out):
 
 def phase_android(r, state):
     flutter = which("flutter")
+    if not flutter and not os.path.isdir(os.path.join(APPS, "Android Studio.app")) \
+            and not sdkmanager():
+        log("Android and Flutter are not installed: skipped")
+        return
     env = android_env()
     if not os.path.isdir(jbr()):
         r.problem("Android Studio is not installed, so there is no JDK for Android "
@@ -2016,7 +2014,8 @@ def ios_runtime(r):
 def phase_xcode(r, state):
     xcode = os.path.join(APPS, "Xcode.app")
     if not os.path.isdir(xcode):
-        r.problem("Xcode is not installed: App Store, or sudo mas get 497799835")
+        log("Xcode is not installed: skipped")
+        return
     else:
         code, out, _ = run(["xcode-select", "-p"], T_PROBE)
         if code != 0 or not out.strip().startswith(xcode):
@@ -2141,25 +2140,9 @@ def code_cli():
     return c if os.access(c, os.X_OK) else None
 
 
-def appearance_extensions(r):
-    c = code_cli()
-    if not c or r.report_only:
-        return
-    code, out, _ = run([c, "--list-extensions"], T_PROBE * 2)
-    if code != 0:
-        return
-    if FLUTTER_EXTENSION.lower() in [l.strip().lower() for l in out.splitlines()]:
-        return
-    code, out, err = run([c, "--install-extension", FLUTTER_EXTENSION], T_PROBE * 5,
-                         mutating=True)
-    log("VS Code: %s %s" % (FLUTTER_EXTENSION, "installed" if code == 0
-                            else "did not install: %s" % last_line(err, out)))
-
-
 def phase_appearance(r):
     appearance_vscode(r)
     appearance_terminal(r)
-    appearance_extensions(r)
 
 
 # -------------------------------------------------------------------- pull
