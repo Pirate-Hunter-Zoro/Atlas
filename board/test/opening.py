@@ -336,8 +336,13 @@ try:
     check("with --subject the session is bound to it",
           p.returncode == 0 and len(made) == 1 and made[0].get("subject") == "courses/Random",
           p.stdout)
+    # A session's filed material lives on its branch worktree; the main
+    # checkout holds it once the session ends.
+    from tutorboard import sessionbranch
+    two_root = sessionbranch.workspace(two, atlas)["root"] if sessionbranch.workspace(two, atlas) else ""
     check("and the copy filed into its materials/, the original still in place",
-          os.path.isfile(os.path.join(random_dir, "materials", "Reading-3.pdf"))
+          bool(two_root) and os.path.isfile(os.path.join(
+              two_root, "courses", "Random", "materials", "Reading-3.pdf"))
           and not uploads(two) and os.path.isfile(mine), p.stdout)
     check("the URL opens the material",
           ("/s/%s/board#/s/%s/doc/materials-reading-3" % (two, two)) in p.stdout, p.stdout)
@@ -362,10 +367,12 @@ try:
     s3 = server.js("/sessions/new", {"title": "a free lecture"})[1]["id"]
     server.js("/s/%s/fetch" % s3, {"url": SITE + "/papers/slides.pdf"})
     status, got = server.js("/s/%s/send" % s3, {"subject": "courses/Random"})
+    s3_root = (sessionbranch.workspace(s3, atlas) or {}).get("root", "")
     check("a send to Random lessons files the session's uploads into "
           "courses/Random/materials/",
           status == 200 and got.get("sent", {}).get("name") == "Random lessons"
-          and os.path.isfile(os.path.join(random_dir, "materials", "slides.pdf"))
+          and bool(s3_root) and os.path.isfile(os.path.join(
+              s3_root, "courses", "Random", "materials", "slides.pdf"))
           and not uploads(s3), got)
 finally:
     if server is not None:

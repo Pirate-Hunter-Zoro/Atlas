@@ -192,14 +192,54 @@ def blob_sizes(top, entries):
 
 
 def turn_refusals(top, entries):
-    """What a tutor turn may not commit: RULES.md, and the deletion of a
-    subject's tutorboard.json."""
+    """What a tutor turn may not commit: RULES.md, a subject's README.md, a
+    TUTOR.md outside a subject's board memo (one at a subject's root), the
+    board's own code (board/), and the deletion of a subject's tutorboard.json.
+    On a session branch worktree a tutor turn commits the session's own work,
+    never the owner's files nor the board's code."""
     out = []
+    session_wt = session_worktree(top)
+    merge_paths = set(p for p in os.environ.get(
+        "BOARD_MERGE_MAIN_PATHS", "").splitlines() if p)
+    writer_paths = set(p for p in os.environ.get(
+        "BOARD_WRITER_PATHS", "").split(",") if p)
     for status, mode, sha, rel in entries:
-        if os.path.basename(rel) == "RULES.md":
+        if session_wt and rel in merge_paths:
+            continue
+        base = os.path.basename(rel)
+        first = rel.split("/", 1)[0]
+        board_path = rel == "board" or rel.startswith("board/")
+        session_path = (first in (".githooks", "sessions")
+                        or rel == ".git" or rel.startswith(".git/"))
+        # On a session branch worktree the session commits its own work only:
+        # never the board's code or hooks, the session store, an owner README
+        # or the board's state files (HANDOFF.md, AI_INSTRUCTIONS.md,
+        # tutorboard.json). On main a turn may still create or edit a
+        # subject's tutorboard.json, and its deletion stays refused. A board
+        # writer's own commit may create a new subject's card (`writer_paths`
+        # names the exact paths, `bind --create` in a turn).
+        new_card = (session_wt and base == "tutorboard.json"
+                    and status == "A" and rel in writer_paths)
+        if new_card:
+            continue
+        if base == "RULES.md" \
+                or (session_wt and (board_path or session_path
+                                    or base.lower() == "readme.md"
+                                    or base in ("HANDOFF.md",
+                                                "AI_INSTRUCTIONS.md",
+                                                "tutorboard.json"))) \
+                or (base.lower() == "readme.md"
+                    and len(rel.split("/")) >= 2
+                    and rel.split("/")[0] in ("courses", "projects", "media")) \
+                or (base == "HANDOFF.md" and "/" not in rel) \
+                or session_path \
+                or (base == "TUTOR.md"
+                    and not (len(rel.split("/")) == 3
+                             and rel.split("/")[0] in ("courses", "projects",
+                                                       "media"))):
             out.append("%s is the owner's. A tutor turn does not commit it; "
                        "write TUTOR.md with `board memo` instead." % rel)
-        elif os.path.basename(rel) == "tutorboard.json" and status == "D":
+        elif base == "tutorboard.json" and status == "D":
             out.append("%s is the owner's. A tutor turn does not delete it."
                        % rel)
     return out
@@ -222,15 +262,51 @@ def main_worktree(top):
     return gd == cd
 
 
+def session_worktree(top):
+    """Is `top` a linked worktree that is one of the board's session branch
+    worktrees (`<state>/session-worktrees/<hash>/<sid>`, checked out on
+    `session/<sid>`)? A session branch never carries board/ or the owner's
+    files: its End refuses to commit or merge them. Yes when git cannot say
+    nothing more than `main_worktree` (fail closed is the caller's)."""
+    try:
+        from . import sessionbranch                  # local: a cycle
+    except ImportError:
+        sessionbranch = None
+    if sessionbranch is None:
+        return False
+    try:
+        return bool(sessionbranch._ws_for_top(top))
+    except (OSError, ValueError):
+        return False
+
+
 def board_refusals(top, entries):
-    """A tutor turn's commit that touches `board/` in the main worktree."""
+    """A tutor turn's commit that touches `board/`: refused in the main
+    worktree (the iPad live checkout) and in every session branch worktree
+    (a session branch never carries board/, whose code is the board's own),
+    so an open session's turn or resolver cannot change the board either.
+    Paths main itself advanced over while the session ran (named in
+    BOARD_MERGE_MAIN_PATHS by End's merge commit) are main's, not the
+    session's."""
+    merge_paths = set(p for p in os.environ.get(
+        "BOARD_MERGE_MAIN_PATHS", "").splitlines() if p)
     hit = [e[3] for e in entries if e[3] == "board" or e[3].startswith("board/")]
-    if not hit or not main_worktree(top):
+    if session_worktree(top):
+        hit = [p for p in hit if p not in merge_paths]
+    if not hit:
         return []
     more = " (and %d more)" % (len(hit) - 1) if len(hit) > 1 else ""
-    return ["%s%s is the board's own code, and this is the main checkout, which "
-            "serves the iPad live. A tutor turn changes board/ in a git worktree "
-            "under %s and merges it from there." % (hit[0], more, WORKTREES)]
+    if main_worktree(top):
+        return ["%s%s is the board's own code, and this is the main checkout, "
+                "which serves the iPad live. A tutor turn changes board/ in a "
+                "git worktree under %s and merges it from there."
+                % (hit[0], more, WORKTREES)]
+    if session_worktree(top):
+        return ["%s%s is the board's own code, and this is the branch worktree "
+                "of a session, which never commits or merges board/. A board "
+                "change is made in a git worktree under %s and merged from "
+                "there." % (hit[0], more, WORKTREES)]
+    return []
 
 
 def _common(path):

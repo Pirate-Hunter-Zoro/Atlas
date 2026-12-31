@@ -169,6 +169,79 @@ def append_position(root, position):
 # ---------------------------------------------------------------------------
 # the guide: fixed sections, entries revealed up to the current position
 # ---------------------------------------------------------------------------
+def validate(kind, root):
+    """Read-only validation for the conflict resolver: `kind` is `progress`,
+    `guide` or `map`. Runs the readers (`read_progress`, `read_guide`,
+    `read_map`) and returns `(ok, reason)`: `(True, "ok")` or a refusal
+    sentence. Nothing is written."""
+    kind = str(kind or "").strip().lower()
+    try:
+        if kind == "progress":
+            read_progress(root)
+        elif kind == "guide":
+            read_progress(root)
+            read_guide(root)
+        elif kind == "map":
+            read_progress(root)
+            read_map(root)
+        else:
+            return False, "%r is not progress, guide or map" % (kind,)
+    except Refused as exc:
+        return False, str(exc)
+    except OSError as exc:
+        return False, "%s.json could not be read: %s" % (kind, exc)
+    return True, "ok"
+
+
+def added_positions(base, side):
+    """The positions `side` adds beyond `base`, each once, in `side`'s order
+    (a `progress.json` parsed raw: {"positions": [...]})."""
+    def positions(doc):
+        if not isinstance(doc, dict):
+            return []
+        said = doc.get("positions")
+        if not isinstance(said, list):
+            return []
+        out = []
+        for one in said:
+            if isinstance(one, str) and one.strip():
+                out.append(one.strip())
+        return out
+    have = positions(base)
+    out = []
+    for pos in positions(side):
+        if pos not in have and pos not in out:
+            out.append(pos)
+    return out
+
+
+def entry_ids(guide):
+    """Every entry id in a normalized guide (`read_guide` shape)."""
+    out = set()
+    if not isinstance(guide, dict):
+        return out
+    sections = guide.get("sections")
+    if not isinstance(sections, dict):
+        return out
+    for section in sections.values():
+        for entry in section or ():
+            if isinstance(entry, dict) and isinstance(entry.get("id"), str):
+                out.add(entry["id"])
+    return out
+
+
+def map_ids(mapd):
+    """Every record id a normalized map (`read_map` shape) holds, by
+    collection: `{books, chapters, characters, connections}` sets."""
+    out = {}
+    if not isinstance(mapd, dict):
+        return dict((k, set()) for k in MAP_KEYS)
+    for key in MAP_KEYS:
+        out[key] = set(rec.get("id") for rec in (mapd.get(key) or [])
+                       if isinstance(rec, dict) and rec.get("id"))
+    return out
+
+
 def _blank_guide():
     return {"sections": {s: [] for s in SECTIONS}}
 

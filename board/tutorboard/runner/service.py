@@ -29,7 +29,7 @@ import threading
 import time
 import traceback
 
-from tutorboard import paths, sessions
+from tutorboard import paths, sessionbranch, sessions
 from tutorboard.agents import recipes
 from tutorboard.course import config as course_config
 from tutorboard.lesson import cards as lesson_cards, inbox
@@ -62,6 +62,71 @@ def wake(repo):
     if os.path.dirname(where) != sessions.store(runner.atlas):
         return False
     return runner.wake(os.path.basename(where))
+
+
+def _where_of(repo):
+    """The main checkout root a session's Repo belongs to: its Atlas root for
+    a stored session, its root for a live/ or sessionless Repo."""
+    atlas = getattr(repo, "atlas", None)
+    if getattr(repo, "stored", False) and atlas:
+        return os.path.abspath(atlas)
+    return os.path.abspath(getattr(repo, "root", "") or "")
+
+
+def build_ctx(atlas, sid, repo, port=None, extra_env=None):
+    """One turn's `loop.Ctx`: it runs in the session's branch worktree
+    (`cwd=turn_root`), `repo.root` its subject in that worktree (or the
+    worktree root while unbound), `TUTORBOARD_SESSION` the main checkout's
+    session directory, `TUTORBOARD_COURSES` the worktree, and this tree's
+    `board` first on PATH. The session's cards, inbox and turns stay in the
+    main checkout."""
+    atlas = os.path.abspath(atlas)
+    cfg = recipes.load_config()
+    main = _where_of(repo)
+    cwd = sessionbranch.turn_root(sid, main)
+    root = repo.root
+    if not os.path.isdir(root) or not os.path.realpath(root).startswith(
+            os.path.realpath(cwd) + os.sep):
+        root = cwd
+    course = {"root": root, "dir": os.path.basename(root),
+              "name": course_config.read_config(root)["name"]}
+    env = dict(os.environ)
+    env["TUTORBOARD_SESSION"] = repo.live
+    env["TUTORBOARD_TURN"] = "1"
+    env["TUTORBOARD_COURSES"] = cwd
+    # `board` is this server's own, whatever PATH says.
+    env["PATH"] = os.pathsep.join([os.path.join(paths.TOOL, "bin"),
+                                   env.get("PATH", "")])
+    if port:
+        env["TUTORBOARD_PORT"] = str(port)
+    else:
+        env.pop("TUTORBOARD_PORT", None)
+    if extra_env:
+        env.update(extra_env)
+    logpath = os.path.join(repo.live, "agent.log")
+    log = open(logpath, "a", buffering=1)
+    ctx = loop.Ctx(cfg=cfg, course=course, repo=repo, root=root,
+                   cwd=cwd, live=repo.live, log=log, logpath=logpath,
+                   spec=recipes.spec(),
+                   turns=Runner._turns(repo.live), env=env, sid=sid)
+    return ctx
+
+
+def resolve_turn(atlas, sid, repo, prompt, say=None):
+    """Run the conflict-resolution turn for session `sid` synchronously, in
+    the branch worktree, with the same Ctx a lesson turn gets
+    (`loop.resolve_turn`). `(ok, said)`. Never raises on the turn: a failure
+    is `(False, why)`."""
+    ctx = build_ctx(atlas, sid, repo)
+    try:
+        daemon.agent_state(repo.live, pid=os.getpid(),
+                           host=recipes.this_host(), agent=recipes.NAME)
+        ok, said = loop.resolve_turn(ctx, prompt)
+        if say is not None and said:
+            say(said)
+        return ok, said
+    finally:
+        ctx.log.close()
 
 
 def configured_concurrency():
@@ -135,11 +200,21 @@ class Runner(object):
             return False
         return self.queue(sid, TURN)
 
-    def end(self, sid):
-        """End was tapped on session `sid`: queue its wrap-up."""
+    def end(self, sid, force=False):
+        """End was tapped on session `sid`: queue its wrap-up. A wrap-up
+        already queued waits for nothing new unless `force` (a send after End
+        while a turn is still running): that one queues behind the turn."""
         if not sessions.path(sid, self.atlas):
             return False
-        return self.queue(sid, WRAPUP)
+        with self.cv:
+            q = self.queues.setdefault(sid, collections.deque())
+            if WRAPUP in q and not force:
+                return False
+            q.append(WRAPUP)
+            if sid not in self.running and sid not in self.ready:
+                self.ready.append(sid)
+            self.cv.notify()
+            return True
 
     def attach(self, where):
         """Put this server on the record of the session at `where` when the
@@ -210,28 +285,14 @@ class Runner(object):
 
     # -- one job ---------------------------------------------------------
     def _ctx(self, sid, repo, landed=None):
-        cfg = recipes.load_config()
-        course = {"root": repo.root, "dir": os.path.basename(repo.root),
-                  "name": course_config.read_config(repo.root)["name"]}
-        env = dict(os.environ)
-        env["TUTORBOARD_SESSION"] = repo.live
-        env["TUTORBOARD_TURN"] = "1"
-        env["TUTORBOARD_COURSES"] = self.atlas
-        # `board` is this server's own, whatever PATH says.
-        env["PATH"] = os.pathsep.join([os.path.join(paths.TOOL, "bin"),
-                                       env.get("PATH", "")])
-        if self.port:
-            env["TUTORBOARD_PORT"] = str(self.port)
-        else:
-            env.pop("TUTORBOARD_PORT", None)
-        logpath = os.path.join(repo.live, "agent.log")
-        log = open(logpath, "a", buffering=1)
-        ctx = loop.Ctx(cfg=cfg, course=course, repo=repo, root=repo.root,
-                       cwd=self.atlas, live=repo.live, log=log, logpath=logpath,
-                       spec=recipes.spec(),
-                       turns=self._turns(repo.live), env=env, sid=sid)
+        ctx = build_ctx(self.atlas, sid, repo, port=self.port)
         ctx.on_start = self._on_start(sid, ctx, landed)
         return ctx
+
+    def resolve(self, sid, repo, prompt):
+        """Run a conflict-resolution turn for session `sid` synchronously
+        (`resolve_turn`). `(ok, said)`."""
+        return resolve_turn(self.atlas, sid, repo, prompt)
 
     @staticmethod
     def _turns(live):
@@ -284,6 +345,7 @@ class Runner(object):
                                host=recipes.this_host(), agent=recipes.NAME)
             got = loop.take_turn(ctx, message)
             daemon.agent_state(repo.live, turn_pid=None, turn_cmd=None)
+            self._ended_after_turn(sid, repo)
             if got.get("owed") is None:
                 return False
             if got.get("error") is None:
@@ -294,16 +356,66 @@ class Runner(object):
         finally:
             ctx.log.close()
 
+    def _ended_after_turn(self, sid, repo):
+        """A turn just ended for session `sid`: when its End was tapped while
+        the turn ran and no wrap-up was queued for it (a card-less canvas, an
+        unbound session), finish its branch now instead of leaving it open
+        unmerged. Appends a non-waking line to the session log: `([])` says
+        what happened. Never raises."""
+        try:
+            rec = sessions.get(sid, self.atlas) or {}
+        except (sessions.NoSession, OSError):
+            return
+        if not rec.get("ended"):
+            return
+        with self.cv:
+            pending = list(self.queues.get(sid) or ())
+        if WRAPUP in pending or rec.get("wrapped"):
+            return
+        # A bound session with a card has a wrap-up turn (`_wrap`) that
+        # finishes the branch itself; only one without one finishes here.
+        try:
+            repo2 = sessions.repo(sid, self.atlas)
+            taught = bool(rec.get("subject")) and bool(
+                lesson_cards.newest(repo2.cards)[0])
+        except (sessions.NoSession, OSError):
+            taught = False
+        if taught:
+            return
+        try:
+            _rec, ok, said = sessions.finish(sid, base=self.atlas)
+            line = said if ok else "End after the turn: %s" % said
+            with open(os.path.join(repo.live, "agent.log"), "a",
+                      buffering=1) as log:
+                log.write("-- %s\n" % line)
+        except (sessions.NoSession, OSError):
+            pass
+
     def _wrap(self, sid, repo):
         """The wrap-up: only for a session bound to a subject that has had
         a turn. A session sent there at or after End (its `sent_late`) has
         its agreed answers written up in it too, and `sent_late` cleared.
-        Then `sessions.end` once more, so what it wrote is committed. A
-        taught canvas (it has cards) gets the wrap-up every lesson gets."""
+        It runs in the session's branch worktree (`_ctx`), so what it writes
+        lands on `session/<id>`; then the first stage's commit (`sessions.end(
+        final=False)`) commits what it wrote on the branch, `mark_wrapped`
+        records that the wrap-up has run, and `sessions.finish` merges the
+        branch into main, pushes main and deletes the branch (its failure is
+        in push.json and health; the next End retries). A taught canvas (it
+        has cards) gets the wrap-up every lesson gets."""
         rec = sessions.get(sid, self.atlas) or {}
-        if os.path.realpath(repo.root) == os.path.realpath(self.atlas):
-            return False
-        if not lesson_cards.newest(repo.cards)[0]:
+        taught = bool(rec.get("subject")) and bool(
+            lesson_cards.newest(repo.cards)[0])
+        if not taught:
+            # No wrap-up turn: an unbound session or a card-less canvas (or a
+            # bound one with no cards) still merges, pushes and deletes its
+            # branch here, so End finishes on the first tap and a retry works.
+            try:
+                _rec, ok, said = sessions.finish(sid, base=self.atlas)
+                path = os.path.join(repo.live, "agent.log")
+                with open(path, "a", buffering=1) as log:
+                    log.write("-- %s\n" % said)
+            except (sessions.NoSession, OSError):
+                pass
             return False
         ctx = self._ctx(sid, repo)
         try:
@@ -311,16 +423,32 @@ class Runner(object):
                                host=recipes.this_host(), agent=recipes.NAME)
             late = rec.get("subject") if rec.get("sent_late") else None
             loop.wrap_up(ctx, sent=late)
+            # (After End the branch worktree may already be gone: the state
+            # lives in the main session directory, repo.live.)
             daemon.agent_state(repo.live, turn_pid=None, turn_cmd=None)
             if late:
                 sessions.wrote_late(sid, base=self.atlas)
             try:
-                _rec, ok, said = sessions.end(sid, base=self.atlas)
-                ctx.log.write("-- %s\n" % said)
+                sessions.end(sid, base=self.atlas, final=False)
             except (sessions.NoSession, OSError) as exc:
-                ctx.log.write("!! the session could not be ended again: %s\n" % exc)
+                ctx.log.write("!! the session could not be committed again: %s\n"
+                              % exc)
+            try:
+                sessions.mark_wrapped(sid, base=self.atlas)
+            except (sessions.NoSession, OSError):
+                pass
         finally:
             ctx.log.close()
+        try:
+            _rec, ok, said = sessions.finish(sid, base=self.atlas)
+            with open(ctx.logpath, "a", buffering=1) as log:
+                log.write("-- %s\n" % said)
+        except (sessions.NoSession, OSError) as exc:
+            try:
+                with open(ctx.logpath, "a", buffering=1) as log:
+                    log.write("!! the session could not be finished: %s\n" % exc)
+            except OSError:
+                pass
         return False
 
     # -- startup and shutdown ---------------------------------------------

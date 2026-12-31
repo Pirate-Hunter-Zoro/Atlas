@@ -197,25 +197,41 @@ def media_sense(repo, st):
     else:
         found = subjects.find(root, base)
         subject = (found or {}).get("id") or subjects.identify(root)
+    # A session's branch worktree has its own copy of the subject: the brief
+    # names the subject as the Atlas root does (id and saved positions), and
+    # reads its stores live from the branch's copy while it holds them.
+    main_root = root
+    if base and subject:
+        cand = os.path.join(base, *subject.split("/"))
+        if os.path.isdir(cand):
+            main_root = cand
+    if os.path.isdir(main_root) and not os.path.isdir(root):
+        root = main_root
+    # A session's branch worktree starts from main: a store the session has
+    # not touched on its branch yet (guide.json, map.json, progress.json) is
+    # main's copy; one it wrote on the branch is the branch's.
     cfg = config.read_config(root)
     medium = cfg.get("medium") or "INVALID OR MISSING (%s)" % (
         "; ".join(cfg.get("medium_problems") or []) or "no medium")
     progress_note = ""
+    prog_root = _store_root(root, main_root, "progress.json")
     try:
-        positions = media.read_progress(root)
+        positions = media.read_progress(prog_root)
     except Exception as exc:                                 # noqa: BLE001
         positions = []
         progress_note = str(exc)
     guide_note = ""
+    guide_root = _store_root(root, main_root, "guide.json")
     try:
-        count = len(media.list_guide(root))
+        count = len(media.list_guide(guide_root))
     except Exception as exc:                                 # noqa: BLE001
         count = 0
         guide_note = "unreadable: %s" % exc
     if not guide_note:
         guide_note = "%d entr%s" % (count, "y" if count == 1 else "ies")
+    map_root = _store_root(root, main_root, "map.json")
     try:
-        book_count = len(media.read_map(root)["books"])
+        book_count = len(media.read_map(map_root)["books"])
     except Exception:                                        # noqa: BLE001
         book_count = 0
     out = ["", "--- the media companion: kind media ---", "kind: media",
@@ -236,6 +252,16 @@ def media_sense(repo, st):
     out.append("method: %s -- the companion method for media"
                % COMPANION_METHOD)
     return "\n".join(out)
+
+
+def _store_root(root, main_root, name):
+    """Where the brief reads a subject store `name` (guide.json, map.json,
+    progress.json): on the session's branch worktree `root` when the session
+    has written that file there, else on `main_root` (the copy it starts
+    from). A store the session has not touched is main's."""
+    if os.path.isfile(os.path.join(root, name)):
+        return root
+    return main_root
 
 
 def _project_state(doc):
@@ -270,7 +296,15 @@ def project_sense(repo, st):
     except Exception:                                        # noqa: BLE001
         subject = subject or "unknown"
     try:
-        state = _project_state(blueprint.read_blueprint(root))
+        # A session's branch worktree holds its own copy of the blueprint
+        # when it has touched it; one it never had there is main's.
+        doc_root = root
+        if base and subject and root != os.path.join(base, *subject.split("/")):
+            cand = os.path.join(base, *subject.split("/"))
+            if not os.path.isfile(os.path.join(root, "blueprint.json")) \
+                    and os.path.isfile(os.path.join(cand, "blueprint.json")):
+                doc_root = cand
+        state = _project_state(blueprint.read_blueprint(doc_root))
     except Exception as exc:                                 # noqa: BLE001
         state = "unreadable: %s" % " ".join(str(exc).split())
     out = ["", "--- the project blueprint: kind project ---", "kind: project",
@@ -432,6 +466,12 @@ def briefing(repo, sense, chapter=None):
 
     head = " — ".join(x for x in (st.get("course"), st.get("session"),
                                   st.get("chapter")) if x)
+    # A stored session's state names itself (`id`, `subject`, `title`): it
+    # is open, even before a course or project names it.
+    named = st.get("id") or st.get("subject") or st.get("title")
+    if not head and getattr(repo, "stored", False):
+        head = " — ".join(x for x in (st.get("subject") or st.get("title"),
+                                      st.get("id")) if x)
     out.append(head or "no session open")
     # An unbound session is a generic lecture: taught now, sent at End.
     if getattr(repo, "stored", False) and not st.get("subject"):
@@ -511,7 +551,15 @@ def briefing(repo, sense, chapter=None):
                + sense.session_sense(repo))
 
     if not _unbound(repo):
-        said = rules_sense(root)
+        # The owner's RULES.md lives in the main checkout; a session's branch
+        # worktree carries a copy only once main's was merged in.
+        rules_root = root
+        if getattr(repo, "branch_tree", None) and getattr(repo, "atlas", None) \
+                and repo.subject:
+            main_sub = os.path.join(repo.atlas, *str(repo.subject).split("/"))
+            if os.path.isdir(main_sub):
+                rules_root = main_sub
+        said = rules_sense(rules_root)
         if said:
             out.append(said)
     out.append(tutor_sense(repo))

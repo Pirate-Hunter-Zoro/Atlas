@@ -35,6 +35,61 @@ def _inked(repo, got, ident):
         got["ink"], got["ink_sent"] = notes.doc_ink(repo, ident)
     return got
 
+
+def _ink_home(repo, ident):
+    """The Repo whose document ink is read with `ident`: `repo` itself when
+    it is a session's branch worktree or main's subject; for a page opened
+    from outside its open session (the library, the start screen) the branch
+    worktree of the open session that holds the subject, when it does (the
+    session's ink is kept in its branch's subject `.ink/` until End)."""
+    try:
+        from ... import sessionbranch                   # local: a cycle
+        from ...course import library as _lib           # local: a cycle
+        from ...course import repo as _crepo            # local: a cycle
+        from ... import subjects as _subjects           # local: a cycle
+        from ... import sessions as _sess               # local: a cycle
+        base = getattr(repo, "atlas", None) or None
+        if base and not sessionbranch.base_for_path(repo.root):
+            found = None
+            for one in _subjects.all(base):
+                if _paths_same(one["root"], repo.root):
+                    found = one
+                    break
+            if found:
+                for rec in _sess.all(base):
+                    if rec.get("ended") or rec.get("subject") != found["id"]:
+                        continue
+                    ws = sessionbranch.workspace(rec["id"], base)
+                    if not ws:
+                        continue
+                    rel = os.path.relpath(found["root"], base)
+                    sub = os.path.join(ws["root"], rel)
+                    if not os.path.isdir(sub):
+                        continue
+                    cand = _crepo.Repo(sub, repo.session, create=False)
+                    target, _name = _lib.readable(cand, ident)
+                    if target:
+                        from ..registry import _unify_ink
+                        _unify_ink(cand)
+                        return cand
+    except (OSError, ValueError, ImportError):
+        pass
+    return repo
+
+
+def _paths_same(a, b):
+    return bool(a and b) and os.path.realpath(a) == os.path.realpath(b)
+
+
+def _sessions(base):
+    from ... import sessions as _sessions_mod           # local: a cycle
+    return _sessions_mod.all(base)
+
+
+def _repo(root, like):
+    from ...course import repo as _crepo                # local: a cycle
+    return _crepo.Repo(root, like.session, create=False)
+
 def get(h, repo, path):
     if path in ("/download/homework", "/download/homework-formal"):
         kind = path.rsplit("/", 1)[1]
@@ -57,7 +112,8 @@ def get(h, repo, path):
             return h.send_json({"ok": False, "why": "none", "detail":
                                 "That subject does not offer a document by "
                                 "that name."})
-        return h.send_json(_inked(home, library.drawer_pages(home, ident), ident))
+        return h.send_json(_inked(_ink_home(home, ident),
+                                  library.drawer_pages(home, ident), ident))
 
     if path.startswith("/paper/"):
         name = os.path.basename(path[len("/paper/"):])

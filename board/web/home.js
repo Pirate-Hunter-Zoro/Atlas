@@ -174,11 +174,31 @@ function postJSON(url, body, slow) {
     return r.json().catch(function () { return { ok: false }; });
   }).then(function (got) {
     clearTimeout(t);
+    sayWarning(got);
     return got;
   }, function (e) {
     clearTimeout(t);
     throw e;
   });
+}
+
+/* A reply may carry `warning`: the board's sentence of what could not be
+   done first (main was not brought up to date before a session opened, say)
+   while the thing itself still happened. It is said on the start screen and
+   kept by `sbwarn.js`, so the session's own page says it once too; nothing
+   the board said is swallowed. */
+function sayWarning(got) {
+  var text = got && got.ok && got.warning ? String(got.warning) : "";
+  if (!text) return;
+  if (window.BoardWarning) window.BoardWarning.keep(text);
+  say(text);
+}
+
+/* A page that opened a session says the warning served into it or kept from
+   the reply that made the session, once. */
+function takeWarning() {
+  if (!window.BoardWarning) return "";
+  return window.BoardWarning.take();
 }
 
 function plural(n, one, many) { return n + " " + (n === 1 ? one : many); }
@@ -1507,6 +1527,8 @@ if (els.panic && window.Recentre) {
                           buttons: [{ el: els.panic }] });
 }
 
+var bootWarning = takeWarning();
+if (bootWarning) say(bootWarning);
 refresh();
 /* The boot check at the end of home.html reads this: the lists were asked
    for, so the page is running. */

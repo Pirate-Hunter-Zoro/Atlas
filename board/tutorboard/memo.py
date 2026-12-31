@@ -32,6 +32,59 @@ class Refused(ValueError):
     """A memo that cannot be written as asked; the message says why."""
 
 
+def sections(text):
+    """`{section: body}` for the four `SECTIONS` in `text`, each body the
+    lines under its `## <name>` heading up to the next level-2 heading (or a
+    shallower one). A section absent from `text` is absent from the dict; an
+    unknown heading is skipped."""
+    out = {}
+    body = None
+    for line in (text or "").splitlines():
+        m = _HEADING.match(line)
+        if m and len(m.group(1)) == 2:
+            name = section_name(m.group(2))
+            if name and name not in out:
+                body = out[name] = []
+            else:
+                # An unknown or repeated heading ends the section it follows.
+                body = None
+            continue
+        if body is not None:
+            body.append(line)
+    return dict((name, "\n".join(lines).strip("\n"))
+                for name, lines in out.items())
+
+
+def check_text(text, words=WORDS):
+    """Is `text` a valid TUTOR.md as the memo rules hold it: the four sections
+    each headed once (in `SECTIONS` order, with nothing heading them above the
+    first), at most `words` words in all, and no conflict markers? `(ok,
+    reason)`. Read-only: nothing is written."""
+    said = str(text or "")
+    if _MARKER.search(said):
+        return False, "TUTOR.md still has conflict markers"
+    count = word_count(said)
+    if count > words:
+        return False, "TUTOR.md is %d words, over the %d-word cap" % (count, words)
+    level2 = []
+    for line in said.splitlines():
+        m = _HEADING.match(line)
+        if m and len(m.group(1)) == 2:
+            level2.append(section_name(m.group(2)))
+    if [h for h in level2 if h] != list(SECTIONS) or len(level2) != len(SECTIONS):
+        return False, ("TUTOR.md must have exactly the four sections once each: %s"
+                       % ", ".join(SECTIONS))
+    if _BARE_MARKER.search(said):
+        return False, "TUTOR.md still has conflict markers"
+    return True, "ok"
+
+
+_MARKER = re.compile(r"^(<{7}|={7}|>{7}|\|{7})(\s|$)", re.M)
+# diff3's separator line, which begins `|||||||` and so counts as a level-6
+# heading to `_HEADING` rather than a level-2 one.
+_BARE_MARKER = re.compile(r"^\|{7}", re.M)
+
+
 def word_count(text):
     return len(re.findall(r"\S+", text or ""))
 

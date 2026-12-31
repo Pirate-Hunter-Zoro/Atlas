@@ -199,7 +199,12 @@ A fixed statement.
                       "Why is the warm pool two jobs?\n---\n"
                       "Because two generations \\emph{overlap}: $n = 2$.\n"
                       "```python\ndef warm(n):\n\treturn [spawn(i) for i in range(n)]  # 100% & $x_1\n```\n")
-    s1dir = os.path.join(gal, "docs", "kestrel-warmth")
+    # The session's writes sit on its branch worktree; main receives them at
+    # End. `gal` is the main checkout's subject, so take the branch's copy.
+    from tutorboard import sessionbranch
+    bgal = os.path.join(sessionbranch.workspace(s1["id"], base)["root"],
+                        "courses", "Algebra-Lab")
+    s1dir = os.path.join(bgal, "docs", "kestrel-warmth")
     wdir = s1dir
     wtex = os.path.join(wdir, "writeup.tex")
     fpdf = os.path.join(wdir, "writeup-formal.pdf")
@@ -332,11 +337,14 @@ A fixed statement.
     d2 = sessions.path(s2["id"], base)
     sessions.bind(s2["id"], "courses/Algebra-Lab", base=base)
     sent_page(d2, "t0001")
-    before = read(hw_tex)
+    bgal2 = os.path.join(sessionbranch.workspace(s2["id"], base)["root"],
+                         "courses", "Algebra-Lab")
+    hw_tex2 = os.path.join(bgal2, os.path.relpath(hw_tex, gal))
+    before = read(hw_tex2)
     code, out = board(["writeup", "add", "14"], d2,
                       "A statement the sheet already has.\n---\n"
                       "Since $3^2 = 2$ and $3^3 = 6$ modulo $7$, $3$ is a primitive root.\n")
-    after = read(hw_tex)
+    after = read(hw_tex2)
     region = after[after.index("% ===== SOLUTION 14 ====="):
                    after.index("% ===== END SOLUTION 14 =====")]
     check("a chapter-course fixture still writes into chapters/ch07-.../homework/ch07-homework.tex",
@@ -345,16 +353,17 @@ A fixed statement.
     check("in place: the statement the sheet has is kept, and nothing is appended",
           after.count("\\begin{problem}{14}") == 1 and "already has" not in after
           and len(after.splitlines()) == len(before.splitlines()))
-    other_rooms = [d for d in os.listdir(os.path.join(gal, "docs"))
-                   if d != "kestrel-warmth"]
+    rooms_dir = os.path.join(bgal2, "docs")
+    other_rooms = ([d for d in os.listdir(rooms_dir) if d != "kestrel-warmth"]
+                   if os.path.isdir(rooms_dir) else [])
     check("no second docs/ write-up was made for a session on a set",
           os.path.isdir(s1dir) and not other_rooms, other_rooms)
-    hw_dir = os.path.dirname(hw_tex)
+    hw_dir = os.path.dirname(hw_tex2)
     placed = artifacts.read(hw_dir) or {}
     check("doc.json is written in place, listing the session",
           placed.get("source") == "ch07-homework.tex"
           and placed.get("sessions") == [s2["id"]], placed)
-    listed = [a for a in artifacts.list(gal) if a["dir"] == hw_dir]
+    listed = [a for a in artifacts.list(bgal2) if a["dir"] == hw_dir]
     check("and it is listed as an in-place artifact",
           len(listed) == 1 and not listed[0]["own"], listed)
     check("the page is filed beside the set",
@@ -364,6 +373,7 @@ A fixed statement.
           code == 0 and "ch07" in out and "14     written up" in out, out)
     rec, ok, said = sessions.end(s2["id"], base=base)
     shown = git("show", "--stat", "--format=%s", "HEAD")
+    # (End wrote into main's file after merging the branch.)
     check("End commits the set the session wrote into",
           ok and "ch07-homework.tex" in shown and "doc.json" in shown, said + shown)
     named = git("show", "--name-only", "--format=", "HEAD").split()

@@ -97,6 +97,12 @@ def _base(base):
     return os.path.realpath(os.path.expanduser(base)) if base else root()
 
 
+def tree_base(base):
+    """The tree a write for a subject lookup at `base` lands in: `base`
+    itself (a session's branch worktree included), never folded to main."""
+    return os.path.realpath(os.path.expanduser(base)) if base else root()
+
+
 def _name(where, slug):
     """`name` from tutorboard.json, else the slug with dashes as spaces."""
     from .course import config                               # local: a cycle
@@ -120,9 +126,29 @@ def walk(base=None):
     """`(parent, kind, slug, root)` for every subject. Reads no file except a
     `LEGACY` id's marker, to tell a husk from a real directory."""
     base = _base(base)
+    tree = tree_base(base)
     out = []
     for parent, kind in DIRS:
-        here = os.path.join(base, parent)
+        here = os.path.join(tree, parent)
+        try:
+            names = sorted(os.listdir(here))
+        except OSError:
+            continue
+        for slug in names:
+            if slug.startswith("."):
+                continue
+            where = os.path.join(here, slug)
+            if os.path.isdir(where) and not _residue(parent, slug, where):
+                out.append((parent, kind, slug, os.path.join(base, parent, slug)))
+    return out
+
+
+def _walk_tree(base):
+    """`walk` over `base` itself (a session's branch worktree included)."""
+    tree = tree_base(base)
+    out = []
+    for parent, kind in DIRS:
+        here = os.path.join(tree, parent)
         try:
             names = sorted(os.listdir(here))
         except OSError:
@@ -134,6 +160,15 @@ def walk(base=None):
             if os.path.isdir(where) and not _residue(parent, slug, where):
                 out.append((parent, kind, slug, where))
     return out
+
+
+def _in_session_tree(base):
+    """Is `base` a session's branch worktree?"""
+    try:
+        from . import sessionbranch                      # local: a cycle
+        return bool(sessionbranch.base_for_path(base))
+    except (ImportError, OSError, ValueError):
+        return False
 
 
 def all(base=None):                                          # noqa: A001
@@ -201,17 +236,90 @@ def canonical_path(path, base=None):
 def find(ident, base=None):
     """One subject by qualified id, slug or root, else None. Matched only
     against `walk()`; `<parent>/<slug>` under any other parent finds nothing.
-    A pre-rename id (`canonical`) finds its renamed subject."""
+    A pre-rename id (`canonical`) finds its renamed subject. A path named
+    inside a session's branch worktree finds its subject there (the same
+    subject, in the tree the session writes in)."""
     if not ident:
         return None
-    ident = canonical(str(ident).strip().rstrip("/"), base)
+    raw = str(ident).strip().rstrip("/")
+    from . import sessionbranch                          # local: a cycle
+    ident = canonical(raw, base)
+
+    def _in_tree(tree, ident_, raw_):
+        """A subject of `tree`'s own subjects (a session worktree included)
+        by id, slug or path, or None."""
+        if not tree or not os.path.isdir(tree):
+            return None
+        for parent, kind in DIRS:
+            here = os.path.join(tree, parent)
+            try:
+                names = sorted(os.listdir(here))
+            except OSError:
+                continue
+            for slug in names:
+                if slug.startswith("."):
+                    continue
+                where = os.path.join(here, slug)
+                if not os.path.isdir(where) or _residue(parent, slug, where):
+                    continue
+                if "%s/%s" % (parent, slug) == ident_ or slug == ident_ \
+                        or paths.same_dir(where, raw_):
+                    return _record(parent, kind, slug, where)
+        return None
+
+    # The session's branch worktree holds the same subjects as its main
+    # checkout (a subject made there is not on main yet): try it first for an
+    # id as well as a path, so a subject the session made resolves there.
+    if base:
+        try:
+            inner = sessionbranch.base_for_path(os.path.realpath(str(base)))
+        except (OSError, ValueError):
+            inner = None
+        if inner:
+            hit = _in_tree(inner, ident, raw)
+            if hit:
+                return hit
+
+    # A path inside a session's branch worktree names its subject in that
+    # worktree; the worktree's own subjects come first, then the main
+    # checkout's. Any other base asks the main checkout's discovery.
+    if "/" in raw or os.sep in raw:
+        full_ = os.path.expanduser(raw)
+        if not os.path.isabs(full_):
+            full_ = os.path.join(tree_base(base), full_)
+        inner = sessionbranch.base_for_path(full_)
+        if inner:
+            hit = _in_tree(inner, ident, raw)
+            if hit:
+                return hit
+            if base and paths.same_dir(tree_base(base), inner):
+                return None
+            return _in_tree(sessionbranch._main_of(inner),
+                            canonical(raw, sessionbranch._main_of(inner)), raw)
     every = walk(base)
     for one in every:
         if "%s/%s" % (one[0], one[2]) == ident.lstrip("/"):
             return _record(*one)
     for one in every:
-        if one[2] == ident or paths.same_dir(one[3], ident):
+        if one[2] == ident or paths.same_dir(one[3], raw):
             return _record(*one)
+    # An absolute path to a subject directory matched above (`paths.same_dir`);
+    # an id that is not exact finds nothing, and a relative id like
+    # `courses/../projects/X` or `vendor/POLL-KIT` never names a subject. The
+    # one other path that names a subject is its root in a session's branch
+    # worktree (a session's own tree).
+    if not os.path.isabs(raw):
+        return None
+    real = os.path.realpath(os.path.expanduser(raw))
+    from . import sessionbranch                          # local: a cycle
+    inner = sessionbranch.base_for_path(real)
+    if inner:
+        parts = real.split(os.sep)
+        if len(parts) >= 3 and parts[-3] in [p for p, _k in DIRS] \
+                and not _residue(parts[-3], parts[-2], real):
+            for parent, kind in DIRS:
+                if parts[-3] == parent:
+                    return _record(parent, kind, parts[-2], real)
     return None
 
 
@@ -231,7 +339,9 @@ def roots(base=None):
 
 def identify(path, base=None):
     """`<parent>/<slug>` for a directory directly under `courses/`, `projects/`
-    or `media/`, whether or not it still exists; else its bare name."""
+    or `media/`, whether or not it still exists; else its bare name. A
+    session's branch worktree holds its own copy of the tree: a path there is
+    named by its own parent family."""
     real = os.path.realpath(path).rstrip(os.sep)
     parent = os.path.dirname(real)
     name = os.path.basename(real)
@@ -239,6 +349,12 @@ def identify(path, base=None):
     if fam in dict(DIRS) and paths.same_dir(os.path.dirname(parent),
                                             _base(base)):
         return "%s/%s" % (fam, name)
+    try:
+        from . import sessionbranch                      # local: a cycle
+        if sessionbranch.base_for_path(real) and fam in dict(DIRS):
+            return "%s/%s" % (fam, name)
+    except (ImportError, OSError, ValueError):
+        pass
     return name
 
 
@@ -251,8 +367,40 @@ def prefix(path, base=None):
 def kind_of(path, base=None):
     """`course`, `project` or `media` for a path inside a subject, else ""."""
     base = _base(base)
+    real = os.path.realpath(path)
+    # A subject in a session's branch worktree is the same kind as on main.
     try:
-        rel = os.path.relpath(os.path.realpath(path), base)
+        from . import sessionbranch                      # local: a cycle
+        inner = sessionbranch.base_for_path(real)
+    except (ImportError, OSError, ValueError):
+        inner = None
+    if inner:
+        # (a session branch worktree: the family is the directory above the slug)
+        parts = real.split(os.sep)
+        if len(parts) >= 3:
+            p2 = parts[-2]
+            p3 = parts[-3]
+            p4 = parts[-4] if len(parts) >= 4 else ''
+            if p4 == 'courses':
+                return 'course'
+            if p4 == 'projects':
+                return 'project'
+            if p4 == 'media':
+                return 'media'
+            if p3 == 'courses':
+                return 'course'
+            if p3 == 'projects':
+                return 'project'
+            if p3 == 'media':
+                return 'media'
+            if p2 == 'courses':
+                return 'course'
+            if p2 == 'projects':
+                return 'project'
+            if p2 == 'media':
+                return 'media'
+    try:
+        rel = os.path.relpath(real, base)
     except ValueError:
         return ""
     parts = rel.replace(os.sep, "/").split("/")
@@ -287,7 +435,7 @@ def create(ident, base=None, medium=None):
     removes the directory, so asking twice is safe.
     """
     from . import gitops                                     # local: light here
-    base = _base(base)
+    base = tree_base(base)
     raw = str(ident or "").strip()
     if not raw:
         raise Refused("name the subject: courses/<name>, projects/<name> or "
@@ -319,7 +467,7 @@ def create(ident, base=None, medium=None):
     if not slug:
         raise Refused("%s: the name has no letter or digit to name a "
                       "directory by" % raw)
-    for one in walk(base):
+    for one in _walk_tree(base):
         if one[2].lower() == slug.lower():
             raise Refused("%s/%s already exists: a slug names one subject"
                           % (one[0], one[2]))
@@ -346,11 +494,30 @@ def create(ident, base=None, medium=None):
     except OSError:
         shutil.rmtree(where, ignore_errors=True)
         raise
-    ok, said = gitops.commit(base, made, "%s: a new %s" % (rel, kind))
+    in_branch = _in_session_tree(base)
+    if in_branch:
+        from . import sessionbranch                  # local: a cycle
+        ok, said = gitops.commit(base, made, "%s: a new %s" % (rel, kind),
+                                 exempt=gitops._WRITER)
+    else:
+        ok, said = gitops.commit(base, made, "%s: a new %s" % (rel, kind))
     if not ok:
-        gitops._git(base, "reset", "-q", "--", *made)
-        shutil.rmtree(where, ignore_errors=True)
-        return None, False, said
+        # Nothing was committed (the commit refused or failed): undo the
+        # directory. A commit that landed is never rolled back here (an
+        # ok False with a commit in the branch is never from `commit`).
+        if "nothing to commit" not in said:
+            gitops._git(base, "reset", "-q", "--", *made)
+            shutil.rmtree(where, ignore_errors=True)
+            return None, False, said
+    else:
+        if not in_branch:
+            # On main: a board push, never past an unpushed commit of the
+            # owner's and no session branch is ever pushed.
+            _pushed, pushed = gitops.push(base, board=True)
+            said = "%s\n%s" % (said, pushed)
+        else:
+            said = "%s\nnot pushed: session branches are host-local and " \
+                "merge at End" % said
     return _record(parts[0], kind, slug, where), True, said
 
 
@@ -428,9 +595,9 @@ def delete(ident, typed, base=None, now=None):
     `(trash path, said)`.
     """
     from . import gitops, sessions                           # local: a cycle
-    base = _base(base)
+    base = tree_base(base)
     raw = str(ident or "").strip()
-    found = deletable(raw, base)
+    found = _deletable_in(raw, base)
     if not found:
         raise Refused("no subject %r: name it as courses/<name>, "
                       "projects/<name> or media/<name>" % raw)
@@ -446,12 +613,35 @@ def delete(ident, typed, base=None, now=None):
     shutil.move(found["root"], dest)
     if not tracked:
         return dest, "moved %s to the trash; nothing of it was tracked" % rel
-    ok, said = gitops.commit(base, [rel], "%s: deleted from the iPad" % rel)
+    in_branch = _in_session_tree(base)
+    if in_branch:
+        from . import sessionbranch                  # local: a cycle
+        ok, said = sessionbranch.save(
+            base, [rel], "%s: deleted from the iPad" % rel)
+    else:
+        ok, said = gitops.commit(base, [rel], "%s: deleted from the iPad" % rel)
     if not ok:
+        # A commit that could not be made: the subject is put back. (A push
+        # after the commit is reported below, never rolled back.)
         gitops._git(base, "reset", "-q", "--", rel)
         shutil.move(dest, found["root"])
         raise Refused("not committed, so not deleted: %s" % said)
+    if not in_branch:
+        _pushed, pushed = gitops.push(base, board=True)
+        said = "%s\n%s" % (said, pushed)
+    else:
+        said = "%s\nnot pushed: session branches are host-local and merge " \
+            "at End" % said
     return dest, said
+
+
+def _deletable_in(raw, base):
+    """`deletable` over `base` itself (a session's branch worktree too)."""
+    found = None
+    for one in _walk_tree(base):
+        if "%s/%s" % (one[0], one[2]) == str(raw or "").strip():
+            found = _record(*one)
+    return found
 
 
 # A material: any file under `<subject>/materials/` (ignored, D1).
@@ -514,8 +704,14 @@ def delete_material(root, name, idents=(), now=None):
     said = "moved %s to the trash%s" % (rel, " with %d ink file%s" % (
         len(ink), "" if len(ink) == 1 else "s") if ink else "")
     if tracked:
-        ok, out = gitops.commit(top, [os.path.relpath(full, top)],
-                                "%s: delete %s" % (prefix(root, top), rel))
+        if _in_session_tree(top):
+            from . import sessionbranch                  # local: a cycle
+            ok, out = sessionbranch.save(
+                top, [os.path.relpath(full, top)],
+                "%s: delete %s" % (prefix(root, top), rel))
+        else:
+            ok, out = gitops.commit(top, [os.path.relpath(full, top)],
+                                    "%s: delete %s" % (prefix(root, top), rel))
         said += "\n" + out
         if not ok:
             raise Refused(said)

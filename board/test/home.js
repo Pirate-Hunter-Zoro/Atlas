@@ -631,7 +631,7 @@ async function stubbed() {
     const html = fs.readFileSync(path.join(WEB, 'home.html'), 'utf8');
     const tags = html.match(/<script src="\/static\/[^"]+"[^>]*>/g) || [];
     check('every script the page loads records itself when it does not arrive',
-          tags.length === 5 && tags.every((t) => /onerror="\(window\.bootMissed/.test(t)));
+          tags.length === 6 && tags.every((t) => /onerror="\(window\.bootMissed/.test(t)));
     check('and the check comes after them all',
           html.lastIndexOf('<script>') > html.indexOf('<script src="/static/home.js"'));
     const fine = load('', { boot: true });
@@ -1352,6 +1352,10 @@ async function real() {
     const d = w.document;
     await until(() => d.querySelectorAll('#course-list .row').length > 0, 8000);
     await until(() => w.__requests.some((r) => r.url === '/notices.json' && r.status), 8000);
+    // The page's last read of the first refresh, the sync health, lands
+    // after the lists paint; wait for it so the check below judges answers,
+    // not requests still in flight.
+    await until(() => w.__requests.every((r) => r.status), 5000);
 
     const asked = () => w.__requests.map((r) => r.url);
     check('/ makes no request to the old switch route or /atlas.json',

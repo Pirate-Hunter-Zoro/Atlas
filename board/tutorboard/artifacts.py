@@ -114,7 +114,18 @@ def subject_root(subject, base=None):
     if subject and os.path.isdir(str(subject)):
         root = os.path.realpath(str(subject))
     else:
-        found = subjects.find(subject, base)
+        found = None
+        tree = base
+        if base:
+            try:
+                from . import sessionbranch              # local: a cycle
+                tree = sessionbranch.chain_root(None, str(base))
+            except (ImportError, OSError, ValueError):
+                tree = base
+        if tree and tree != base:
+            found = subjects.find(subject, tree)
+        if not found:
+            found = subjects.find(subject, base)
         if not found:
             raise ValueError("no subject %r" % (subject,))
         root = os.path.realpath(found["root"])
@@ -235,6 +246,42 @@ def list(root):                                              # noqa: A001
     ones placed in place, in walk order."""
     from .course import library                          # local: library imports this
     root = os.path.realpath(root)
+    # On a session's branch worktree, an artifact placed in place that main
+    # holds and the session wrote its own doc.json for is the session's too
+    # (the same file, in place, on the branch).
+    try:
+        from . import sessionbranch                      # local: a cycle
+        inner = sessionbranch.base_for_path(root)
+    except (OSError, ValueError):
+        inner = None
+    out = _inside(root)
+    if not inner:
+        return out
+    rel = os.path.relpath(root, inner).replace(os.sep, "/")
+    if rel in (".", "") or rel.startswith(".."):
+        return out
+    main_root = os.path.realpath(os.path.join(sessionbranch._main_of(inner),
+                                              *rel.split("/")))
+    if main_root == root or not os.path.isdir(main_root):
+        return out
+    have = set(os.path.realpath(a["dir"]) for a in out)
+    _main_arts = _inside(main_root)
+    for a in _main_arts:
+        if a.get("own"):
+            continue
+        d = os.path.join(root, a["rel"])
+        if os.path.realpath(d) in have or not os.path.isdir(d):
+            continue
+        rec = read(d)
+        if rec and rec.get("source") and rec.get("sessions"):
+            out.append(_entry(root, d, rec))
+    return out
+
+
+def _inside(root):
+    """`list` of the subject at `root` itself: `docs/*/` by name, then the
+    ones placed in place, in walk order."""
+    from .course import library                          # local: library imports this
     out = []
     top = os.path.join(root, DOCS)
     try:
@@ -253,6 +300,11 @@ def list(root):                                              # noqa: A001
     rec = read(top)
     if rec and rec.get("source"):
         out.append(_entry(root, top, rec))
+    # The top level itself: a file placed in place directly in the subject
+    # (materials/, say), whose `doc.json` sits beside it.
+    top_rec = read(root)
+    if top_rec and top_rec.get("source"):
+        out.append(_entry(root, root, top_rec))
     for here, dirs, files in os.walk(root):
         rel = os.path.relpath(here, root)
         depth = 0 if rel == "." else rel.count(os.sep) + 1
@@ -530,6 +582,13 @@ def delete(root, d, idents=None, ink_dirs=None, now=None):
     art = _entry(root, d, rec)
     now = time.time() if now is None else now
     top = _git_top(root)
+    # A session's branch worktree: the commit goes to the branch (never
+    # pushed, hosts-local); the main checkout keeps nothing until End.
+    try:
+        from . import sessionbranch                  # local: a cycle
+        in_branch = bool(sessionbranch.session_branch_at(root))
+    except (OSError, ValueError):
+        in_branch = False
     if art["own"]:
         leaving = [d]
     else:
@@ -565,7 +624,13 @@ def delete(root, d, idents=None, ink_dirs=None, now=None):
     ok = True
     if tracked:
         subject = os.path.relpath(root, top).replace(os.sep, "/")
-        ok, out = gitops.commit(top, tracked, "%s: delete %s" % (subject, art["rel"]))
+        if in_branch:
+            from . import sessionbranch              # local: a cycle
+            ok, out = sessionbranch.save(
+                top, tracked, "%s: delete %s" % (subject, art["rel"]))
+        else:
+            ok, out = gitops.commit(top, tracked,
+                                    "%s: delete %s" % (subject, art["rel"]))
         committed = ok and "committed:" in out
         said.append(out)
     return {"ok": ok, "said": "\n".join(said), "trash": dest, "ink": len(gone),

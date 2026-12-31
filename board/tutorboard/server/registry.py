@@ -49,6 +49,10 @@ class Registry(object):
     def __init__(self, atlas, start=True):
         self.atlas = os.path.abspath(atlas)
         self.entries = {}
+        self.last_warnings = {}
+        self.warnings_of = {}
+        self._warned = set()
+        self.recent_warnings = {}
         self.lock = threading.Lock()
         # False in a test that drives `Hub.tick` itself.
         self.start = start
@@ -63,20 +67,80 @@ class Registry(object):
                 if entry:
                     del self.entries[sid]
                     entry.stop()
+                    self._warned.discard(sid)
+                    self.warnings_of.pop(sid, None)
                 return None
             if entry is None:
+                if not (sessions.get(sid, self.atlas) or {}).get("ended"):
+                    # Opening an open session from the app: main is brought
+                    # up to date first, then its branch worktree is made or
+                    # reused. A refresh that fails says why and the branch is
+                    # still made from local main; nothing stops the session
+                    # from opening.
+                    try:
+                        from .handler import _log          # local: a cycle
+                    except ImportError:
+                        _log = None
+                    try:
+                        said = []
+                        got = sessions.open_session(sid, self.atlas,
+                                                    refresh=True,
+                                                    say=said.append)
+                        reasons = []
+                        if isinstance(got, dict):
+                            reasons = list(got.get("warnings") or [])
+                        spoke = set(said)
+                        for line in reasons:
+                            if line and line not in spoke:
+                                said.append(line)
+                                spoke.add(line)
+                        if _log is not None:
+                            for line in said:
+                                if line:
+                                    _log("session %s: %s" % (sid, line))
+                        # Surface the warnings to the app too: the session
+                        # still opens on local main, and its reply names why
+                        # the refresh or the branch failed.
+                        import time as _time
+                        said = [x for x in said if x
+                                and "not a git repository" not in x]
+                        if said:
+                            self._note_warning(sid, said)
+                    except (OSError, ValueError) as exc:
+                        why = str(exc)
+                        if "not a git repository" not in why:
+                            # A fixture directory that is not a checkout: no
+                            # refresh failed, so there is no warning to paint.
+                            self._note_warning(sid, [why])
                 entry = self._make(sid, where)
                 self.entries[sid] = entry
             else:
+                # A bound session's Repo roots at its subject in its branch
+                # worktree when it has one; an unbound one at the worktree
+                # root, as before. Either way the same Repo.root comparison
+                # rebuilds it after a bind, a branch made, or End's cleanup.
                 root = course_repo.stored_root(where)
-                if root != entry.repo.root:
+                if os.path.realpath(root) != os.path.realpath(entry.repo.root):
                     repo = course_repo.Repo(root, session=where)
+                    _unify_ink(repo)
                     entry.repo = repo
                     entry.hub.repo = repo
                     entry.worker.repo = repo
                     entry.worker.dirty.set()
             entry.touched = time.monotonic()
             return entry
+
+    def _note_warning(self, sid, said):
+        """Keep what opening session `sid` warned about: one request's reply
+        carries it (`handler._scope` reads `warnings_of` and pops `last_warnings`
+        on the request that made the entry), never a later page twice."""
+        said = [str(x) for x in said if x]
+        if not said:
+            return
+        self.last_warnings[sid] = said
+        if sid not in self._warned:
+            self._warned.add(sid)
+            self.warnings_of[sid] = said
 
     def _make(self, sid, where):
         from ..runner import service as runner
@@ -87,6 +151,7 @@ class Registry(object):
             except Exception:                                # noqa: BLE001
                 pass
         repo = course_repo.Repo(course_repo.stored_root(where), session=where)
+        _unify_ink(repo)
         worker = TikzWorker(repo)
         hub = Hub(repo, worker)
         if self.start:
@@ -134,9 +199,33 @@ class Registry(object):
 
     def subject(self, ident):
         """A sessionless Repo over the subject `ident` names, or None when it
-        names none. An ask from it reaches a session through `runner_route`."""
+        names none. An ask from it reaches a session through `runner_route`.
+
+        A session's filed material (a canvas page, an upload) lives on the
+        session's branch worktree until End; when main lacks it and one open
+        session has it on its branch, this reads that branch's copy."""
         found = subjects.find(ident, self.atlas) if ident else None
-        return self.sessionless(found["root"]) if found else None
+        if not found:
+            return None
+        root = found["root"]
+        from .. import sessionbranch                       # local: a cycle
+        if sessionbranch.base_for_path(root):
+            return self.sessionless(root)
+        # A session's filed material (a canvas page, an upload, its ink) lives
+        # on its session branch worktree until End; the main checkout lacks it
+        # while it is open. Read the branch's copy whenever its owner session
+        # is open, so a page opened from anywhere sees what the session filed.
+        rel = os.path.relpath(root, self.atlas)
+        for rec in sessions.all(self.atlas):
+            if rec.get("ended") or rec.get("subject") != found["id"]:
+                continue
+            ws = sessionbranch.workspace(rec["id"], self.atlas)
+            if not ws:
+                continue
+            branch_sub = os.path.join(ws["root"], rel)
+            if os.path.isdir(branch_sub):
+                return self.sessionless(branch_sub)
+        return self.sessionless(root)
 
     def atlas_repo(self):
         """A sessionless Repo over the Atlas root, for the cross-subject routes."""
@@ -155,6 +244,29 @@ def sessionless(root, atlas):
     repo.tikz = os.path.join(sessions.store(atlas), ".tikz")
     repo.atlas = os.path.abspath(atlas)
     return repo
+
+
+def _unify_ink(repo):
+    """A session's Repo reads document ink from its own branch worktree's
+    subject `.ink/` and from the subject's `.ink/` in the main checkout when
+    those are different: a page opened from the start screen, the library or
+    another surface finds the session's ink and the main checkout's alike,
+    under one document id. Only that Repo's answer changes (an attribute
+    `ink_dirs` on it; every other Repo, and `ink_dir`, stays as it was)."""
+    try:
+        base = getattr(repo, "atlas", None)
+        if not base or not getattr(repo, "subject", None):
+            return
+        main_sub = os.path.join(base, *str(repo.subject).split("/"))
+        if os.path.realpath(main_sub) == os.path.realpath(repo.root):
+            return
+        own = course_repo.ink_dirs(repo)
+        extra = os.path.join(os.path.realpath(main_sub), sessions.INK)
+        if os.path.realpath(extra) in [os.path.realpath(x) for x in own]:
+            return
+        repo.ink_dirs = lambda: own + [extra]
+    except (OSError, ValueError, ImportError):
+        pass
 
 
 def is_sessionless(repo):
@@ -183,11 +295,22 @@ def newest_open(atlas, subject):
 
 
 def open_bound(atlas, subject, title):
-    """A new session bound to `subject`; its id."""
-    rec = sessions.new(title, base=atlas)
+    """A new session bound to `subject`; its id. `sessions.new` made the
+    session's branch worktree; the saved Repo is re-rooted on that worktree's
+    subject. The warnings `sessions.new` spoke (the refresh failed, or the
+    branch was not made: the session opens on local main anyway) are kept on
+    `open_bound.last_warnings` and said through the log, so a caller can
+    surface them."""
+    said = []
+    rec = sessions.new(title, base=atlas, say=said.append)
+    open_bound.last_warnings = [x for x in said if x]
     where = sessions.path(rec["id"], atlas)
-    course_repo.Repo(atlas, session=where, create=False).set_state(subject=subject)
+    course_repo.Repo(course_repo.stored_root(where), session=where,
+                     create=False).set_state(subject=subject)
     return rec["id"]
+
+
+open_bound.last_warnings = []
 
 
 # ---------------------------------------------------------------------------
@@ -210,9 +333,16 @@ def runner_route(subject, line, base=None, ask="", turn=False, before=None, wake
     if not found:
         raise LookupError("no subject %r" % (subject,))
     sid = newest_open(base, found["id"])
+    warning = []
     if not sid:
         title = "%s: %s" % (found["name"], (ask or "an ask").strip()[:80])
         sid = open_bound(base, found["id"], title)
+        warning = [str(x) for x in getattr(open_bound, "last_warnings", [])
+                   if x]
+        if warning:
+            import sys as _sys
+            for line in warning:
+                _sys.stderr.write("session %s: %s\n" % (sid, line))
     repo = sessions.repo(sid, base)
     rec = dict(line) if isinstance(line, dict) else {"text": str(line or "")}
     tid = rec.get("id") or turns.next_turn_id(repo)
@@ -235,4 +365,7 @@ def runner_route(subject, line, base=None, ask="", turn=False, before=None, wake
         fh.write(json.dumps(record) + "\n")
     if wake:
         runner.wake(repo)
-    return {"session": sid, "repo": repo, "id": tid, "record": record}
+    out = {"session": sid, "repo": repo, "id": tid, "record": record}
+    if warning:
+        out["warning"] = "; ".join(warning)[:400]
+    return out

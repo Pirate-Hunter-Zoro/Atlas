@@ -655,7 +655,11 @@ def status(repo):
         found = list(documents(root))
     except Exception:                                        # noqa: BLE001
         found = []
-    found_subject = subjects.find(root, base) if root else None
+    found_subject = None
+    if root:
+        # A session's branch worktree root names its subject there; find the
+        # subject in the tree the Repo reads.
+        found_subject = subjects.find(root, base) or subjects.find(root)
     subject = (found_subject or {}).get("id") or ""
     try:
         current = _current_writeup(repo, subject)

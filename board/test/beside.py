@@ -31,6 +31,12 @@ from tutorboard.lesson import git as lesson_git              # noqa: E402
 
 from tutorboard import gitops  # noqa: E402
 
+# The suite's throwaway repositories are made with an empty body for the
+# session worktrees (a save in one remembers its worktree path there), never
+# this machine's real state directory.
+if not os.environ.get("BOARD_STATE_DIR"):
+    os.environ["BOARD_STATE_DIR"] = tempfile.mkdtemp(prefix="beside-state-")
+
 fails = []
 
 

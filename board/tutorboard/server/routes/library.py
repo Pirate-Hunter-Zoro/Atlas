@@ -149,16 +149,53 @@ def delete_doc(repo, subject, ident):
     return dict(got, id=doc["id"], title=doc["title"]), (200 if got["ok"] else 500)
 
 
+def _subject_in_tree(tree, subject):
+    """The subject record `subject` names in the tree `tree` (a session's
+    branch worktree included), or None."""
+    if not tree or not os.path.isdir(tree):
+        return None
+    parent, _, slug = str(subject or "").partition("/")
+    if parent in dict(subjects.DIRS) and slug and "/" not in slug \
+            and not slug.startswith(".") and slug not in (".", ".."):
+        where = os.path.join(tree, parent, slug)
+        if os.path.isdir(where) and not subjects._residue(parent, slug, where):
+            return {"id": "%s/%s" % (parent, slug), "root": where,
+                    "kind": dict(subjects.DIRS).get(parent) or "",
+                    "slug": slug}
+    return None
+
+
 def delete_material(repo, subject, name):
     """`POST /material/delete`: `(payload, status)`. A subject id and a name
     `subjects.materials` listed. File and ink go to the trash; an ignored
-    file makes no commit.
+    file makes no commit. For a session (stored Repo), the subject is the one
+    in the session's own tree (its branch worktree while it is open), so a
+    material the session filed is deleted there and a tracked delete commits
+    on the session's branch, never on main.
     """
-    served = subjects.find(repo.root, registry.base_of(repo))
+    tree = repo.root
+    if getattr(repo, "stored", False) and getattr(repo, "atlas", None):
+        sid = os.path.basename(os.path.abspath(repo.live))
+        try:
+            from ... import sessionbranch              # local: a cycle
+            tree = sessionbranch.chain_root(sid, repo.atlas)
+        except sessionbranch.Refused:
+            # A session whose branch worktree cannot be made (no git repo)
+            # deletes nothing, quietly with 404 when the subject is unknown:
+            # never falling back to the main checkout for a session delete.
+            return {"ok": False, "error": "no such subject"}, 404
+        except (ImportError, OSError, ValueError):
+            tree = repo.root
+        tree = tree or repo.root
+    main_base = registry.base_of(repo)
+    served = _subject_in_tree(tree, getattr(repo, "subject", None))
     if not subject or (served and subject == served["id"]):
         found = served
     elif SUBJECT_ID.match(subject):
-        found = subjects.find(subject, registry.base_of(repo))
+        # The subject in the session's own tree (its branch worktree's copy
+        # is where the session filed its material), else main's.
+        found = _subject_in_tree(tree, subject) \
+            or subjects.find(subject, main_base)
         if found and found["id"] != subject:
             found = None
     else:

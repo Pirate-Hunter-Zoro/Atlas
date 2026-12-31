@@ -115,10 +115,31 @@ def engine_for(path):
 
 def tex_env_for(source):
     """TeX on PATH, and TEXINPUTS holding the subject's `latex/` (where
-    `coursemacros.sty` lives) and the board's `tex/`, the subject first."""
-    extra = [os.path.join(subject_of(source), "latex"),
-             os.path.join(paths.TOOL, "tex")]
-    return tex.tex_env([d for d in extra if os.path.isdir(d)])
+    `coursemacros.sty` lives) and the board's `tex/`, the subject first. A
+    subject compiled from a session's branch worktree also sees the main
+    checkout's `latex/`: the owner's shared macros live there, beside the
+    subject they start from."""
+    folders = [os.path.join(subject_of(source), "latex")]
+    try:
+        from . import sessionbranch                        # local: light here
+        inner = sessionbranch.base_for_path(subject_of(source))
+        if inner:
+            main_root = sessionbranch.main_root(inner)
+            if main_root and main_root != inner:
+                rel = os.path.relpath(os.path.realpath(subject_of(source)),
+                                      os.path.realpath(inner))
+                if not rel.startswith(".."):
+                    folders.append(os.path.join(main_root, rel, "latex"))
+    except (OSError, ValueError):
+        pass
+    folders.append(os.path.join(paths.TOOL, "tex"))
+    seen, extra = set(), []
+    for d in folders:
+        real = os.path.realpath(d)
+        if real not in seen and os.path.isdir(d):
+            seen.add(real)
+            extra.append(d)
+    return tex.tex_env(extra)
 
 
 def _tex_errors(log_text):

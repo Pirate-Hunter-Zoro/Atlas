@@ -15,7 +15,7 @@ import time
 import urllib.parse
 from http.server import BaseHTTPRequestHandler
 
-from .. import blueprint as blueprint_store, media, paths, sessions, subjects, sync
+from .. import blueprint as blueprint_store, media, paths, sessionbranch, sessions, subjects, sync
 from ..course import paper
 from .. import stamp as code_stamp
 from . import routes
@@ -136,6 +136,32 @@ def _log(line):
         pass
 
 
+_WARN_TAG = b'<script src="/static/sbwarn.js" data-warning="%s"></script>'
+
+
+def _attr(said):
+    return (str(said).replace("&", "&amp;").replace('"', "&quot;")
+            .replace("<", "&lt;").replace(">", "&gt;"))
+
+
+def with_warning(html_bytes, warning):
+    """The HTML page `html_bytes` with the opening `warning` carried in one
+    script tag (`<script src="/static/sbwarn.js" data-warning="...">`):
+    `sbwarn.js` reads it once from its own element and shows it on the page,
+    because an HTML reply has no JSON to put a `warning` field in. The
+    warning is attribute-escaped (`&`, `"`, `<`, `>`), so no text in it can
+    become markup or script."""
+    said = _attr(str(warning or "")[:400])
+    tag = ('<script src="/static/sbwarn.js" data-warning="%s"></script>'
+           % said).encode("utf-8")
+    lower = html_bytes[-8192:].lower()
+    pos = lower.rfind(b"</body>")
+    if pos < 0:
+        return html_bytes + tag
+    idx = len(html_bytes) - 8192 + pos if len(html_bytes) > 8192 else pos
+    return html_bytes[:idx] + tag + b"\n" + html_bytes[idx:]
+
+
 class _Idle(object):
     """The hub of an unprefixed request, which has no session: a dirty mark
     with nobody to tell."""
@@ -192,6 +218,11 @@ class Handler(BaseHTTPRequestHandler):
 
     def log_message(self, fmt, *args):
         pass
+
+    def handle_one_request(self):
+        # One HTTP request: no warning of one request may leak into the next
+        # on a kept-alive connection.
+        BaseHTTPRequestHandler.handle_one_request(self)
 
     # A narrow request log: every failure, but not the poll or the stream,
     # which would bury the one line anybody wants.
@@ -276,7 +307,11 @@ class Handler(BaseHTTPRequestHandler):
         if nosniff:
             self.send_header("X-Content-Type-Options", "nosniff")
         if extra:
-            self.send_header(extra[0], extra[1])
+            for name, val in (extra if isinstance(extra, (list, tuple))
+                              and extra and isinstance(extra[0],
+                                                       (list, tuple))
+                              else [extra]):
+                self.send_header(name, val)
         if cache:
             self.send_header("Cache-Control", "public, max-age=86400")
         else:
@@ -291,6 +326,13 @@ class Handler(BaseHTTPRequestHandler):
             pass
 
     def send_json(self, obj, status=200):
+        warn = getattr(self, "_session_warning", None)
+        if isinstance(obj, dict) and obj.get("ok") and not obj.get("warning") \
+                and warn:
+            # A warning rides one `ok` reply and is cleared: the opening page
+            # (or a session open) shows it once, never on every later reply.
+            obj = dict(obj, warning="; ".join(str(x) for x in warn)[:400])
+            self._session_warning = None
         self.send_bytes(json.dumps(obj).encode("utf-8"), "application/json", status=status)
 
     # Inline-safe types for uploads; anything else downloads, since uploaded
@@ -299,7 +341,10 @@ class Handler(BaseHTTPRequestHandler):
 
     def send_file(self, path, cache=False, untrusted=False, download=None):
         """`download` is a filename: save this rather than show it, so an iPad
-        gets the share sheet instead of an inline preview."""
+        gets the share sheet instead of an inline preview. A page (HTML) that
+        opens a session carries the opening warning, if any, in its
+        `X-Board-Warning` header (`sbwarn.js` shows it once): an HTML reply
+        cannot put a `warning` field in its JSON."""
         if not os.path.isfile(path):
             self.send_bytes(b"not found", "text/plain", status=404)
             return
@@ -314,6 +359,13 @@ class Handler(BaseHTTPRequestHandler):
             ctype = "application/octet-stream"
             extra = ("Content-Disposition",
                      'attachment; filename="%s"' % os.path.basename(path))
+        warn = getattr(self, "_session_warning", None)
+        if warn and ctype == "text/html" and not download and not untrusted:
+            self._session_warning = None
+            self._board_warning = "; ".join(str(x) for x in warn)[:400]
+            extra = list(extra or []) + [
+                ("X-Board-Warning", urllib.parse.quote(self._board_warning,
+                                                       safe=""))]
         gzip_key = None
         st = os.stat(path)
         if not untrusted and not download:
@@ -321,7 +373,13 @@ class Handler(BaseHTTPRequestHandler):
         if st.st_size > self.STREAM_OVER and gzip_key is None:
             return self.stream_file(path, st.st_size, ctype, cache, untrusted, extra)
         with open(path, "rb") as fh:
-            self.send_bytes(fh.read(), ctype, cache=cache, nosniff=untrusted, extra=extra,
+            data = fh.read()
+            if getattr(self, "_board_warning", None) and \
+                    ctype.split(";")[0].strip().lower() == "text/html":
+                data = with_warning(data, self._board_warning)
+                self._board_warning = None
+                gzip_key = None
+            self.send_bytes(data, ctype, cache=cache, nosniff=untrusted, extra=extra,
                             gzip_key=gzip_key)
 
     # A file bigger than this (an upload, a material) goes out a chunk at a
@@ -335,7 +393,11 @@ class Handler(BaseHTTPRequestHandler):
         if nosniff:
             self.send_header("X-Content-Type-Options", "nosniff")
         if extra:
-            self.send_header(extra[0], extra[1])
+            for name, val in (extra if isinstance(extra, (list, tuple))
+                              and extra and isinstance(extra[0],
+                                                       (list, tuple))
+                              else [extra]):
+                self.send_header(name, val)
         self.send_header("Cache-Control", "public, max-age=86400" if cache
                          else "no-store")
         self.end_headers()
@@ -381,19 +443,43 @@ class Handler(BaseHTTPRequestHandler):
         if registry is None:
             self.repo = self.server.repo
             self.hub = self.server.hub
+            self.sid = ""
             return path, query
         m = SESSION_PREFIX.match(path)
         if not m:
             self.repo = self.hub = None
+            self.sid = ""
             return path, query
+        was_open = m.group(1) in getattr(registry, "entries", {})
         entry = registry.get(m.group(1))
         if entry is None:
             self.send_json({"ok": False, "error": "no such session"}, status=404)
             return None
         self.repo, self.hub = entry.repo, entry.hub
+        self.sid = m.group(1)
+        try:
+            # Warnings `open_session` spoke (main not refreshed, branch not
+            # made) are surfaced once in the reply to the page that opened
+            # the session (home.js says them), and kept for any later page.
+            # Read on the very request that made the entry, so no other request
+            # between can swallow or lose them; `get` also reports the entry it
+            # made in `registry.warnings_of`.
+            reg = self.server.registry
+            if reg is not None:
+                fresh = getattr(reg, "warnings_of", {}).pop(self.sid, None)
+                if fresh is None and not was_open:
+                    fresh = getattr(reg, "last_warnings", {}).pop(self.sid, None)
+                if fresh:
+                    self._session_warning = list(fresh)
+        except (AttributeError, KeyError):
+            pass
         return m.group(2) or "/", query
 
     def do_GET(self):
+        # A warning rides only the reply of the request that opened the
+        # session, never a later request on the same kept-alive connection.
+        self._session_warning = None
+        self._board_warning = None
         scoped = self._scope()
         if scoped is None:
             return None
@@ -493,11 +579,44 @@ class Handler(BaseHTTPRequestHandler):
         return self.post_routes(repo, path)
 
     def post_routes(self, repo, path):
+        # A subject made from a session page: `POST /s/<id>/subjects/new` is
+        # the session's own (made in its branch worktree, never on main). The
+        # session page's picker posts the unprefixed path too, which has no
+        # session and would commit on main, so this stays scoped only.
+        if path == "/subjects/new":
+            registry = getattr(self.server, "registry", None)
+            if registry is not None:
+                # A subject made from a session's page: `/s/<id>/subjects/new`
+                # (the route's session, set by `_scope`), or the bare path
+                # posted from the session page (`_referer_session` reads the
+                # session id from the Referer URL only, never the body). The
+                # subject is made in the session's branch worktree and
+                # committed there, never on main; a post from nowhere is a
+                # main checkout subject.
+                sid = self._post_session()
+                if sid is None:
+                    sid = self._referer_session()
+                try:
+                    body = self.read_body()
+                except OSError:
+                    body = b""
+                return self.new_subject(registry, scoped=True, referer=True,
+                                        body=body, sid=sid)
         for mod in (routes.saving, routes.library, routes.lesson, routes.writing,
                     routes.textbook, routes.machines, routes.speaking,
                     routes.story, blueprint_api):
             answered = mod.post(self, repo, path)
             if answered is not routes.NOT_MINE:
+                # A filing (`POST /file`) puts files in the session's branch
+                # worktree (its subject there): the board's Repo follows the
+                # same tree, so the next build shows them and their ink.
+                if path == "/file" and getattr(repo, "stored", False):
+                    registry = getattr(self.server, "registry", None)
+                    if registry is not None:
+                        try:
+                            registry.get(os.path.basename(repo.live))
+                        except (OSError, ValueError):
+                            pass
                 return answered
         # The body is unread; this connection carries nothing more.
         self.close_connection = True
@@ -536,6 +655,11 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_file(target, cache=True)
         if how == "health":
             out = {"ok": True, "atlas": registry.atlas, "serving": registry.loaded()}
+            from .. import sessionbranch
+            # Every session whose last End failed (its merge, a conflict it
+            # could not resolve safely, or the push): the branch is kept and
+            # the next End retries.
+            out["session_failures"] = sessionbranch.health_lines(registry.atlas)
             from ..runner import service as runner
             if runner.RUNNER is not None:
                 out["turns"] = runner.RUNNER.state()
@@ -579,7 +703,13 @@ class Handler(BaseHTTPRequestHandler):
                 "scratch": subjects.scratch(registry.atlas),
                 "subjects": listed})
         if how == "subject-new":
-            return self.new_subject(registry)
+            sid = self._referer_session()
+            try:
+                body = self.read_body()
+            except OSError:
+                body = b""
+            return self.new_subject(registry, scoped=True, referer=True,
+                                    body=body, sid=sid)
         if how == "subject-delete-check":
             return self.delete_check(registry, query)
         if how == "subject-delete":
@@ -628,14 +758,21 @@ class Handler(BaseHTTPRequestHandler):
             payload = {}
         title = payload.get("title")
         title = str(title).strip()[:200] if title else None
+        said = []
         try:
             rec = sessions.new(title, base=registry.atlas,
-                               view=payload.get("view") or "board")
+                               view=payload.get("view") or "board",
+                               say=said.append)
         except sessions.Refused as exc:
             return self.send_json({"ok": False, "error": str(exc)}, status=400)
         self.note("session %s opened" % rec["id"])
-        return self.send_json({"ok": True, "id": rec["id"], "session": rec,
-                               "url": sessions.url(rec, registry.atlas)})
+        out = {"ok": True, "id": rec["id"], "session": rec,
+               "url": sessions.url(rec, registry.atlas)}
+        if said:
+            # Main was not brought up to date first; the branch was still
+            # made from local main.
+            out["warning"] = "; ".join(s for s in said if s)[:400]
+        return self.send_json(out)
 
     @staticmethod
     def session_listing(registry):
@@ -678,12 +815,24 @@ class Handler(BaseHTTPRequestHandler):
             out.append(one)
         return {"ok": True, "sessions": out}
 
-    def new_subject(self, registry):
+    def new_subject(self, registry, scoped=False, referer=False, body=None,
+                    sid=None):
         """POST /subjects/new {kind: course|project|media, name, medium?}: make
         the subject and commit it (`subjects.create`); a refusal is 400 in
-        `subjects.create`'s own words. A media subject needs a valid medium."""
+        `subjects.create`'s own words. A media subject needs a valid medium.
+
+        Asked under a session (`/s/<id>/subjects/new`, or a bare-path post
+        whose Referer names the session page): the subject is made in the
+        session's branch worktree and committed there, never on main. The
+        session comes only from the route or the Referer header, never the
+        body."""
+        if sid is None:
+            sid = self._post_session()
+        if sid is None:
+            sid = self._referer_session()
         try:
-            body = self.read_body()
+            if body is None:
+                body = self.read_body()
             payload = json.loads(body.decode("utf-8")) if body.strip() else {}
         except (ValueError, UnicodeDecodeError):
             return self.send_json({"ok": False, "error": "bad json"}, status=400)
@@ -707,9 +856,20 @@ class Handler(BaseHTTPRequestHandler):
                     "ok": False,
                     "error": "a media subject needs a medium from: %s"
                              % ", ".join(subjects.MEDIA_MEDIUMS)}, status=400)
+        base = registry.atlas
+        if sid is not None:
+            try:
+                ws = sessionbranch.ensure(sid, registry.atlas, strict=True)
+            except sessionbranch.Refused as exc:
+                return self.send_json({"ok": False, "error": str(exc)},
+                                      status=500)
+            if not ws:
+                return self.send_json({"ok": False, "error": "session %s has "
+                                       "no branch worktree" % sid}, status=500)
+            base = ws["root"]
         try:
             made, ok, said = subjects.create("%s/%s" % (parent, name),
-                                             base=registry.atlas,
+                                             base=base,
                                              medium=medium if kind == "media" else None)
         except subjects.Refused as exc:
             return self.send_json({"ok": False, "error": str(exc)}, status=400)
@@ -721,7 +881,10 @@ class Handler(BaseHTTPRequestHandler):
         out = {k: made[k] for k in ("id", "kind", "slug", "name")}
         if made.get("kind") == "media":
             out["medium"] = made.get("medium") or medium or ""
-        return self.send_json({"ok": True, "said": said, "subject": out})
+        reply = {"ok": True, "said": said, "subject": out}
+        if "the push did not happen" in (said or ""):
+            reply["warning"] = said
+        return self.send_json(reply)
 
     def _payload(self):
         """The JSON object of a small POST body, or None after a 400."""
@@ -750,19 +913,68 @@ class Handler(BaseHTTPRequestHandler):
         out.update(said)
         return self.send_json(out)
 
+    def _post_session(self):
+        """The session id a POST was made under (`/s/<id>/`), or None for the
+        unprefixed board. Read from the handler's route (`self.sid`, set by
+        `_scope`), never from the request body."""
+        return getattr(self, "sid", None) or None
+
+    def _referer_session(self):
+        """The session whose page made this POST: the route's own session
+        (`/s/<id>/...`, set by `_scope`), and the session id in the Referer's
+        `/s/<id>/...` path (the board page posts from its bare routes, with
+        its session URL as Referer), when either names an existing session;
+        else None. Only the route path and the Referer are read, never a
+        title or anything in the body."""
+        registry = getattr(self.server, "registry", None)
+        if registry is None:
+            return None
+        cands = []
+        sid = self._post_session()
+        if sid:
+            cands.append(sid)
+        try:
+            ref = self.headers.get("Referer") or ""
+        except AttributeError:
+            ref = ""
+        try:
+            path = urllib.parse.urlparse(ref).path
+        except ValueError:
+            path = ""
+        m = SESSION_PREFIX.match(path)
+        if m:
+            cands.append(m.group(1))
+        for cand in cands:
+            if sessions.ID_RE.match(cand) and sessions.path(cand, registry.atlas):
+                return cand
+        return None
+
     def delete_subject(self, registry):
         """POST /subject/delete {subject, typed}: `subjects.delete`. 400 for a
         subject that is none or a typed name that is not its slug; 409, with
         every reason, for an open session or a coding session on it. The
         reply names the trash directory it went to. The commit is local, as
-        End's is."""
+        End's is. Asked under a session (`/s/<id>/subject/delete`): the delete
+        commits on the session's branch, never on main."""
         payload = self._payload()
         if payload is None:
             return None
         ident = str(payload.get("subject") or "").strip()
+        base = registry.atlas
+        sid = self._post_session()
+        if sid is not None:
+            try:
+                ws = sessionbranch.ensure(sid, registry.atlas, strict=True)
+            except sessionbranch.Refused as exc:
+                return self.send_json({"ok": False, "error": str(exc)},
+                                      status=500)
+            if ws:
+                base = ws["root"]
         try:
+            # The subject must be found in the tree the delete commits to:
+            # a session branch's subject commits there, not on main.
             where, said = subjects.delete(ident, payload.get("typed"),
-                                           base=registry.atlas)
+                                          base=base)
         except subjects.Busy as exc:
             return self.send_json({"ok": False, "error": str(exc)}, status=409)
         except subjects.Refused as exc:

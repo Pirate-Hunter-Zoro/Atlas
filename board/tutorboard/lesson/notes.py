@@ -71,7 +71,18 @@ def ink_records(repo):
     from the subject's `.ink/` when the session is bound."""
     from ..course import repo as course_repo        # local: light
     out = []
-    for where, name in course_repo.ink_records(repo):
+    dirs = getattr(repo, "ink_dirs", None)
+    if dirs is not None:
+        records = []
+        for where in dirs():
+            try:
+                names = sorted(os.listdir(where))
+            except OSError:
+                continue
+            records += [(where, n) for n in names if n.endswith(".json")]
+    else:
+        records = course_repo.ink_records(repo)
+    for where, name in records:
         try:
             with open(os.path.join(where, name), "r", encoding="utf-8") as fh:
                 rec = json.load(fh)
@@ -79,7 +90,7 @@ def ink_records(repo):
             continue
         if not isinstance(rec, dict) or not rec.get("card"):
             continue
-        if course_repo.ink_dir(repo, rec["card"]) != where:
+        if dirs is None and course_repo.ink_dir(repo, rec["card"]) != where:
             continue
         out.append(rec)
     return out

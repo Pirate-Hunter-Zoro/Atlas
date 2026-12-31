@@ -57,7 +57,7 @@ import subprocess
 import tempfile
 import time
 
-from . import gitops, paths, subjects
+from . import gitops, paths, sessionbranch, subjects
 
 POLL = 2.0
 QUIET = 10.0
@@ -193,14 +193,33 @@ def tip_of(top, sid, local):
 # Mac-local mode: the board's own checkout
 # ---------------------------------------------------------------------------
 def _stored(top, sid):
+    # A session's store lives in the main checkout always; a branch worktree
+    # never holds it.
+    try:
+        top = sessionbranch._main_of(top) or top
+    except (OSError, ValueError):
+        pass
     return os.path.isfile(os.path.join(top, SESSIONS, sid, "session.json"))
 
 
 def mode(top, sid):
     """`(local, refusal)` for session `sid` in checkout `top`. `local` when
-    `<top>/sessions/<sid>/session.json` exists: the board's own checkout.
-    Refused there: a linked worktree of it (the session is that checkout's)
-    and a branch other than main (`--end` commits on main)."""
+    `top` is the board's own checkout (or session `sid`'s branch worktree
+    there), which holds session `sid`: code/<sid> stays local. Refused: a
+    linked worktree of it that is not `session/<sid>` (the session codes in
+    its own branch worktree or in the main checkout), and a branch other than
+    main or `session/<sid>` (the commit goes to that branch)."""
+    ws = sessionbranch.session_branch_at(top)
+    if ws:
+        ws_sid, _branch = ws
+        main = sessionbranch._main_of(top)
+        if _stored(main, sid):
+            if ws_sid != sid:
+                return True, ("this is the branch worktree of session %s, "
+                              "not %s: code session %s in its own worktree or "
+                              "in %s" % (ws_sid, sid, sid, main))
+            return True, ""
+        return False, ""
     code, out = _git(top, "rev-parse", "--git-dir", "--git-common-dir",
                      timeout=10)
     dirs = [os.path.realpath(os.path.join(top, l))
@@ -220,6 +239,38 @@ def mode(top, sid):
                       "board codes on main" % (branch if code == 0
                                                else "a detached HEAD"))
     return True, ""
+
+
+def _store_top(top, sid):
+    """The main checkout root `top` belongs to (the session's store lives
+    there, never inside a session's branch worktree): `top` itself when it
+    is not a session worktree."""
+    try:
+        if sessionbranch.is_workspace_top(top):
+            main = sessionbranch._main_of(top)
+            if main:
+                return main
+    except (OSError, ValueError):
+        pass
+    return top
+
+
+def _ops_top(top, sid):
+    """Where a coding session for board session `sid` works: its branch
+    worktree when it has one and the session is open (a session ended before
+    it codeds works on main, as before, its branch not made for it), else
+    `top` (the main checkout)."""
+    if not sessionbranch.is_workspace_top(top):
+        from . import sessions                       # local: a cycle
+        if not sessions.ID_RE.match(str(sid or "")):
+            return top
+        ws = sessionbranch.workspace(sid, top)
+        if ws:
+            rec = sessions.get(sid, _store_top(top, sid)) or {}
+            if rec.get("ended"):
+                return top
+            return ws["root"]
+    return top
 
 
 # A running turn's heartbeat rewrites agent.json every 30 s (`runner/loop.py`).
@@ -310,7 +361,9 @@ def _same(a, b):
 
 def read(sid, top=None):
     """The registration of session `sid` on this machine, or None. With
-    `top`, only one made for that checkout."""
+    `top`, only one made for that checkout (or for the session's branch
+    worktree of it: the registration keeps the main root, the work lives in
+    the worktree)."""
     if not SESSION_RE.match(str(sid or "")):
         return None
     try:
@@ -321,7 +374,8 @@ def read(sid, top=None):
     if not isinstance(rec, dict) or not isinstance(rec.get("paths"), list):
         return None
     if top and rec.get("root") and not _same(rec["root"], top):
-        return None
+        if not _same(_ops_top(rec["root"], rec.get("session") or sid), top):
+            return None
     return rec
 
 
@@ -392,9 +446,11 @@ def resolve(top, words, cwd=None, others=None):
     if not words:
         return [], "", ["no paths: name what you will write, "
                         "`board code <session> <path>...`"]
+    cwd_in = bool(cwd) and (os.path.realpath(cwd) == real
+                            or os.path.realpath(cwd).startswith(real + os.sep))
     for w in words:
         cand = None
-        for base in ([cwd] if cwd else []) + [top]:
+        for base in ([cwd] if cwd_in else []) + [top]:
             full = os.path.realpath(os.path.join(base, w))
             if os.path.lexists(full):
                 cand = full
@@ -481,6 +537,25 @@ def start(top, sid, words, cwd=None, now=None):
            "started": round(float(now or time.time()), 3)}
     if local:
         rec["local"] = True
+        # A local session started on main keeps its steps and its --end on
+        # main only when its board session has no branch worktree: one held
+        # on the session's own branch worktree keeps them (and commits them
+        # on session/<id>) there.
+        steps_main = True
+        if sessionbranch.session_branch_at(top):
+            steps_main = False
+            rec["worktree"] = os.path.realpath(top)
+        elif sessionbranch.is_workspace_top(top):
+            steps_main = True
+        else:
+            from . import sessions                       # local: a cycle
+            main_top = _store_top(top, sid)
+            srec = sessions.get(sid, main_top) or {}
+            if not srec.get("ended") and sessionbranch.workspace(
+                    sid, main_top) is not None:
+                steps_main = False
+        if steps_main:
+            rec["steps_on"] = "main"
     _save(rec)
     return rec, []
 
@@ -1022,6 +1097,14 @@ class Loop(object):
                  run=subprocess.run):
         self.top, self.rec, self.say, self.clock, self.run = (
             top, rec, say, clock, run)
+        # The session's own store (its session.json, agent.json, lines) is
+        # in the main checkout, also when `top` is the session's branch
+        # worktree: read there. A Mac-local session's held files and code ref
+        # live on main unless its registration named its branch worktree.
+        if rec.get("local") and not rec.get("worktree") \
+                and not sessionbranch.is_workspace_top(top):
+            self.top = top
+        self.store = _store_top(top, rec.get("session") or "")
         self.sig = None
         self.changed_at = 0.0
         self.checked = None
@@ -1052,12 +1135,12 @@ class Loop(object):
             self.remote()
         if self.stopped or self.waiting:
             return False
-        if self.rec.get("local") and answering(self.top, self.rec["session"]):
+        if self.rec.get("local") and answering(self.store, self.rec["session"]):
             if not self.owing:
                 self.say("the tutor is answering session %s: the next step "
                          "waits for its turn to end" % self.rec["session"])
                 self.before = signature(self.top, self.rec["paths"])[0]
-                self.writes = tutor_writes(self.top, self.rec["session"])
+                self.writes = tutor_writes(self.store, self.rec["session"])
             self.owing = True
             return False
         sig, newest = signature(self.top, self.rec["paths"])
@@ -1067,7 +1150,7 @@ class Loop(object):
             # now, so the owner's next edit is a step of theirs. In teach mode
             # the change is the owner's, taken after the quiet, and it wakes.
             if sig != self.before and (
-                    self.writes or tutor_writes(self.top, self.rec["session"])):
+                    self.writes or tutor_writes(self.store, self.rec["session"])):
                 self.turn_sig = sig
         if sig != self.sig:
             if self.sig is not None:
@@ -1150,7 +1233,10 @@ class Loop(object):
             return False
         if rec.get("local"):
             # Never pushed: the ear hears it here. Moved only from `parent`,
-            # or created only where it is not there yet.
+            # or created only where it is not there yet. A Mac-local session
+            # started on main keeps its steps on main (`steps_on`), so `--end`
+            # commits them there; a registration naming a branch worktree's
+            # steps stays there.
             code, out = _git(top, "update-ref", "-m", "board code: step %d" % n,
                              ref(rec["session"]), sha,
                              parent if rec.get("pushed") else "")
@@ -1167,6 +1253,13 @@ class Loop(object):
             return False
         if not rec.get("local"):
             _git(top, "update-ref", tracking(rec["session"]), sha)
+        if rec.get("local") and not rec.get("worktree"):
+            from . import sessions as _sessions          # local: a cycle
+            _store = _store_top(top, rec["session"])
+            _srec = _sessions.get(rec["session"], _store) or {}
+            if _srec.get("ended") or sessionbranch.workspace(
+                    rec["session"], _store) is None:
+                rec["steps_on"] = "main"
         rec.update(last=sha, step=n, pushed=True)
         _save(rec)
         for line in got.get("relay") or []:
@@ -1295,6 +1388,8 @@ def _drop_ref(top, sid, local=False):
 
 
 def end(top, sid, title=None, say=print, wait=LOCK_WAIT):
+    # (A Mac-local session holds its files on its branch worktree, never in
+    # the main checkout; `--end` commits them there and never pushes.)
     """`--end`: the held paths as one commit on main, pushed; then the ref
     and the registration go. Exit code.
 
@@ -1303,8 +1398,18 @@ def end(top, sid, title=None, say=print, wait=LOCK_WAIT):
     from . import gitops
     rec = read(sid, top)
     if not rec:
-        say("board code: no coding session %s is held in this checkout" % sid)
-        return 1
+        # A session held on its branch worktree registers with the main
+        # checkout as its root; find it through the worktree.
+        work0 = _ops_top(top, sid)
+        if os.path.realpath(work0) != os.path.realpath(top):
+            rec = read(sid, work0)
+            if rec:
+                rec = dict(rec, root=os.path.realpath(top),
+                           worktree=os.path.realpath(work0))
+        if not rec:
+            say("board code: no coding session %s is held in this checkout"
+                % sid)
+            return 1
     # The registration says where the ref is, not a branch of that name.
     local = bool(rec.get("local"))
     _, why = mode(top, sid)
@@ -1317,6 +1422,24 @@ def end(top, sid, title=None, say=print, wait=LOCK_WAIT):
             "nothing was ended. Try again." % (LOCK, wait))
         return 1
     try:
+        # A code session whose registration names its branch worktree
+        # (`worktree`): its held files live there, and `--end` commits there
+        # (the branch is host-local and merges at End). A Mac-local session
+        # started on main, with no branch worktree for it, commits on main as
+        # before.
+        wt = rec.get("worktree")
+        work = wt if wt and os.path.realpath(wt) != os.path.realpath(top) \
+            and rec.get("steps_on") != "main" else top
+        if os.path.realpath(work) != os.path.realpath(top):
+            want = sessionbranch.branch_name(sid)
+            code_b, branch = _git(work, "symbolic-ref", "--quiet",
+                                  "--short", "HEAD")
+            if code_b != 0 or branch != want:
+                say("board code: nothing was ended: %s is not on %s" % (
+                    work, want))
+                return 1
+            return _end_branch(top, work, sid, rec, title=title, say=say,
+                               wait=wait)
         tip, err = tip_of(top, sid, local)
         if err:
             say("board code: nothing was ended: " + err)
@@ -1401,6 +1524,83 @@ def end(top, sid, title=None, say=print, wait=LOCK_WAIT):
         fh.close()
 
 
+def _end_branch(main, work, sid, rec, title=None, say=print, wait=LOCK_WAIT):
+    """`--end` for a Mac-local session whose held files live on its branch
+    worktree `work`: commit the held paths there (ledgered, exempt from its
+    own hold), never push (the branch is host-local and merges at End), drop
+    the local code ref and the registration, and clear `code` in the main
+    session directory. Exit code. The caller holds `board-code.lock`."""
+    from . import gitops
+    try:
+        branch = sessionbranch.branch_name(sid)
+        here, err = tree(work, "HEAD", rec["paths"])
+        if err:
+            say("board code: " + err)
+            return 1
+        mine = set(_changed(work, "HEAD", here))
+        # Nothing in the branch worktree is the owner's to push: a pending
+        # owner or board file refuses --end before anything is committed, and
+        # the ref and the registration stay (nothing is ended).
+        bad_owner = sessionbranch.owner_pending(work)
+        if bad_owner:
+            say("board code: %s %s the owner's and a session branch does not "
+                "commit %s; restore or remove %s in %s and --end again."
+                % (", ".join(bad_owner[:6]),
+                   "is" if len(bad_owner) == 1 else "are",
+                   "it" if len(bad_owner) == 1 else "them",
+                   "it" if len(bad_owner) == 1 else "them", work))
+            return 1
+        if mine:
+            # Nothing in the branch worktree is the owner's to push: the
+            # session's own held files only.
+            there = _present(work, rec["paths"], {})
+            title = (title or "").strip() or "%s, coded with the tutor (%d step%s)" % (
+                ", ".join(rec["paths"][:3]), int(rec.get("step") or 0),
+                "" if int(rec.get("step") or 0) == 1 else "s")
+            msg = "%s: %s" % (rec["subject"], title.splitlines()[0])
+            # The held files are the session's, not the owner's: a session
+            # branch never commits an owner or board path. Never pushes.
+            ok, said = sessionbranch.commit(work, there or sorted(mine), msg,
+                                            exempt=sid)
+            if not ok:
+                say("board code: %s\nNothing was ended." % said)
+                return 1
+            say(said)
+        else:
+            say("board code: the held paths are as %s already has them" % branch)
+        if local_tip(main, sid):
+            code, out = _git(main, "update-ref", "-d", ref(sid))
+            if code != 0:
+                say("board code: the commit is made, but code/%s could not be "
+                    "dropped here: %s" % (sid, out))
+                return 1
+        forget(sid)
+        _unhold(main, sid, "code/%s ended here: its held paths are committed "
+                "to %s and the ref is gone." % (sid, branch))
+        say("session %s ended: its paths are committed to %s (merged into main "
+            "at End) and code/%s is gone." % (sid, branch, sid))
+        return 0
+    finally:
+        pass
+
+
+def _ensure_branch(top, sid):
+    """An existing open board session with no branch gets one from local
+    main (no network), at the main root holding its store (`top`, or the
+    main checkout of `top`'s repository when `top` is its worktree)."""
+    main = sessionbranch._main_of(top)
+    where = os.path.join(main, SESSIONS, sid, "session.json")
+    if not os.path.isfile(where):
+        return
+    try:
+        with open(where, "r", encoding="utf-8") as fh:
+            rec = json.load(fh)
+    except (OSError, ValueError):
+        return
+    if isinstance(rec, dict) and not rec.get("ended"):
+        sessionbranch.ensure(sid, main)
+
+
 def abandon(top, sid, say=print):
     """`--abandon`: the ref and the registration go; the tree stays."""
     rec = read(sid, top)
@@ -1479,12 +1679,23 @@ def main(argv, top=None, say=print, cwd=None):
         say("board code: unknown option %s\n\n%s" % (bad[0], USAGE))
         return 2
     if rest and read(sid) is None:
+        # The board's own session with no branch yet: an existing open
+        # session gets one from local main before holding, so the coding work
+        # lands on session/<id>. (Outside the board's checkout: nothing.)
+        try:
+            _ensure_branch(top, sid)
+        except sessionbranch.Refused as exc:
+            say("board code: nothing is held: %s" % exc)
+            return 1
         pull_first(top, sid, say=say)
-    rec, problems = start(top, sid, rest, cwd=cwd or os.getcwd())
+    # A board session's coding work lives in its branch worktree when it has
+    # one: hold, watch and step there; the registration keeps the main root.
+    work = _ops_top(top, sid)
+    rec, problems = start(work, sid, rest, cwd=cwd or os.getcwd())
     if problems:
         say("board code: nothing is held:")
         for p in problems:
             say("  " + p)
         return 1
-    return watch(top, rec, say=say)
+    return watch(work, rec, say=say)
 

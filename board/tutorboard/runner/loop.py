@@ -218,6 +218,44 @@ def take_turn(ctx, message):
     return {"owed": pending, "error": err}
 
 
+def resolve_turn(ctx, prompt):
+    """The conflict-resolution turn: `prompt` is handed to the one assistant
+    (`recipes.argv(prompt, spec)`) in `ctx.cwd` (the session's branch
+    worktree), on the doing clock, its cost recorded. `(ok, said)`: `ok` is
+    exit 0. Nothing is retried here; the caller validates what it wrote and
+    aborts the merge on any failure."""
+    log = ctx.log
+    ctx.cfg, ctx.spec = recipes.load_config(), recipes.spec()
+    why_not = recipes.ready()
+    if why_not:
+        log.write("\n=== %s resolve ===\n!! no resolver turn was attempted: %s\n"
+                  % (time.strftime("%H:%M:%S"), why_not))
+        return False, why_not
+    daemon.agent_state(ctx.live, state="working")
+    log.write("\n=== %s resolve ===\n%s\n"
+              % (time.strftime("%H:%M:%S"), prompt))
+    cmd = recipes.argv(prompt, ctx.spec)
+    mark = os.path.getsize(ctx.logpath) if os.path.exists(ctx.logpath) else 0
+    timed_out = False
+    try:
+        rc, timed_out = turn.run_turn(
+            cmd, ctx.cwd, log, ctx.cfg.get("doing_timeout", 3600),
+            env=turn.turn_environment(ctx.spec, base=ctx.env),
+            on_start=ctx.on_start)
+        err = None if rc == 0 else ("timed out" if timed_out
+                                    else "exit %d" % rc)
+    except OSError as exc:
+        err = str(exc)
+    said = usage.turn_output(ctx.logpath, mark)
+    usage.record_cost(ctx.live, log, ctx.turns + 1, True,
+                      usage.read_turn_usage(ctx.logpath, mark, ctx.spec))
+    daemon.agent_state(ctx.live, state="listening", turn_pid=None)
+    if err:
+        log.write("!! the resolver turn failed (%s)\n" % err)
+        return False, err
+    return True, said
+
+
 def wrap_up(ctx, sent=None):
     """The End turn: TUTOR.md brought up to date with `board memo`.
     `(wrote, why)`. Only End queues it. Skipped when DeepSeek cannot take a

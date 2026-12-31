@@ -32,7 +32,7 @@ for k, v in (("GIT_AUTHOR_NAME", "t"), ("GIT_AUTHOR_EMAIL", "t@t"),
              ("GIT_COMMITTER_NAME", "t"), ("GIT_COMMITTER_EMAIL", "t@t")):
     os.environ[k] = v
 
-from tutorboard import brief, build, media, mode, sense, sessions, subjects  # noqa: E402
+from tutorboard import brief, build, media, mode, sense, sessionbranch, sessions, subjects  # noqa: E402
 from tutorboard.course import homework, library                         # noqa: E402
 
 fails = []
@@ -81,6 +81,19 @@ def board(args, session=None, stdin="", cwd=None, atlas=None):
                        stderr=subprocess.STDOUT, universal_newlines=True,
                        timeout=120)
     return p.returncode, p.stdout
+
+
+def wt(sid):
+    """The session's branch worktree root: a session writes tracked files
+    there, and main receives nothing from it until End."""
+    ws = sessionbranch.workspace(sid, base)
+    if not ws:
+        raise RuntimeError("no branch worktree for session %s" % sid)
+    return ws["root"]
+
+
+def at(sid, rel):
+    return os.path.join(wt(sid), rel)
 
 
 def guide_doc(root):
@@ -151,7 +164,7 @@ try:
 
     code, out = board(["bind", "media/Story-Manga", "--create", "--medium", "manga"],
                       session=manga_sess)
-    manga_root = os.path.join(base, "media", "Story-Manga")
+    manga_root = at(manga_sid, "media/Story-Manga")
     check("board bind media/Story-Manga --create --medium manga makes and binds it",
           code == 0 and "made media/Story-Manga" in out
           and ("bound %s to media/Story-Manga" % manga_sid) in out, out)
@@ -159,10 +172,12 @@ try:
           json.load(open(os.path.join(manga_root, "tutorboard.json")))
           == {"name": "Story-Manga", "medium": "manga"}
           and os.path.isfile(os.path.join(manga_root, "TUTOR.md")))
-    check("the creation is one commit of tutorboard.json and TUTOR.md",
-          int(git("rev-list", "--count", "HEAD")[1]) == before + 1
-          and sorted(git("show", "--name-only", "--format=", "HEAD")[1].split())
-          == ["media/Story-Manga/TUTOR.md", "media/Story-Manga/tutorboard.json"])
+    check("the creation is one commit on the session's branch, not on main",
+          int(git("rev-list", "--count", "HEAD")[1]) == before
+          and sorted(git("show", "--name-only", "--format=",
+                         "session/%s" % manga_sid)[1].split())
+          == ["media/Story-Manga/TUTOR.md", "media/Story-Manga/tutorboard.json"]
+          and not os.path.exists(os.path.join(base, "media", "Story-Manga")))
     check("session.json says media/Story-Manga and the inbox got a non-waking bind line",
           sessions.get(manga_sid, base)["subject"] == "media/Story-Manga")
     bind_lines = [json.loads(l) for l in read(os.path.join(
@@ -171,8 +186,8 @@ try:
           any(x.get("signal") == "bind" and x.get("wake") is False
               and "media/Story-Manga" in x.get("text", "") for x in bind_lines))
     check("the subject is discovered as media with its medium",
-          (subjects.find("media/Story-Manga", base) or {}).get("kind") == "media"
-          and (subjects.find("media/Story-Manga", base) or {}).get("medium") == "manga")
+          (subjects.find(manga_root, base) or {}).get("kind") == "media"
+          and (subjects.find(manga_root, base) or {}).get("medium") == "manga")
 
     # A subject made with no session stands alone.
     code, out = board(["bind", "media/Standalone", "--create", "--medium", "film"])
@@ -189,7 +204,9 @@ try:
     check("board memo writes a media subject's TUTOR.md like a course's",
           code == 0 and "Reading the manga; the owner is on ch 2."
           in read(os.path.join(manga_root, "TUTOR.md")), out)
-    write(os.path.join(manga_root, "RULES.md"),
+    # The owner's RULES.md is the owner's file: written in the main checkout
+    # and committed there, which End's clean merge brings into the branch.
+    write(os.path.join(base, "media", "Story-Manga", "RULES.md"),
           "# Rules\n\n- Never mention the anime in this manga sitting.\n")
     git("add", "media/Story-Manga/RULES.md")
     git("-c", "commit.gpgsign=false", "commit", "-q", "-m",
@@ -270,6 +287,9 @@ try:
     check("the media brief never carries TEACHING.md or a write-up requirement",
           "board/TEACHING.md" not in out and "writeup:" not in out
           and "board writeup" not in out, out)
+    # TUTOR.md is the session's own (on its branch worktree); the owner's
+    # RULES.md is the owner's file in the main checkout, read from there
+    # and carried verbatim.
     check("the media brief carries the subject's TUTOR.md and RULES.md",
           "Reading the manga; the owner is on ch 2." in out
           and "Never mention the anime in this manga sitting." in out, out)
@@ -330,7 +350,7 @@ try:
     empty_sess = sessions.path(empty_sid, base)
     code, out = board(["bind", "media/Empty-Guide", "--create", "--medium", "game"],
                       session=empty_sess)
-    empty_root = os.path.join(base, "media", "Empty-Guide")
+    empty_root = at(empty_sid, "media/Empty-Guide")
     check("a second media subject is made for the empty-guide case",
           code == 0 and os.path.isdir(empty_root), out)
     code, out = board(["guide", "add", "media/Empty-Guide", "Cast", "x",
@@ -506,7 +526,7 @@ try:
     filt_sess = sessions.path(filt_sid, base)
     code, out = board(["bind", "media/Filter-Story", "--create", "--medium", "show"],
                       session=filt_sess)
-    filt_root = os.path.join(base, "media", "Filter-Story")
+    filt_root = at(filt_sid, "media/Filter-Story")
     board(["progress", "media/Filter-Story", "s1e1"], session=filt_sess)
     board(["progress", "media/Filter-Story", "s1e2"], session=filt_sess)
     board(["progress", "media/Filter-Story", "s1e3"], session=filt_sess)
@@ -534,7 +554,7 @@ try:
     map_sess = sessions.path(map_sid, base)
     code, out = board(["bind", "media/Map-Story", "--create", "--medium", "book"],
                       session=map_sess)
-    map_root = os.path.join(base, "media", "Map-Story")
+    map_root = at(map_sid, "media/Map-Story")
     check("a media subject is made for the Story map",
           code == 0 and os.path.isdir(map_root), out)
     for pos in ("b1c1", "b1c1-mid", "b1c2", "b1-end", "b2c1", "b2c1-mid"):
@@ -1936,7 +1956,7 @@ try:
 
     tex = os.path.join(manga_root, "notes.tex")
     write(tex, "\\documentclass{article}\n\\begin{document}x\\end{document}\n")
-    code, out = board(["build", "media/Story-Manga/notes.tex"])
+    code, out = board(["build", "media/Story-Manga/notes.tex"], session=manga_sess)
     check("board build refuses a media subject's .tex, naming the Story page",
           code != 0 and "media subject holds no LaTeX" in out
           and not os.path.exists(os.path.join(manga_root, "notes.pdf")), out)
@@ -1982,9 +2002,9 @@ try:
     board(["progress", "media/Old-Story", "Book 1"], session=old_sess)
     board(["guide", "add", "media/Old-Story", "Cast", "hero", "--title", "Hero"],
           session=old_sess)
-    git("add", "media/Old-Story")
-    git("-c", "commit.gpgsign=false", "commit", "-q", "-m",
-        "media/Old-Story: fixture")
+    # The session's branch worktree holds the subject; End brings it to main,
+    # where the owner then renames it.
+    _rec, _ok, _said = sessions.end(old_sid, base=base)
     code, out = git("mv", "media/Old-Story", "media/New-Story")
     check("a media subject's tracked files move by git mv",
           code == 0 and not os.path.exists(os.path.join(old_root, "tutorboard.json"))
@@ -2049,7 +2069,7 @@ try:
     anime_sess = sessions.path(anime_sid, base)
     code, out = board(["bind", "media/Story-Anime", "--create", "--medium", "anime"],
                       session=anime_sess)
-    anime_root = os.path.join(base, "media", "Story-Anime")
+    anime_root = at(anime_sid, "media/Story-Anime")
     check("a second medium of the same story is its own subject",
           code == 0 and os.path.isdir(anime_root), out)
     board(["progress", "media/Story-Anime", "s2e1"], session=anime_sess)
@@ -2129,6 +2149,8 @@ try:
     check("TUTOR.md is written for End", code == 0, out)
     before_end_head = git("rev-parse", "HEAD", cwd=end_root)[1]
     before_origin = git("rev-parse", "main", cwd=end_origin)[1]
+    end_branch = git("rev-parse", "refs/heads/session/%s" % end_sid,
+                     cwd=end_root)[1]
     code, out = board(["session", "end", end_sid], atlas=end_root, cwd=end_root)
     check("board session end ends it and commits", code == 0 and "ended" in out, out)
     files = sorted(git("show", "--name-only", "--format=", "HEAD",
@@ -2136,8 +2158,18 @@ try:
     check("End commits TUTOR.md, guide.json and progress.json, and nothing else",
           files == ["media/End-Story/TUTOR.md", "media/End-Story/guide.json",
                     "media/End-Story/progress.json"], (files, out))
-    check("the commit is one, and it is pushed to origin/main",
-          git("rev-list", "--count", "%s..HEAD" % before_end_head, cwd=end_root)[1] == "1"
+    # The session's writes sat on its branch; End merges the branch into
+    # main and pushes main. The session's commits are on main beyond the
+    # seed (the bound subject's creation, the session's End commit).
+    check("the session's commits are on main and pushed to origin/main",
+          end_branch != before_end_head
+          and int(git("rev-list", "--count", "%s..HEAD" % before_end_head,
+                      cwd=end_root)[1])
+          == int(git("rev-list", "--count", "%s..%s" % (
+              before_end_head, end_branch), cwd=end_root)[1]) + 1
+          and git("rev-parse", "HEAD~1", cwd=end_root)[1] == end_branch
+          and git("log", "-1", "--format=%s", cwd=end_root)[1]
+            == "media/End-Story: session %s ended" % end_sid
           and git("rev-parse", "HEAD", cwd=end_root)[1]
             == git("rev-parse", "main", cwd=end_origin)[1]
           and git("rev-parse", "main", cwd=end_origin)[1] != before_origin

@@ -185,15 +185,19 @@ def run_one(suite):
     speech = tempfile.mkdtemp(prefix="suite-speech-")
     # And an empty upkeep state: the machine's real problems are not a suite's.
     upkeep = tempfile.mkdtemp(prefix="suite-upkeep-")
+    # And a state dir of its own: a suite's session worktrees and state never
+    # land in the live board's state directory.
+    state = tempfile.mkdtemp(prefix="suite-state-")
     try:
         proc = subprocess.run(suite.argv, cwd=suite.cwd, stdin=subprocess.DEVNULL,
                               stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                               universal_newlines=True, errors="replace",
                               env=dict(os.environ, TUTORBOARD_PAGES=pages,
                                        TUTORBOARD_SPEECH=speech,
-                                       UPKEEP_STATE_DIR=upkeep))
+                                       UPKEEP_STATE_DIR=upkeep,
+                                       BOARD_STATE_DIR=state))
     finally:
-        for d in (pages, speech, upkeep):
+        for d in (pages, speech, upkeep, state):
             shutil.rmtree(d, ignore_errors=True)
     secs = time.time() - start
     out = proc.stdout or ""

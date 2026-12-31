@@ -39,6 +39,7 @@ import urllib.parse
 from . import NOT_MINE
 from ...course import homework
 from .. import hub
+from ... import gitops, sessionbranch
 from ... import sessions
 from ... import subjects
 from ... import mode as session_mode
@@ -178,7 +179,13 @@ def _bind(h, repo):
         return h.send_json({"ok": False, "error": str(exc)}, status=400)
     except sessions.NoSession:
         return h.send_json({"ok": False, "error": "no such session"}, status=404)
-    found = subjects.find(rec["subject"], base) or {}
+    from ... import sessionbranch                       # local: a cycle
+    ws = sessionbranch.workspace(sid, base)
+    found = None
+    if ws:
+        found = subjects.find(rec["subject"], ws["root"])
+    if not found:
+        found = subjects.find(rec["subject"], base) or {}
     registry = getattr(h.server, "registry", None)
     if registry is not None:
         registry.get(sid)
@@ -399,6 +406,24 @@ def _give(h, repo):
         return h.send_json({"ok": False, "error": "bad json"}, status=400)
     sid = os.path.basename(repo.live)
     base = repo.atlas
+    if not (sessions.get(sid, base) or {}).get("ended"):
+        # An open session with no branch gets one from local main before its
+        # first write, so what the give call commits lands on session/<id>.
+        # Outside git (a fixture or test Atlas root, no `main` branch): there
+        # is no session branch to make, and `/give` answers as before.
+        if gitops.git_here(base) and os.path.isdir(os.path.join(base, ".git")) \
+                and gitops._git(base, "rev-parse", "--verify", "--quiet",
+                                "refs/heads/main")[0] == 0:
+            ws = sessionbranch.workspace(sid, base)
+            if ws is None:
+                try:
+                    ws = sessionbranch.ensure(sid, base)
+                except (OSError, ValueError):
+                    ws = None
+                if ws is None:
+                    return h.send_json({"ok": False, "error": "session %s has "
+                                        "no branch worktree, so its pages were "
+                                        "not filed" % sid}, status=500)
     try:
         rec, pages = sessions.give(sid, base=base)
     except sessions.Refused as exc:
@@ -527,16 +552,60 @@ def _end(h, repo):
                 return None
         rec = sessions.get(sid, base) or {}
         canvas = rec.get("view") == "slate"
+        already_wrapped = bool(rec.get("wrapped"))
+        runner_here = runner.RUNNER
+        busy = bool(runner_here and runner_here.busy(sid))
+        queued = False
+        committed, said = True, ""
+        # The wrap-up that ran, or is running now, already ends the session:
+        # a second End on an ended one changes nothing (no second commit, no
+        # second turn). Otherwise End's first stage commits what the session
+        # leaves on its branch (session/<id>); main receives nothing from it
+        # until finish, after the wrap-up.
+        first_stage = (not rec.get("ended")) or not already_wrapped
         try:
-            rec, committed, said = sessions.end(sid, base=base)
+            if first_stage:
+                rec, committed, said = sessions.end(sid, base=base, final=False)
+            taught = canvas and bool(cards.newest(repo.cards)[0])
+            if busy:
+                # A turn of this session is running: the wrap-up after End
+                # queues behind it (it finishes the branch itself), and a
+                # wrapped session's finish waits for that queue to drain.
+                # A card-less canvas has no wrap-up turn: `_wrap` finishes
+                # its branch, so its End queues too (never dropped).
+                if runner_here:
+                    queued = bool(runner_here.end(
+                        sid, force=bool(rec.get("sent_late"))))
+                else:
+                    # No runner here (CLI or a test): nothing will run the
+                    # wrap-up, so finish the branch now (a card-less canvas or
+                    # an unbound session has no wrap-up turn either way).
+                    rec, _fin_ok, fin_said = sessions.finish(sid, base=base)
+                    said = "\n".join(x for x in (said, fin_said) if x)
+            elif rec.get("wrapped"):
+                # The wrap-up ran (a clean End, or a failed merge, resolution
+                # or push): finish again, retrying the merge and push.
+                rec, _fin_ok, fin_said = sessions.finish(sid, base=base)
+                said = "\n".join(x for x in (said, fin_said) if x)
+            elif taught or not canvas:
+                if runner_here:
+                    queued = bool(runner_here.end(
+                        sid, force=bool(rec.get("sent_late"))))
+                else:
+                    # No runner here (CLI or a test): End finalizes now.
+                    rec, _fin_ok, fin_said = sessions.finish(sid, base=base)
+                    said = "\n".join(x for x in (said, fin_said) if x)
+            else:
+                # A canvas with no cards: no wrap-up; merge and push now.
+                rec, _fin_ok, fin_said = sessions.finish(sid, base=base)
+                said = "\n".join(x for x in (said, fin_said) if x)
         except sessions.NoSession:
             return h.send_json({"ok": False, "error": "no such session"},
                                status=404)
-        taught = canvas and bool(cards.newest(repo.cards)[0])
-        queued = bool((taught or not canvas)
-                      and runner.RUNNER and runner.RUNNER.end(sid))
     h.note("session %s ended (%s)" % (sid, said))
     h.hub.worker.dirty.set()
+    # A failed merge, resolution or push is in push.json (`ok` False) and
+    # reaches the board's health; End itself answered.
     out = {"ok": True, "session": rec, "committed": bool(committed),
            "detail": said, "wrapup": queued,
            "push": state.load_push(repo)}

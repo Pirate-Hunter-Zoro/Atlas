@@ -19,8 +19,26 @@ _BOUND = {}
 
 def session_dir(root):
     """The session directory `resolve` bound for the workspace at `root` in
-    this process, else None."""
-    return _BOUND.get(os.path.realpath(root))
+    this process, else None. A path inside a session's branch worktree is
+    bound to that session too."""
+    real = os.path.realpath(root)
+    said = _BOUND.get(real)
+    if said:
+        return said
+    # A caller naming a file in the session's branch worktree (`<worktree>/
+    # <subject>/TUTOR.md`) rather than the subject root: the main checkout's
+    # `sessions/<id>/` for that worktree holds the session.
+    try:
+        from .. import sessionbranch                        # local: a cycle
+        inner = sessionbranch.base_for_path(real)
+    except (OSError, ValueError):
+        inner = None
+    if not inner:
+        return None
+    sid = os.path.basename(inner)
+    atlas = sessionbranch._main_of(inner)
+    cand = os.path.join(atlas, "sessions", sid)
+    return cand if is_stored(cand) else None
 
 
 def session_path(root, *parts):
@@ -89,19 +107,38 @@ DOC_KEY = "doc/"
 def ink_dir(repo, key):
     """The directory holding the ink of annotation `key`: a card's in the
     session (`repo.notes`), a document page's (`doc/...`) in `repo.doc_ink`
-    when the repo has one."""
+    when the repo has one: a session's branch worktree keeps its document
+    ink in its own tree's subject `.ink/`, never the main checkout's."""
     if str(key or "").startswith(DOC_KEY):
         return getattr(repo, "doc_ink", None) or repo.notes
     return repo.notes
 
 
 def ink_dirs(repo):
-    """Every directory `ink_dir` can answer for `repo`, session first."""
+    """Every directory `ink_dir` can answer for `repo`, session first. A
+    session's branch worktree reads the subject's `.ink/` in the main
+    checkout too: ink drawn there while bound before the branch, or by
+    another session, is the same subject's."""
     out = [repo.notes]
     doc = getattr(repo, "doc_ink", None)
     if doc and doc != repo.notes:
         out.append(doc)
+    # A session's branch worktree root `.ink/`: a file filed there while the
+    # session was unbound (a canvas, a subject the session made) keeps its
+    # ink there, and the reader finds it by the document's stable id.
+    try:
+        from .. import sessionbranch                    # local: a cycle
+        wroot = sessionbranch.base_for_path(getattr(repo, "root", "") or "")
+        if wroot:
+            top_ink = os.path.join(wroot, INK_DIR)
+            if os.path.realpath(top_ink) not in [os.path.realpath(x) for x in out]:
+                out.append(top_ink)
+    except (OSError, ValueError):
+        pass
     return out
+
+
+INK_DIR = ".ink"
 
 
 def ink_records(repo, suffix=".json"):
@@ -198,10 +235,38 @@ def resolve(root=None, create=True, need_session=True):
     said = os.environ.get("TUTORBOARD_SESSION")
     if said:
         session = os.path.abspath(os.path.expanduser(said))
+        # A session directory or a path inside its branch worktree both name
+        # the session; `session` stays the Atlas root's `sessions/<id>/`.
+        inner = None
+        try:
+            from .. import sessionbranch                    # local: a cycle
+            inner = sessionbranch.base_for_path(session)
+        except (OSError, ValueError):
+            inner = None
+        if inner:
+            sid = os.path.basename(inner)
+            atlas = sessionbranch._main_of(inner)
+            cand = os.path.join(atlas, "sessions", sid)
+            if is_stored(cand):
+                session = cand
         if root:
             where = os.path.abspath(root)
         elif is_stored(session):
+            from .. import sessionbranch                    # local: a cycle
             where = stored_root(session)
+            # An existing open session with no branch gets one on its next
+            # command that works on it, from local main (no network).
+            if not _read_json(session).get("ended"):
+                from .. import sessionbranch                # local: a cycle
+                atlas = _tree_atlas(session)
+                sid = os.path.basename(os.path.abspath(session))
+                if sessionbranch._valid(sid) and sessionbranch.gitops.git_here(atlas) \
+                        and sessionbranch._main_exists(atlas):
+                    # Fail closed: an open session whose branch cannot be made
+                    # refuses, never working in the main checkout.
+                    ws = sessionbranch.ensure(sid, atlas, strict=True)
+                    if ws:
+                        where = stored_root(session)
         else:
             where = nearest() or ATLAS
         _BOUND.clear()
@@ -224,19 +289,62 @@ def sessionless(root, atlas=None):
     return repo
 
 
+def _atlas_of(session):
+    """The main checkout root whose `sessions/<id>/` directory is `session`
+    (the session store always lives in the main checkout, never inside a
+    session's branch worktree). A path inside a worktree folds back to that
+    checkout; anything else is two directories above the session dir."""
+    said = os.path.abspath(session)
+    try:
+        from .. import sessionbranch                    # local: light here
+        inner = sessionbranch.base_for_path(said)
+    except (OSError, ValueError):
+        inner = None
+    if inner:
+        return sessionbranch._main_of(inner)
+    return os.path.dirname(os.path.dirname(said))
+
+
+def _tree_atlas(session):
+    """The Atlas root holding `sessions/` for a stored session directory."""
+    return _atlas_of(session)
+
+
+def _branch_base(session, atlas):
+    """The session's host-local branch worktree root when it has one, else
+    None. Only a session under `atlas` (`<atlas>/sessions/<id>/`) has one;
+    a directory elsewhere (a copied or synthetic session) has none."""
+    from .. import sessionbranch                        # local: a cycle
+    sid = os.path.basename(os.path.abspath(session))
+    if not sessionbranch._valid(sid):
+        return None
+    ws = sessionbranch.workspace(sid, os.path.abspath(atlas))
+    if not ws:
+        return None
+    # Only a session under this Atlas (`<atlas>/sessions/<id>/`) names its
+    # branch: a copied or synthetic session directory elsewhere does not.
+    parent = os.path.dirname(os.path.abspath(session))
+    want = os.path.join(os.path.abspath(atlas), "sessions")
+    if parent != want and os.path.realpath(parent) != os.path.realpath(want):
+        return None
+    return ws["root"]
+
+
 def stored_root(session):
-    """The root a stored session works in: its bound subject's directory,
-    or the Atlas root that holds `sessions/` while it is unbound."""
-    atlas = os.path.dirname(os.path.dirname(os.path.abspath(session)))
+    """The root a stored session works in: its bound subject's directory in
+    the session's branch worktree when it has one (else in the Atlas root),
+    or the worktree root (else the Atlas root) while it is unbound."""
+    atlas = _tree_atlas(session)
+    base = _branch_base(session, atlas) or atlas
     subject = _read_json(os.path.join(session, SESSION_JSON)).get("subject")
     if subject:
         from .. import subjects                             # local: light here
         subject = subjects.canonical(subject, atlas)
-        where = os.path.abspath(os.path.join(atlas, str(subject)))
-        inside = os.path.relpath(os.path.realpath(where), os.path.realpath(atlas))
+        where = os.path.abspath(os.path.join(base, str(subject)))
+        inside = os.path.relpath(os.path.realpath(where), os.path.realpath(base))
         if os.path.isdir(where) and not inside.startswith(".."):
             return where
-    return atlas
+    return base
 
 
 # ---------------------------------------------------------------------------
@@ -253,11 +361,43 @@ class Repo:
             raise ValueError("a Repo needs its session directory")
         self.root = os.path.abspath(root)
         self.session = os.path.abspath(session)
+        # A branch worktree's root given through a symlinked parent (macOS
+        # /var -> /private/var) is the worktree's real path, as
+        # `sessionbranch.workspace` reports it: one Repo.root per session.
+        try:
+            from .. import sessionbranch                # local: light
+            inner = sessionbranch.base_for_path(self.root)
+        except (OSError, ValueError):
+            inner = None
+        self.branch_tree = os.path.realpath(self.root) if inner else None
+        if inner:
+            self.root = os.path.realpath(self.root)
+        # macOS hands back `/private/var/...` for `/var/...`: the session
+        # directory keeps the path the caller named it by when it is a
+        # stored session, so its Atlas root and `sessions/<id>/` are where
+        # the caller put them.
+        if not is_stored(session):
+            named = os.path.abspath(session)
+            if is_stored(os.path.realpath(named)):
+                session = os.path.realpath(named)
+        self.session = os.path.abspath(session)
+        # The Atlas root and the bound subject id on real paths too, so a
+        # comparison between one Repo's root and another's (`==`, `same_dir`)
+        # never turns on macOS's /var against /private/var.
+        self._real_root = os.path.realpath(self.root)
         # A stored session (`sessions/<id>/`) rather than a workspace's live/.
         self.stored = is_stored(self.session)
         # The Atlas root holding `sessions/`, for a stored session.
-        self.atlas = (os.path.dirname(os.path.dirname(self.session))
-                      if self.stored else None)
+        self.atlas = _tree_atlas(self.session) if self.stored else None
+        if self.atlas:
+            self.atlas = os.path.realpath(self.atlas)
+        # The stored session's bound subject id (its write-ups and session.json
+        # paths are relative to the Atlas root, the files in the branch root).
+        self.subject = None
+        if self.stored:
+            subject = _read_json(os.path.join(self.session, SESSION_JSON)).get(
+                "subject")
+            self.subject = str(subject).strip().rstrip("/") if subject else None
         # The legacy name for the session directory.
         self.live = self.session
         self.cards = os.path.join(self.live, "cards")
@@ -339,7 +479,9 @@ class Repo:
 
     def _writeup_for(self, hw):
         """A legacy `hw` value -- a set's path under the root, or its name --
-        as session.json's `writeup`: that source relative to the Atlas root."""
+        as session.json's `writeup`: that source relative to the Atlas root.
+        The file is in `self.root` (a branch worktree's subject, or main's),
+        so the subject id leads the Atlas-relative path."""
         if not hw:
             return None
         hw = str(hw)
@@ -350,7 +492,17 @@ class Repo:
                     hw = one["rel"]
                     break
         full = os.path.abspath(os.path.join(self.root, hw))
-        return os.path.relpath(full, self.atlas).replace(os.sep, "/")
+        rel = os.path.relpath(full, self.atlas).replace(os.sep, "/")
+        if rel.startswith(".."):
+            sub = self.subject or ""
+            if sub:
+                try:
+                    inside = os.path.relpath(full, self.root).replace(os.sep, "/")
+                except ValueError:
+                    inside = hw
+                if not inside.startswith(".."):
+                    return "%s/%s" % (sub.rstrip("/"), inside.lstrip("/"))
+        return rel
 
     def card_names(self):
         return sorted(n for n in os.listdir(self.cards) if re.match(r"^\d{4}[-_.]", n))
@@ -386,7 +538,17 @@ class Repo:
             from .. import subjects                         # local: light here
             said = s["writeup"] = subjects.canonical_path(said, self.atlas)
         if said and not s.get("hw"):
-            rel = os.path.relpath(os.path.join(self.atlas, str(said)), self.root)
+            # `writeup` is relative to the Atlas root (`courses/X/docs/...`);
+            # the file itself lives under this Repo's root, which is the
+            # branch worktree's subject when the session has a branch.
+            full = os.path.join(self.atlas, str(said))
+            rel = os.path.relpath(full, self.root)
+            if rel.startswith(".."):
+                sub = self.subject or ""
+                if sub and (str(said) == sub or str(said).startswith(sub + "/")):
+                    inside = str(said)[len(sub):].lstrip("/")
+                    if inside and _is_set_source(inside):
+                        rel = inside
             if not rel.startswith("..") and _is_set_source(rel):
                 s["hw"] = rel
         return s

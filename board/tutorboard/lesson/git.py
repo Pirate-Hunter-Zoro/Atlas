@@ -11,7 +11,7 @@ import os
 import subprocess
 import time
 
-from .. import gitops, memo, paths, subjects, worktree
+from .. import gitops, memo, paths, sessionbranch, subjects, worktree
 from ..course import homework
 from ..course import repo as course_repo
 
@@ -195,19 +195,27 @@ QUIET = ("only TUTOR.md changed, so nothing was committed: it goes in with the "
 
 
 def save(top, root, specs, message=None, commit_memo=False):
-    """The one save behind the save button and `board push`: commit `specs`
-    in `top` and push (`gitops.save`). `(ok, said)`.
+    """The one save behind the save button, `board push` and End: commit
+    `specs` in `top`, and push (`gitops.save`). `(ok, said)`.
 
-    TUTOR.md is quiet only for a terminal board push (`commit_memo` false): a
-    save whose only change is TUTOR.md commits nothing and rides with the next
-    End or real-work commit. `commit_memo` is the board's save button and End:
-    the owner's explicit push, so a TUTOR.md-only change is committed. With no
+    From a session's branch worktree (`sessionbranch.is_workspace_top(top)`)
+    the commit goes to the branch only (`sessionbranch.save`) and is never
+    pushed: session branches are host-local and merge at End. TUTOR.md is
+    quiet only for a terminal board push (`commit_memo` false): a save whose
+    only change is TUTOR.md commits nothing and rides with the next End or
+    real-work commit. `commit_memo` is the board's save button and End: the
+    owner's explicit push, so a TUTOR.md-only change is committed. With no
     `message`, the message is `gitops.save_message` of the changed files,
     relative to the workspace at `root`; either way the workspace's prefix
     leads it.
     """
+    branch = _branch_top(top)
     found = changed(top, specs)
     if not commit_memo and found is not None and memo_only(found):
+        if branch:
+            # Commits nothing and pushes nothing: the change stays on the
+            # branch's working tree for the next End or real-work save.
+            return True, QUIET
         ok, pushed = gitops.push(top)
         # Never pair the TUTOR.md message with "already up to date": nothing
         # was committed, and the change is still sitting there by design.
@@ -222,7 +230,20 @@ def save(top, root, specs, message=None, commit_memo=False):
     lead = subjects.prefix(root)
     if lead and not message.startswith(lead + ":"):
         message = "%s: %s" % (lead, message)
+    if branch:
+        return sessionbranch.save(top, specs, message)
     return gitops.save(top, specs, message)
+
+
+def _branch_top(top):
+    """The session branch worktree `top` is, or None: a save there commits
+    on the branch and never pushes."""
+    try:
+        if sessionbranch.is_workspace_top(top):
+            return top
+    except (OSError, ValueError):
+        pass
+    return None
 
 
 def run_push(repo, message=None, commit_memo=False):
@@ -267,12 +288,15 @@ def run_push(repo, message=None, commit_memo=False):
     built = build_before_push(repo)
 
     # The commit is of the repository the workspace is in, carrying only
-    # `save_pathspec`, through the one `save`.
+    # `save_pathspec`, through the one `save` (on the session branch when
+    # this is a session branch worktree: commit only, never a push).
     where = subjects.identify(repo.root)
     top = repo_top(repo.root)
     specs, _ = save_pathspec(repo.root, top)
     ok, out = save(top, repo.root, specs, message, commit_memo=commit_memo)
     code = 0 if ok else 1
+    if ok and _branch_top(top) and "not pushed" not in out:
+        out = "%s\nnot pushed: session branches are host-local and merge at End" % out
 
     record = {
         "ok": code == 0,
@@ -361,13 +385,27 @@ def beside_the_lesson(repo):
     if worktree.git_dir(repo.root):
         since = _seen_until(repo)
         value = {"since": since, "commits": [], "uncommitted": [], "files": 0}
+        # What somebody did to this workspace is on the main checkout's
+        # history beside the lesson (a session's own works sits on its branch
+        # and is the lesson's, not theirs). Read the main checkout's subject
+        # directory when the Repo is a session's branch worktree: its own
+        # commits are not somebody's work beside the lesson.
+        log_root = repo.root
+        try:
+            if sessionbranch.is_workspace_top(repo.root):
+                main = sessionbranch._main_of(repo.root)
+                rel = os.path.relpath(repo.root, sessionbranch.base_for_path(
+                    repo.root) or repo.root)
+                log_root = os.path.join(main, rel)
+        except (OSError, ValueError):
+            log_root = repo.root
         try:
             # Scoped by pathspec, not filtered afterwards.
             p = subprocess.run(
                 ["git", "--no-optional-locks", "log",
                  "--since=@%d" % int(since), "--no-merges",
-                 "--pretty=%at%x00%s", "--", repo.root],
-                cwd=repo.root, stdout=subprocess.PIPE,
+                 "--pretty=%at%x00%s", "--", log_root],
+                cwd=log_root, stdout=subprocess.PIPE,
                 stderr=subprocess.DEVNULL, timeout=10)
             if p.returncode == 0:
                 for line in p.stdout.decode("utf-8", "replace").splitlines():
