@@ -186,6 +186,14 @@
       "kind": "sandbox",
       "summary": "Wall-clock timeout, output cap, environment allowlist and process-group kill.",
       "status": "planned"
+    },
+    {
+      "id": "iso-workspace",
+      "component": "isolation",
+      "name": "Workspace",
+      "kind": "sandbox",
+      "summary": "A fresh checkout directory per job with an allowlisted environment, cleaned up after the run.",
+      "status": "planned"
     }
   ],
   "part_relations": [
@@ -212,10 +220,10 @@
     },
     {
       "id": "pr-stream-limits",
-      "from": "api-stream",
+      "from": "iso-workspace",
       "to": "iso-limits",
-      "label": "ends when",
-      "explanation": "A stream ends on job completion or the limits quest's timeout kill, whichever releases the job first."
+      "label": "bounded by",
+      "explanation": "The workspace a job runs in is subject to the limits quest's wall-clock timeout, output cap and process-group kill."
     }
   ],
   "progress": [],

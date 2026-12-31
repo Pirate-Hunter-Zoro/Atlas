@@ -204,7 +204,7 @@ function ask(handlers, url, init) {
   //    that cannot reach the board yet, with its script and style precached.
   ({ handlers } = scope({ '/blueprint': new Response('<html>the blueprint</html>', {
     headers: { 'Content-Type': 'text/html' } }) }));
-  res = await ask(handlers, base + '/blueprint?subject=projects%2FSkirmish', { navigate: true });
+  res = await ask(handlers, base + '/blueprint?subject=projects%2FMini-CI', { navigate: true });
   /the blueprint/.test(res ? await res.text() : '')
     ? ok('while the Blueprint page itself is cached, like home and the story')
     : fail('the Blueprint page is not part of the shell');

@@ -209,6 +209,14 @@
       "kind": "queue",
       "summary": "A ring buffer rebuilt from Go Algorithms' queue topic between sample generation and the output frontend.",
       "status": "planned"
+    },
+    {
+      "id": "map-mbc3",
+      "component": "mappers",
+      "name": "MBC3",
+      "kind": "logic",
+      "summary": "ROM and RAM banking plus the RTC registers and battery-backed RAM for MBC3 cartridges.",
+      "status": "planned"
     }
   ],
   "part_relations": [
@@ -229,9 +237,9 @@
     {
       "id": "pr-mbc-cpu-map",
       "from": "map-mbc1",
-      "to": "cm-address-map",
-      "label": "plugs into",
-      "explanation": "Banked reads pass through the address map to the mapper, which selects the physical ROM bank."
+      "to": "map-mbc3",
+      "label": "precedes",
+      "explanation": "MBC1's banking logic is finished and tested before MBC3 adds RAM banking, the RTC registers and battery-backed RAM."
     },
     {
       "id": "pr-bg-sprites",

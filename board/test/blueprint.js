@@ -1640,7 +1640,8 @@ const postsOf = (w, kind) => w.posts.filter(
   // 18. The real seeded projects: their committed blueprint.json files render
   //     on the page, with the current component, next step and inner parts.
   for (const seeded of [
-    { dir: 'Skirmish', name: 'Skirmish' },
+    { dir: 'Mini-CI', name: 'Mini CI' },
+    { dir: 'Zig-GameBoy', name: 'Zig Game Boy' },
     { dir: 'Go-Algorithms', name: 'Go Algorithms' }
   ]) {
     const id = 'projects/' + seeded.dir;

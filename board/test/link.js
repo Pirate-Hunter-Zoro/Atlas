@@ -2689,10 +2689,10 @@ async function headerFlow() {
   // the link for a media, course or unbound session.
   await fresh();
   const bpLink = doc.getElementById('btn-blueprint');
-  es.onmessage({ data: frame({ subject: 'projects/Skirmish',
-    subject_id: 'projects/Skirmish', subject_kind: 'project' }) });
+  es.onmessage({ data: frame({ subject: 'projects/Mini-CI',
+    subject_id: 'projects/Mini-CI', subject_kind: 'project' }) });
   await sleep(20);
-  !bpLink.hidden && bpLink.getAttribute('href') === '/blueprint?subject=projects%2FSkirmish'
+  !bpLink.hidden && bpLink.getAttribute('href') === '/blueprint?subject=projects%2FMini-CI'
     && /blueprint/.test(bpLink.textContent)
     ? ok('a project-bound session header links to its Blueprint page')
     : fail('project header link: hidden=' + bpLink.hidden + ' href='

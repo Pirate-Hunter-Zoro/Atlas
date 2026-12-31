@@ -1156,7 +1156,7 @@ check("no prompt spill file exists anywhere", not [k for k in final_snap
 #    the repository files; copied into the fixture Atlas so the live route
 #    serves the real artifacts without touching the working tree.
 # ---------------------------------------------------------------------------
-for name in ("Skirmish", "Go-Algorithms"):
+for name in ("Go-Algorithms", "Mini-CI", "Zig-GameBoy"):
     subject = "projects/" + name
     root = os.path.join(REPO, "projects", name)
     bp_file = os.path.join(root, "blueprint.json")
@@ -1256,10 +1256,10 @@ for name in ("Skirmish", "Go-Algorithms"):
 
 
 # ---------------------------------------------------------------------------
-# 9. a session bound to Skirmish ignores ?subject=projects/Go-Algorithms for
-#    enter, ask, leave and GET: it only ever targets Skirmish (or refuses).
+# 9. a session bound to Mini-CI ignores ?subject=projects/Go-Algorithms for
+#    enter, ask, leave and GET: it only ever targets Mini-CI (or refuses).
 # ---------------------------------------------------------------------------
-_sk_dir = os.path.join(atlas, "projects", "Skirmish")
+_sk_dir = os.path.join(atlas, "projects", "Mini-CI")
 _go_dir = os.path.join(atlas, "projects", "Go-Algorithms")
 if os.path.isdir(_sk_dir) and os.path.isdir(_go_dir):
     try:
@@ -1269,24 +1269,24 @@ if os.path.isdir(_sk_dir) and os.path.isdir(_go_dir):
         _sk_ids = {c["id"] for c in _sk_bp["components"]}
         _go_only = next((i for i in _go_ids if i not in _sk_ids),
                         "go-only-missing")
-        _, _made, _ = ask("POST", "/sessions/new", {"title": "on Skirmish"})
+        _, _made, _ = ask("POST", "/sessions/new", {"title": "on Mini-CI"})
         _SK_SID = _made.get("id")
         _, _b, _ = ask("POST", "/s/%s/bind" % _SK_SID,
-                       {"subject": "projects/Skirmish"})
-        check("a session binds to projects/Skirmish",
+                       {"subject": "projects/Mini-CI"})
+        check("a session binds to projects/Mini-CI",
               _b.get("changed") is True, _b)
         _go_q = urllib.parse.quote("projects/Go-Algorithms", safe="")
         _sk_before = snapshot()
         _go_bytes = open(os.path.join(_go_dir, "blueprint.json"), "rb").read()
         status, got, _ = ask(
             "GET", "/s/%s/blueprint.json?subject=%s" % (_SK_SID, _go_q))
-        check("GET /s/<bound-to-Skirmish>/blueprint.json?subject=Go serves Skirmish",
+        check("GET /s/<bound-to-Mini-CI>/blueprint.json?subject=Go serves Mini-CI",
               status == 200 and got.get("subject", {}).get("id")
-              == "projects/Skirmish", got)
+              == "projects/Mini-CI", got)
         status, got, _ = ask(
             "POST", "/s/%s/blueprint/enter?subject=%s" % (_SK_SID, _go_q),
             {"component": _go_only})
-        check("enter under a Skirmish session ignores Go subject and refuses "
+        check("enter under a Mini-CI session ignores Go subject and refuses "
               "the unknown Go component",
               status == 400 and got.get("ok") is False
               and not changed(_sk_before, snapshot()), (status, got))
@@ -1294,14 +1294,14 @@ if os.path.isdir(_sk_dir) and os.path.isdir(_go_dir):
             "POST", "/s/%s/blueprint/ask?subject=%s" % (_SK_SID, _go_q),
             {"component": _go_only,
              "messages": [{"role": "user", "text": "hi"}]})
-        check("ask under a Skirmish session ignores Go subject and refuses "
+        check("ask under a Mini-CI session ignores Go subject and refuses "
               "the unknown Go component",
               status == 400 and got.get("ok") is False
               and not changed(_sk_before, snapshot()), (status, got))
         status, got, _ = ask(
             "POST", "/s/%s/blueprint/leave?subject=%s" % (_SK_SID, _go_q),
             {"component": _go_only, "transcript": []})
-        check("leave under a Skirmish session ignores Go subject and refuses "
+        check("leave under a Mini-CI session ignores Go subject and refuses "
               "the unknown Go component",
               status == 400 and got.get("ok") is False
               and not changed(_sk_before, snapshot()), (status, got))
@@ -1310,10 +1310,10 @@ if os.path.isdir(_sk_dir) and os.path.isdir(_go_dir):
               open(os.path.join(_go_dir, "blueprint.json"), "rb").read()
               == _go_bytes, "Go blueprint changed")
     except Exception as exc:                                  # noqa: BLE001
-        check("session-scoped override against real Skirmish/Go projects",
+        check("session-scoped override against real Mini-CI/Go projects",
               False, exc)
 else:
-    check("real Skirmish and Go-Algorithms fixtures were copied for the "
+    check("real Mini-CI and Go-Algorithms fixtures were copied for the "
           "override check", False, (_sk_dir, _go_dir))
 
 
