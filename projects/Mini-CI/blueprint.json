@@ -1,0 +1,227 @@
+{
+  "components": [
+    {
+      "id": "one-command",
+      "name": "One command, one run",
+      "kind": "quest",
+      "summary": "A CLI takes a command, runs it as a subprocess with a timeout, captures stdout, stderr, exit code and duration, and writes JSON. Rust basics: types, ownership, Result and error types, process spawning.",
+      "status": "active"
+    },
+    {
+      "id": "job-queue",
+      "name": "The job queue",
+      "kind": "quest",
+      "summary": "Job model and states (queued, running, done, failed) with rejected invalid transitions; a worker loop with ordering and a concurrency limit; cancel state. Ring buffer or min-heap ideas reused from Go Algorithms.",
+      "status": "planned"
+    },
+    {
+      "id": "database",
+      "name": "The database",
+      "kind": "quest",
+      "summary": "SQLite through rusqlite with its bundled C source: jobs, runs and log chunks tables, submit/claim/finish/list queries, migrations. A restart keeps history and a crash-left running job is requeued.",
+      "status": "planned"
+    },
+    {
+      "id": "http-api",
+      "name": "The HTTP API",
+      "kind": "quest",
+      "summary": "Submit a job, read status, stream the log, cancel a job. Strict JSON validation and one error shape, tested to completion and refusal.",
+      "status": "planned"
+    },
+    {
+      "id": "isolation",
+      "name": "Isolation",
+      "kind": "quest",
+      "summary": "Each job runs in a workspace under limits: working directory, environment allowlist, wall-clock timeout, output cap, process-group kill. A runaway job cannot outlive its timeout or read the runner's files.",
+      "status": "planned"
+    },
+    {
+      "id": "container",
+      "name": "The container",
+      "kind": "quest",
+      "summary": "Containerfile that builds the runner minimal and non-root with a health check; jobs run through a container runtime, and the runner itself runs in a container with mounted workspace and database volume.",
+      "status": "planned"
+    },
+    {
+      "id": "cluster",
+      "name": "The cluster",
+      "kind": "quest",
+      "summary": "Deployment or StatefulSet, Service, persistent volume, readiness and liveness probes, resource limits. k3s in Lima or kind, shipped by the coach's script; submit, stream and cancel work through the cluster and a job survives a pod restart.",
+      "status": "planned"
+    },
+    {
+      "id": "reliability",
+      "name": "Reliability and polish",
+      "kind": "quest",
+      "summary": "Retries with backoff, idempotent submission keys, graceful shutdown, structured logs and counters, minimal CLI or web client. A killed pod loses no submitted job.",
+      "status": "planned"
+    },
+    {
+      "id": "checks",
+      "name": "Check contract",
+      "kind": "checks",
+      "summary": "scripts/check.sh will fail on cargo fmt --check, then run cargo clippy -- -D warnings and cargo test. tutorboard.json declares no check until that script is tracked; never install a placeholder passing check.",
+      "status": "planned"
+    }
+  ],
+  "relations": [
+    {
+      "id": "one-command-queue",
+      "from": "one-command",
+      "to": "job-queue",
+      "label": "becomes a job",
+      "explanation": "The single run becomes a queued Job whose states the queue owns and whose result is the JSON record the first quest defined."
+    },
+    {
+      "id": "queue-database",
+      "from": "job-queue",
+      "to": "database",
+      "label": "persists states",
+      "explanation": "Each state transition in memory is written to SQLite so a restart can rebuild the queue and requeue interrupted work."
+    },
+    {
+      "id": "database-api",
+      "from": "database",
+      "to": "http-api",
+      "label": "read and written by",
+      "explanation": "The API translates requests into store queries and streams log chunks read back from the database."
+    },
+    {
+      "id": "queue-isolation",
+      "from": "job-queue",
+      "to": "isolation",
+      "label": "runs under limits",
+      "explanation": "A claimed job is executed by the worker inside the workspace and limits the isolation quest defines."
+    },
+    {
+      "id": "isolation-container",
+      "from": "isolation",
+      "to": "container",
+      "label": "becomes a sandbox",
+      "explanation": "Process-level isolation grows into running each job through a container runtime, then containerising the runner itself."
+    },
+    {
+      "id": "container-cluster",
+      "from": "container",
+      "to": "cluster",
+      "label": "shipped as pods",
+      "explanation": "The built image is what the cluster runs; the Kubernetes manifests carry the same environment, volumes and probes."
+    },
+    {
+      "id": "cluster-reliability",
+      "from": "cluster",
+      "to": "reliability",
+      "label": "tested by restarts",
+      "explanation": "Pod kills on the cluster are the proof for graceful shutdown, requeue and idempotent submission."
+    },
+    {
+      "id": "checks-reliability",
+      "from": "checks",
+      "to": "reliability",
+      "label": "guards every quest",
+      "explanation": "scripts/check.sh runs fmt, clippy and tests before any quest is recorded complete."
+    }
+  ],
+  "parts": [
+    {
+      "id": "oc-cli",
+      "component": "one-command",
+      "name": "Run command",
+      "kind": "cli",
+      "summary": "Argument handling, subprocess spawn with timeout, output capture, and the JSON result record.",
+      "status": "active"
+    },
+    {
+      "id": "oc-json",
+      "component": "one-command",
+      "name": "Result JSON",
+      "kind": "format",
+      "summary": "The result record: command, exit code, duration, stdout, stderr, and timeout flag.",
+      "status": "active"
+    },
+    {
+      "id": "jq-state",
+      "component": "job-queue",
+      "name": "Job states",
+      "kind": "state-machine",
+      "summary": "Queued, running, done, failed and cancelled, with every legal transition listed and the rest rejected.",
+      "status": "planned"
+    },
+    {
+      "id": "jq-worker",
+      "component": "job-queue",
+      "name": "Worker loop",
+      "kind": "concurrency",
+      "summary": "Pulls jobs in order under a concurrency limit and marks completion or failure.",
+      "status": "planned"
+    },
+    {
+      "id": "db-schema",
+      "component": "database",
+      "name": "Schema",
+      "kind": "schema",
+      "summary": "Tables for jobs, runs and log chunks, with keys and indexes the queries need.",
+      "status": "planned"
+    },
+    {
+      "id": "db-migrate",
+      "component": "database",
+      "name": "Migrations and recovery",
+      "kind": "persistence",
+      "summary": "Versioned schema steps and a boot pass that requeues jobs left running by a crash.",
+      "status": "planned"
+    },
+    {
+      "id": "api-stream",
+      "component": "http-api",
+      "name": "Log streaming",
+      "kind": "endpoint",
+      "summary": "Follow a running job's log to completion and detach cleanly if the client disconnects.",
+      "status": "planned"
+    },
+    {
+      "id": "iso-limits",
+      "component": "isolation",
+      "name": "Limits and kill",
+      "kind": "sandbox",
+      "summary": "Wall-clock timeout, output cap, environment allowlist and process-group kill.",
+      "status": "planned"
+    }
+  ],
+  "part_relations": [
+    {
+      "id": "pr-cli-json",
+      "from": "oc-cli",
+      "to": "oc-json",
+      "label": "produces",
+      "explanation": "Every run, successful, failing or timed out, writes one JSON record the CLI prints and stores."
+    },
+    {
+      "id": "pr-state-worker",
+      "from": "jq-state",
+      "to": "jq-worker",
+      "label": "transitioned by",
+      "explanation": "The worker performs the only legal transitions: queued to running, then to done, failed or cancelled."
+    },
+    {
+      "id": "pr-schema-migrate",
+      "from": "db-schema",
+      "to": "db-migrate",
+      "label": "evolved by",
+      "explanation": "Migrations version the schema and the recovery pass relies on the run rows it writes."
+    },
+    {
+      "id": "pr-stream-limits",
+      "from": "api-stream",
+      "to": "iso-limits",
+      "label": "ends when",
+      "explanation": "A stream ends on job completion or the limits quest's timeout kill, whichever releases the job first."
+    }
+  ],
+  "progress": [],
+  "next": {
+    "component": "one-command",
+    "text": "No lesson has occurred. Ask about Rust experience and agree the first job shape: command, timeout, and the JSON result record."
+  },
+  "current": "one-command"
+}

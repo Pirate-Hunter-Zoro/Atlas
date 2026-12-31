@@ -346,3 +346,5 @@ Each item's open tasks live in its subject's TUTOR.md.
 1. **Probability:** final-exam review across queueing and reliability, then past homeworks.
 2. **Math Explorations:** finish chapter 08 (24(e), 25, then Problems 26–31).
 3. **Go-Algorithms:** dynamic-array tests, then the next topic.
+4. **Mini-CI:** One command, one run, then the job queue, database, API, isolation, container, cluster.
+5. **Zig-GameBoy:** Cartridge and memory map, then the CPU core.

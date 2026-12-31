@@ -1,0 +1,13 @@
+# What cargo builds beside Cargo.toml.
+target/
+
+# Local databases, workspaces and logs from development runs.
+*.db
+*.sqlite
+*.sqlite-journal
+*.sqlite-wal
+*.sqlite-shm
+/logs/
+
+# Recorded run output stays tracked only under tests/data/.
+*.log

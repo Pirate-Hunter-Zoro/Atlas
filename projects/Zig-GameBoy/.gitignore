@@ -1,0 +1,11 @@
+# Build output.
+zig-out/
+.zig-cache/
+zig-pkg/
+
+# Local benchmark runs; a recorded table in bench/*.txt stays tracked.
+/bench/*.local.txt
+
+# ROMs are never tracked: legal test ROMs are fetched by their own documented steps.
+*.gb
+*.gbc

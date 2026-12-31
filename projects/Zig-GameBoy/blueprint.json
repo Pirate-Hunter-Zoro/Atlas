@@ -1,0 +1,250 @@
+{
+  "components": [
+    {
+      "id": "cart-memory",
+      "name": "Cartridge and memory map",
+      "kind": "quest",
+      "summary": "Parse the header at 0x100 (title, cart type, ROM size, checksums), load a 32KB MBC0 ROM into a growable array, and define the 16-bit address map with open bus and both header checksum checks. Built with a hand-assembled ROM.",
+      "status": "active"
+    },
+    {
+      "id": "cpu-core",
+      "name": "CPU core",
+      "kind": "quest",
+      "summary": "Register file and flags, then fetch-decode-execute in opcode groups: 8-bit and 16-bit loads, ALU, jumps and calls, rotates and bit ops, misc. Cycle counts per instruction live in a table the owner builds, checked by a legal test ROM or golden trace.",
+      "status": "planned"
+    },
+    {
+      "id": "memory-timers",
+      "name": "Memory map and timers",
+      "kind": "quest",
+      "summary": "Echo RAM, OAM area, I/O registers, interrupt flags and enable, then DIV and TIMA/TMA/TAC at real tick rates with overflow interrupt. Checked against a test ROM or hand trace.",
+      "status": "planned"
+    },
+    {
+      "id": "mappers",
+      "name": "Cartridge mappers",
+      "kind": "quest",
+      "summary": "MBC1, MBC3 with battery RAM, and MBC5. Banking is a pure function of bank register and address, tested exhaustively; a legal MBC1 homebrew ROM boots as the finish line.",
+      "status": "planned"
+    },
+    {
+      "id": "ppu",
+      "name": "PPU",
+      "kind": "quest",
+      "summary": "Background layer, window, sprites with priority and per-line limits, LCD mode progression and VBlank/STAT interrupts. A frame renders to a buffer and saves as an image; dmg-acid2 plus a legal homebrew scene pass.",
+      "status": "planned"
+    },
+    {
+      "id": "input-interrupts",
+      "name": "Input and interrupts",
+      "kind": "quest",
+      "summary": "Joypad register, VBlank and STAT interrupt paths, and halt. A legal ROM reacts to input and pauses correctly on halt.",
+      "status": "planned"
+    },
+    {
+      "id": "apu",
+      "name": "Sound",
+      "kind": "quest",
+      "summary": "Four DMG channels, envelopes, sweeps, wave RAM and mixers, with samples queued through a ring buffer rebuilt from Go Algorithms' queue topic. Optional and late; one channel proved first.",
+      "status": "planned"
+    },
+    {
+      "id": "frontend",
+      "name": "Frontend",
+      "kind": "quest",
+      "summary": "A window showing the framebuffer at 59.7 frames per second, keyboard input mapped to the joypad, and pause. Drawing cost is compared against frame timing.",
+      "status": "planned"
+    },
+    {
+      "id": "polish",
+      "name": "Performance and polish",
+      "kind": "quest",
+      "summary": "Per-frame doubling tables, a hotter hot path, save states and battery RAM files. Optional small disassembler after the first manual one works.",
+      "status": "planned"
+    },
+    {
+      "id": "checks",
+      "name": "Check contract",
+      "kind": "checks",
+      "summary": "scripts/check.sh will fail on zig fmt --check, then run zig build and zig build test. tutorboard.json declares no check until that script is tracked; never install a placeholder passing check.",
+      "status": "planned"
+    }
+  ],
+  "relations": [
+    {
+      "id": "cart-cpu",
+      "from": "cart-memory",
+      "to": "cpu-core",
+      "label": "feeds the fetch",
+      "explanation": "The CPU fetches instructions from the loaded ROM window the cartridge quest defines; a hand-assembled ROM at the entry point is the first executable input."
+    },
+    {
+      "id": "cpu-timers",
+      "from": "cpu-core",
+      "to": "memory-timers",
+      "label": "cycles drive timers",
+      "explanation": "Every instruction reports its cycles; the timers quest spends them on DIV and TIMA ticking."
+    },
+    {
+      "id": "mappers-cpu",
+      "from": "mappers",
+      "to": "cpu-core",
+      "label": "banks in the bus",
+      "explanation": "Mappers sit between the CPU address bus and ROM/RAM, so banking is tested through the CPU's memory reads."
+    },
+    {
+      "id": "timers-ppu",
+      "from": "memory-timers",
+      "to": "ppu",
+      "label": "shares interrupt path",
+      "explanation": "The PPU's VBlank and STAT interrupts join the timer's overflow interrupt in the same interrupt flags and enable registers."
+    },
+    {
+      "id": "ppu-input",
+      "from": "ppu",
+      "to": "input-interrupts",
+      "label": "frame ends in VBlank",
+      "explanation": "Input polling and halt run against the frame boundary the PPU establishes."
+    },
+    {
+      "id": "apu-ppu",
+      "from": "apu",
+      "to": "ppu",
+      "label": "shares frame clock",
+      "explanation": "The APU frame sequencer follows the same timing base as the display; both advance from the CPU clock."
+    },
+    {
+      "id": "ppu-frontend",
+      "from": "ppu",
+      "to": "frontend",
+      "label": "draws the framebuffer",
+      "explanation": "The frontend presents the PPU framebuffer once per frame and feeds joypad input back."
+    },
+    {
+      "id": "checks-polish",
+      "from": "checks",
+      "to": "polish",
+      "label": "guards the build",
+      "explanation": "scripts/check.sh runs zig fmt --check, zig build and zig build test before any quest is recorded complete."
+    }
+  ],
+  "parts": [
+    {
+      "id": "cm-header",
+      "component": "cart-memory",
+      "name": "ROM header parse",
+      "kind": "parser",
+      "summary": "Reads 0x100-0x14F: title, cartridge type, ROM size, header checksum, global checksum, and the entry point bytes.",
+      "status": "active"
+    },
+    {
+      "id": "cm-address-map",
+      "component": "cart-memory",
+      "name": "Address map",
+      "kind": "design",
+      "summary": "16-bit address decoding for ROM banks, VRAM, cartridge RAM, work RAM, echo RAM, OAM, I/O and interrupt registers, with open bus for unmapped reads.",
+      "status": "active"
+    },
+    {
+      "id": "cpu-registers",
+      "component": "cpu-core",
+      "name": "Registers and flags",
+      "kind": "design",
+      "summary": "AF, BC, DE, HL, SP, PC and the Z N H C flag byte with their bit positions and pair arithmetic.",
+      "status": "planned"
+    },
+    {
+      "id": "cpu-decode",
+      "component": "cpu-core",
+      "name": "Fetch-decode-execute",
+      "kind": "loop",
+      "summary": "One opcode group at a time with per-instruction cycle counts kept in a table the owner builds.",
+      "status": "planned"
+    },
+    {
+      "id": "mem-div-tima",
+      "component": "memory-timers",
+      "name": "DIV and TIMA",
+      "kind": "logic",
+      "summary": "DIV reset behaviour and TIMA/TMA/TAC tick rates with overflow interrupt.",
+      "status": "planned"
+    },
+    {
+      "id": "map-mbc1",
+      "component": "mappers",
+      "name": "MBC1",
+      "kind": "logic",
+      "summary": "ROM bank register, RAM bank, and the banking-mode bit, as a pure function of register and address.",
+      "status": "planned"
+    },
+    {
+      "id": "ppu-bg",
+      "component": "ppu",
+      "name": "Background layer",
+      "kind": "render",
+      "summary": "Tile data addressing and scroll registers, one scanline at a time.",
+      "status": "planned"
+    },
+    {
+      "id": "ppu-sprites",
+      "component": "ppu",
+      "name": "Sprites",
+      "kind": "render",
+      "summary": "OAM entries, priority, per-line limit of ten, and sprite height mode.",
+      "status": "planned"
+    },
+    {
+      "id": "io-joypad",
+      "component": "input-interrupts",
+      "name": "Joypad register",
+      "kind": "logic",
+      "summary": "The P1 register's row selects and low-nibble reads for pad presses.",
+      "status": "planned"
+    },
+    {
+      "id": "apu-ring",
+      "component": "apu",
+      "name": "Audio ring buffer",
+      "kind": "queue",
+      "summary": "A ring buffer rebuilt from Go Algorithms' queue topic between sample generation and the output frontend.",
+      "status": "planned"
+    }
+  ],
+  "part_relations": [
+    {
+      "id": "pr-header-map",
+      "from": "cm-header",
+      "to": "cm-address-map",
+      "label": "informs",
+      "explanation": "Cart type and ROM size from the header decide which addresses decode to cartridge ROM and RAM."
+    },
+    {
+      "id": "pr-regs-decode",
+      "from": "cpu-registers",
+      "to": "cpu-decode",
+      "label": "state used by",
+      "explanation": "Each fetched instruction updates the register file and flags the decode loop reads and writes."
+    },
+    {
+      "id": "pr-mbc-cpu-map",
+      "from": "map-mbc1",
+      "to": "cm-address-map",
+      "label": "plugs into",
+      "explanation": "Banked reads pass through the address map to the mapper, which selects the physical ROM bank."
+    },
+    {
+      "id": "pr-bg-sprites",
+      "from": "ppu-bg",
+      "to": "ppu-sprites",
+      "label": "ordered with",
+      "explanation": "Sprites are composited over the background per scanline after background pixels are produced."
+    }
+  ],
+  "progress": [],
+  "next": {
+    "component": "cart-memory",
+    "text": "No lesson has occurred. Ask about Zig experience, choose a legal test ROM source, then trace the 8-bit register and address map layout by hand."
+  },
+  "current": "cart-memory"
+}
