@@ -35,7 +35,7 @@ def check(name, ok):
 
 
 def mk(base, rel, cfg=None):
-    where = os.path.join(base, rel)
+    where = os.path.normpath(os.path.join(base, rel))
     os.makedirs(where, exist_ok=True)
     if cfg is not None:
         with open(os.path.join(where, "tutorboard.json"), "w",
