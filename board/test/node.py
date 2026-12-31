@@ -11,7 +11,7 @@ the most expensive kind of bug this repository has.
 
 It is derived one way, in `tutorboard/machine.py`, and no caller asks the
 system directly: `os.uname()` and `socket.gethostname()` are not required to
-agree on one machine. Nothing pins it; boards run on the Mac alone.
+agree on one machine. Nothing pins it; boards run on each host alone.
 """
 
 import importlib.machinery
@@ -75,7 +75,7 @@ check("and nothing pins it: no pin file, no pin function",
 
 # --- nobody derives it for themselves ---------------------------------------
 # This is the half that actually broke. Two files asked `socket.gethostname()`
-# and one asked `os.uname()`; on a Mac those are allowed to differ, and either
+# and one asked `os.uname()`; on macOS those are allowed to differ, and either
 # can follow the network.
 import ast  # noqa: E402
 
@@ -85,17 +85,28 @@ def asks_the_system(path):
 
     Parsed, not grepped. A rule about what the code does must not be broken by
     prose describing it -- the docstring on `this_node` says the words
-    `socket.gethostname()` precisely to record what it stopped doing.
+    `socket.gethostname()` precisely to record what it stopped doing. Both a
+    direct call (`platform.node()`, `os.uname()`) and the `getattr(socket,
+    "gethostname")` form count.
     """
     tree = ast.parse(open(path, encoding="utf-8").read())
     found = set()
+    names = ("gethostname", "uname", "node")
     for node in ast.walk(tree):
         if not isinstance(node, ast.Call):
             continue
         f = node.func
         name = f.attr if isinstance(f, ast.Attribute) else getattr(f, "id", None)
-        if name in ("gethostname", "uname"):
+        if name in names:
             found.add(name)
+        if name == "getattr" and len(node.args) >= 2:
+            owner = node.args[0]
+            owner_name = (owner.id if isinstance(owner, ast.Name) else
+                          owner.attr if isinstance(owner, ast.Attribute) else "")
+            arg = node.args[1]
+            if owner_name in ("os", "socket", "platform") \
+                    and isinstance(arg, ast.Constant) and arg.value in names:
+                found.add(arg.value)
     return found
 
 
@@ -104,7 +115,8 @@ for rel in ("bin/board", "serve.py"):
           not asks_the_system(os.path.join(ROOT, rel)))
 
 check("tutorboard/machine.py is the one place that may",
-      asks_the_system(os.path.join(ROOT, "tutorboard", "machine.py")) == {"uname"})
+      asks_the_system(os.path.join(ROOT, "tutorboard", "machine.py"))
+      == {"uname", "node", "gethostname"})
 
 board_src = open(os.path.join(ROOT, "bin", "board"), encoding="utf-8").read()
 check("there is no `board node` and no `board net` any more",

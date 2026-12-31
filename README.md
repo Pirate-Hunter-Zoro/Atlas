@@ -5,6 +5,10 @@ tutoring board that teaches them and writes the mathematics up; projects get a b
 with me and a Blueprint page of their components and progress; media subjects get a companion
 whose guide is a Story page.
 
+A friend on Windows, Linux or macOS can host their own copy of Atlas from their own fork, with
+their own DeepSeek key and git credentials. The board, iPad and speech paths are a macOS-side
+convenience; the repository works as a coding workspace without them.
+
 The board is `board/`. Its own README, [board/README.md](board/README.md), covers processes,
 sessions and the invariants. Courses and projects are taught by
 [board/TEACHING.md](board/TEACHING.md); media subjects follow the companion method in
@@ -19,9 +23,18 @@ sessions and the invariants. Courses and projects are taught by
   their own, because any one guard can be deleted by accident.
 - **DeepSeek through OpenCode is the AI.** Every turn, vision request and one-off prompt goes
   to DeepSeek through one recipe, `board/tutorboard/agents/recipes.py`. Nothing chooses another
-  assistant. Speech is not AI: Azure Speech first, this Mac's local tools last.
-- **This MacBook Air is the only brain.** Every model turn and compile runs here.
-- **Commits are authored by the owner.** `.githooks/commit-msg` strips assistant trailers.
+  assistant. Speech is not AI: Azure Speech first, the host's local tools last.
+- **One brain per host.** Whoever runs a board runs every model turn and compile for their own
+  clone and their own host, with their own DeepSeek key and their own git identity. The owner's
+  Mac is the owner's host; a friend runs their own on Windows, Linux or macOS, and no friend's
+  work joins the owner's host unless the owner merges it.
+- **Forks use `upstream`.** A friend's `origin` is their fork and `upstream` the owner's
+  repository. Bringing `main` up to date includes `upstream` when that remote exists.
+- **`ai-config` is optional.** A friend may place their own checkout there or none, and its
+  absence is never a warning or setup problem. The repository's own `AGENTS.md`, `README.md` and
+  `board/TEACHING.md` are enough for their assistant.
+- **Commits are authored by the person at the keyboard.** `.githooks/commit-msg` strips
+  assistant trailers. The public-repository guards stay in force on every host and every fork.
 
 ## Layout
 
@@ -29,17 +42,18 @@ sessions and the invariants. Courses and projects are taught by
 Atlas/
   README.md  LICENSE  NOTICE.md  HANDOFF.md  Brewfile
   Brewfile.taps          the only taps a Brewfile may name, one owner/repo a line
-  scripts/setup-mac.sh   sets the Mac up, or brings it up to date: the one command there
-  scripts/setup.sh       builds every subject's environment; setup-mac.sh runs it
+  scripts/setup-mac.sh   the owner Mac's host setup and update command; Mac-only
+  scripts/setup.sh       builds every subject's Mac environment; setup-mac.sh runs it
   scripts/tools.sh       installs and updates the subjects' tool descriptors
   scripts/brew-upgrade.py  Atlas's upkeep hook (`atlas-brew`): repairs, toolchain, status
-  upkeep/                the machine upkeep both repos carry (upkeep/README.md)
+  upkeep/                the owner Mac's machine upkeep both repos carry (upkeep/README.md)
   upkeep.d/hook          what upkeep asks of Atlas
   .githooks/             pre-commit (the public-repo gate) and commit-msg
   board/                 the tutoring board: server, CLI, web client, tests
   board/COMPANION.md     the media companion method
-  ai-config/             the AI assistant configuration; a private repository, ignored here
-  sessions/<id>/         tutoring sessions; Mac only, ignored
+  ai-config/             optional checkout of the owner's private assistant configuration,
+                         ignored here; a friend may place their own checkout there or none
+  sessions/<id>/         tutoring sessions; host-local, ignored
   courses/<Name>/        one directory per course
   projects/<Name>/       one directory per project
   media/<Name>/          one directory per media subject, one story in one medium
@@ -107,14 +121,52 @@ one DeepSeek-through-OpenCode rule. The Story map lives in `map.json`, written o
 `GET /map/build.json`, `POST /map/build` and `POST /map/ask`. End commits the guide, progress
 and map with `TUTOR.md`, then pushes.
 
-## The one Mac
+## Friend hosts
 
-The board runs on this MacBook Air, and the iPad reaches it over the owner's tailnet. GitHub
-holds the history and publishes it. A coding session runs `board code <session> <paths>` in a
-terminal on this Mac; each pause becomes a step on the session's local ref, and the tutor answers
-on the iPad.
+One brain per host. Whoever runs a board runs every model turn and compile for their own clone
+and their own host. The owner's Mac runs the owner's board, and the iPad reaches it over the
+owner's tailnet. A friend on Windows, Linux or macOS runs their own copy from their own fork,
+with their own DeepSeek key and own git credentials.
 
-## Setting up this Mac
+- **Fork or write access.** Fork the public repository, so `origin` is your fork and `upstream`
+  the owner's repository, then clone your fork. A friend the owner has given write access may
+  clone the owner's repository directly. Bringing `main` up to date includes `upstream` when
+  that remote exists; `board pull` fast-forwards from it too.
+- **Key and identity.** Each person uses their own git identity and their own DeepSeek key at
+  the standard machine path (`DEEPSEEK_API_KEY` in the environment,
+  `~/.config/tutor-board/keys.env`, or `~/.config/api-keys/deepseek_key`, kept at mode 600 on
+  POSIX). Nothing keyed or shared enters git.
+- **`ai-config` is optional.** A friend may place their own checkout at `ai-config/` or none.
+  Its absence is never a warning or a setup problem.
+- **Windows and Linux need no board server.** They need no iPad, Tailscale, LaunchAgent/launchd,
+  Azure speech or Homebrew. The repository is a coding workspace there, and a friend on the owner's
+  repository works on a session branch the same way. The board, iPad and speech path is a
+  macOS-side convenience. With no Tailscale login the board stays loopback only; a friend who
+  wants it on their own tailnet runs their own `tailscale serve` (never Funnel, never a new login
+  of its own), and two boards on one tailnet use distinct `--name` values.
+- **Platform-conditional checks.** `board doctor --dry` and `board status` pass on a fresh host
+  with no `ai-config` and no Tailscale login, including a Windows-like host, and never require
+  launchd, Homebrew, Tailscale or Azure on Windows/Linux.
+
+## Setup
+
+A friend on Windows, Linux or macOS sets their clone up with the standard-library Python
+command, needing no bash-only step:
+
+```
+git clone <your-fork-or-owner-repo-url> Atlas
+cd Atlas && python3 board/bin/board setup
+```
+
+Once the `board` CLI is on the PATH, the same setup runs as `board setup`. It works from a fresh
+clone, installs nothing system-wide, and a second run changes nothing. Bring the clone up to
+date with `board pull`, which includes `upstream` when present. `board doctor --dry` reports
+what the machine has without spending a turn, and `board status` reports the local host's state.
+
+## Setting up the owner's Mac
+
+The owner's host keeps its Mac conveniences. `setup-mac.sh` is the owner's one command on this
+Mac; a friend on Windows/Linux/macOS runs `board setup` instead.
 
 ```
 git clone https://github.com/Pirate-Hunter-Zoro/Atlas.git
@@ -127,8 +179,10 @@ sure Tailscale is running and serves the board, and checks that the board answer
 reachable over the tailnet. Its header lists each step. On a Mac with no Homebrew it installs
 Homebrew first, which asks for the password once.
 
-- `bootstrap.sh` clones `ai-config/`, sets `core.hooksPath` to `.githooks/` by
-  absolute path, and runs `board/install.sh`. That links `board` into `~/.local/bin` and installs
+- `bootstrap.sh` clones `ai-config/` only when `ATLAS_AI_CONFIG_URL` or `config.json`'s
+  `ai_config_url` is set; `ai-config` is optional and its absence is never a warning or a setup
+  problem. It sets `core.hooksPath` to `.githooks/` by absolute path, and runs
+  `board/install.sh`. That links `board` into `~/.local/bin` and installs
   two LaunchAgents: `tutor-board`, which keeps `board/serve.py` up on port 8778, and the
   reachability guard `tutor-reachability` (every 60 s), which runs `board/scripts/reachability.py`
   to start Tailscale.app when the daemon is down, re-assert `tailscale serve` when the board's
@@ -174,7 +228,7 @@ Homebrew first, which asks for the password once.
   with it), and commits and pushes the file. Then it installs narrowly: `brew bundle
   --no-upgrade` on `Brewfile.all`, or `mise install --locked` of that one tool. It never
   upgrades. Setup and the hourly upkeep hook install what the repository declares, so a
-  declaration on one Mac reaches every clone through git. `board tools list` shows them, and
+  declaration on one host reaches every clone through git. `board tools list` shows them, and
   nothing is uninstalled.
 - A Brewfile line that is not a bare `tap`, `brew` or `cask` with a checked name never reaches
   `Brewfile.all`: it shows as `refused Brewfile line` in `board doctor` and `atlas-brew status`.
@@ -185,12 +239,15 @@ Homebrew first, which asks for the password once.
   `~/.config/tutor-board/keys.env`, else the file `~/.config/api-keys/deepseek_key`. A file other
   accounts can read is refused, so keep both at mode 600. Azure's keys sit in keys.env too. `config.json` holds
   timeouts and the host, and picks no assistant. All of it stays off the tree.
-- `board doctor --dry` reports what the machine has without spending a turn. It also reports
-  tailnet reachability (`tailnet:` and a `reachable:` line) and exits nonzero when the board is
-  not reachable over the tailnet; `board status` prints the `reachable:` line beside the server
-  line and exits nonzero when the board is unreachable.
-- Step 4 links `ai-config` and installs `opencode`, the one assistant CLI (see *Assistant
-  CLIs*). Step 5 starts Tailscale.app when it is installed and the daemon or backend is down,
+- `board doctor --dry` reports what the machine has without spending a turn. On the owner's Mac
+  it also reports tailnet reachability (`tailnet:` and a `reachable:` line) and exits nonzero
+  when the board is not reachable over the tailnet; `board status` prints the `reachable:` line
+  beside the server line and exits nonzero when the board is unreachable. The tailnet check is
+  platform-conditional: on Windows or Linux, or any host with no Tailscale login, both commands
+  pass without a tailnet and never require launchd, Homebrew, Tailscale or Azure; on a fresh
+  host with no `ai-config` and no Tailscale login they pass unchanged.
+- Step 4 links `ai-config` when present and installs `opencode`, the one assistant CLI (see
+  *Assistant CLIs*). Step 5 starts Tailscale.app when it is installed and the daemon or backend is down,
   waits for BackendState Running, warns loudly if a person still has to log in (it never runs
   `tailscale up`), asserts `tailscale serve`, and confirms the guard is loaded. Step 6 runs the
   board's own readiness check: the board answers on 8778, is reachable over the tailnet, and
@@ -198,7 +255,9 @@ Homebrew first, which asks for the password once.
 
 ## Machine upkeep
 
-`upkeep/` keeps the Mac current; `upkeep/README.md` has its commands, files and rules. Media-Orchestrator
+`upkeep/` is the owner Mac's host upkeep and is not required for friends on Windows or Linux, or
+for terminal use; it is never part of the cross-platform `board setup` path. It keeps the Mac
+current; `upkeep/README.md` has its commands, files and rules. Media-Orchestrator
 carries the same bytes, so a Mac with either repo gets it. Hourly, gated to once a day in
 03:00-07:59, it upgrades brew (never `--greedy`, except flutter and android-studio), installs the
 Brewfile union, updates brew's npm globals, keeps opencode, the DeepSeek key, the Android SDK,
@@ -227,33 +286,40 @@ Atlas's part is `upkeep.d/hook`, which runs `scripts/brew-upgrade.py`:
   A pin behind is also in that subject's session brief, so the session proposes the bump: a
   commit of `mise.toml` and `mise.lock`.
 - upkeep's problems and the hook's reach `atlas-brew status`, `board doctor` and home, and arrive
-  as notifications on this Mac. `upkeep off` stops it.
+  as notifications on the owner's Mac. `upkeep off` stops it.
 
 On the iPad, open the tailnet address in Safari and use Share, then Add to Home Screen.
 
 ## Assistant CLIs
 
-The one assistant is OpenCode running DeepSeek, described in `ai-config/assistants/opencode.sh`:
-where it keeps its config and how to install, update and run it. The board needs only
-`opencode`, the npm global `opencode-ai`; upkeep's opencode doctor repairs it when it breaks.
-`setup-mac.sh` fast-forwards `ai-config` first, since Atlas's pull never moves it. Then it
-runs these two, which a second run leaves unchanged:
+The one assistant is OpenCode running DeepSeek. When `ai-config/` is present,
+`ai-config/assistants/opencode.sh` describes where it keeps its config and how to install,
+update and run it; `ai-config` is optional everywhere and a friend may place their own checkout
+there or none. The board needs only `opencode`, the npm global `opencode-ai`; on the owner's
+Mac upkeep's opencode doctor repairs it when it breaks. `setup-mac.sh` fast-forwards `ai-config`
+first when present, since Atlas's pull never moves it. Then it runs these two, which a second
+run leaves unchanged:
 
 - `ai-config/scripts/install.sh` links the contract (`INSTRUCTIONS.md`) and each settings
-  file, and loads the daily audit's LaunchAgent.
+  file, and loads the daily audit's LaunchAgent; it is optional and skipped when `ai-config` is
+  absent.
 - `upkeep/upkeep.py opencode` checks opencode, the key and the parity layer, and the OpenCode
-  server restarts when what it reads changed (see *Setting up this Mac*).
+  server restarts when what it reads changed (see *Setting up the owner's Mac*).
 
 `ai-tools-update` updates each CLI the way that machine installed it: npm for a copy in
-`node_modules`, the CLI's own `update` otherwise. Nothing schedules it; upkeep keeps opencode.
+`node_modules`, the CLI's own `update` otherwise. Nothing schedules it; upkeep keeps opencode on
+the owner's Mac.
 
 ## Working in here
 
 - Commit named paths only, never `git add -A` at the root: one repository holds every
-  subject, and a blanket add files somebody else's unfinished work.
-  `bash board/scripts/save-and-push.sh "message" -- <paths>` commits and pushes named paths.
-- Edit `board/` only in a git worktree under `~/Developer/Atlas-wt/`. The main checkout serves
-  the iPad live, so a half-finished edit there breaks a lesson in progress.
+  subject, and a blanket add files somebody else's unfinished work. `board push "message" --
+  <paths>` (or `bash board/scripts/save-and-push.sh "message" -- <paths>` where bash is
+  available) commits and pushes named paths.
+- On the owner's Mac, edit `board/` only in a git worktree under `~/Developer/Atlas-wt/`. The
+  main checkout serves the iPad live, so a half-finished edit there breaks a lesson in progress.
+  A friend works in their own clone, and may use a worktree the same way.
+- Bring `main` up to date with `board pull`, which includes `upstream` when that remote exists.
 - Run `python3 board/test/run.py` before shipping board code.
 - `HANDOFF.md` holds only the work still to do.
 

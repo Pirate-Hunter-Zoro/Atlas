@@ -10,9 +10,10 @@
     uncommitted(root, rel), git_here(root)      is this file safe to overwrite
     save(root, paths, message)                  commit, then push
     save_message(paths), is_save(message)       a save's message, and reading one back
-    adopt_private(base)                         clone ai-config where it is missing
+    ai_config_url(base=None)                    the explicit optional ai-config URL
+    adopt_private(base)                         clone ai-config only when a URL is set
 
-The Mac's timed pull is `sync.Sync`; `save-and-push.sh` wraps `save`;
+The timed pull is `sync.Sync`; `save-and-push.sh` wraps `save`;
 code.py keeps its own git for a coding session's ref. While a session has
 `code` set, `commit` on main refuses its held paths (`held_refusal`), and so
 does the pre-commit hook (`audit.coding_refusals`): they reach main only through
@@ -27,10 +28,12 @@ a terminal (rebase, merge, cherry-pick, revert, bisect, detached HEAD;
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
+from urllib.parse import urlsplit
 
-from tutorboard import worktree
+from tutorboard import platforms, worktree
 
 # A save rather than a piece of work, read back by `is_save`: a commit whose
 # message (bare, or after the subject's own prefix) is one of these or starts
@@ -47,7 +50,7 @@ LOCAL_TIMEOUT = 60
 # A commit runs the hooks, and Atlas's pre-commit gate reads the staged diff.
 COMMIT_TIMEOUT = 180
 
-_ENV = {"GIT_TERMINAL_PROMPT": "0", "GIT_ASKPASS": "/bin/false"}
+_ENV = {"GIT_TERMINAL_PROMPT": "0"}
 
 # The session whose own held paths a commit may carry: set only by `board code
 # <id> --end`, read by the pre-commit hook.
@@ -84,12 +87,27 @@ def is_save(message, prefixes=()):
     return False
 
 
+def _git_env(extra=None):
+    """The environment one unattended git command runs with: no terminal
+    prompt, and no askpass helper on POSIX. On Windows GIT_ASKPASS is removed:
+    /bin/false does not exist there, and an inherited value must not leak."""
+    env = dict(os.environ)
+    env.update(_ENV)
+    env.update(platforms.git_env())
+    if extra:
+        env.update(extra)
+    if platforms.is_windows():
+        env.pop("GIT_ASKPASS", None)
+    else:
+        env["GIT_ASKPASS"] = "/bin/false"
+    return env
+
+
 def _git(root, *args, **kw):
     """`(code, output)` of one git command in `root`, stdout and stderr
     together. `env` adds to the environment. Never raises: a timeout is code
     124, a missing git 127."""
-    env = dict(os.environ, **_ENV)
-    env.update(kw.get("env") or {})
+    env = _git_env(kw.get("env"))
     try:
         p = subprocess.run(["git"] + list(args), cwd=root, env=env,
                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
@@ -130,7 +148,7 @@ def _hooks(root):
     return "enabled .githooks for this clone"
 
 
-# The Mac's session store under an Atlas root, and a session id in it.
+# The host's session store under an Atlas root, and a session id in it.
 SESSIONS = "sessions"
 _SESSION_ID = re.compile(r"\A\d{8}-\d{6}(?:-\d+)?\Z")
 MAIN = "main"
@@ -403,7 +421,7 @@ def push(root, timeout=NET_TIMEOUT, board=False):
     made (`foreign`); otherwise nothing is merged or pushed (`FOREIGN`). The
     sha checked last is the sha pushed, so a commit landing meanwhile stays.
     """
-    code, _ = _git(root, "remote", "get-url", "origin")
+    code, _ = _git(root, "remote", "get-url", "--", "origin")
     if code != 0:
         return True, "committed locally; no 'origin' remote to push to"
     code, branch = _git(root, "rev-parse", "--abbrev-ref", "HEAD")
@@ -421,7 +439,7 @@ def push(root, timeout=NET_TIMEOUT, board=False):
         _, ahead = _git(root, "rev-list", "--count", "@{upstream}..HEAD")
         if ahead.strip() == "0":
             return True, "already up to date"
-        code, out = _git(root, "fetch", "origin", branch, timeout=timeout)
+        code, out = _git(root, "fetch", "--", "origin", branch, timeout=timeout)
         if code != 0:
             return False, ("could not fetch origin/%s, so nothing was pushed:\n%s"
                            % (branch, "\n".join(out.splitlines()[-5:])))
@@ -449,15 +467,15 @@ def push(root, timeout=NET_TIMEOUT, board=False):
             if mine:
                 said.append("not pushed: " + _foreign_said(mine))
                 return False, "\n".join(said)
-            code, out = _git(root, "push", "origin",
+            code, out = _git(root, "push", "--", "origin",
                              "%s:refs/heads/%s" % (tip, MAIN), timeout=timeout)
         # Named, so `push.default` cannot make it push nothing or more.
         elif up == "origin/" + branch:
-            code, out = _git(root, "push", "origin", branch, timeout=timeout)
+            code, out = _git(root, "push", "--", "origin", branch, timeout=timeout)
         else:
             code, out = _git(root, "push", timeout=timeout)
     else:
-        code, out = _git(root, "push", "-u", "origin", branch, timeout=timeout)
+        code, out = _git(root, "push", "-u", "--", "origin", branch, timeout=timeout)
     if code != 0:
         said.append("push failed:\n%s" % "\n".join(out.splitlines()[-5:]))
         return False, "\n".join(said)
@@ -614,9 +632,7 @@ def save(root, paths, message, refuse=None):
     try:
         top = os.path.realpath(_top(root))
         from tutorboard import paths as _paths
-        worktrees = os.path.join(
-            os.environ.get("BOARD_STATE_DIR") or _paths.STATE_DIR,
-            "session-worktrees")
+        worktrees = os.path.join(_paths.STATE_DIR, "session-worktrees")
         in_worktree = top.startswith(os.path.realpath(worktrees) + os.sep)
     except (OSError, ValueError):
         in_worktree = False
@@ -640,7 +656,8 @@ def _out(root, *args, **kw):
     """git's stdout alone, or None on any failure. Never raises."""
     try:
         p = subprocess.run(["git", "--no-optional-locks"] + list(args),
-                           cwd=root, stdout=subprocess.PIPE,
+                           cwd=root, env=_git_env(),
+                           stdout=subprocess.PIPE,
                            stderr=subprocess.DEVNULL,
                            timeout=kw.get("timeout", 30))
     except (OSError, subprocess.TimeoutExpired):
@@ -742,6 +759,12 @@ def pull(root, quiet=False, timeout=60, say=None):
     refused or failed, None where there is nothing to pull (no repository, no
     origin). Never raises.
 
+    With an `upstream` remote (a fork: origin is your fork, upstream the
+    owner's repository) it fetches origin's and upstream's main, brings local
+    main up to date with both by safe fast-forward or merge (`merge_in`), and
+    pushes main to origin when that is a fast-forward. Never stashes, resets
+    or forces; session branches are never pushed.
+
     Refused, changing nothing, during a rebase, merge, cherry-pick, revert or
     bisect and on a detached HEAD.
 
@@ -765,9 +788,15 @@ def pull(root, quiet=False, timeout=60, say=None):
     cleared = worktree.clear_stale_lock(root)
     if cleared:
         tell("  " + cleared)
-    code, _ = _git(root, "remote", "get-url", "origin")
+    code, _ = _git(root, "remote", "get-url", "--", "origin")
     if code != 0:
         return None
+    code_b, branch = _git(root, "symbolic-ref", "--quiet", "--short", "HEAD")
+    has_upstream = (code_b == 0 and branch == MAIN
+                    and _git(root, "remote", "get-url", "--",
+                             "upstream")[0] == 0)
+    if has_upstream:
+        return _pull_with_upstream(root, branch, tell, timeout)
     _, before = _git(root, "rev-parse", "HEAD")
     # `pull --ff-only`, in its two halves, so the merge can refuse to
     # overwrite an ignored file (data folders are ignored); pull cannot.
@@ -791,10 +820,75 @@ def pull(root, quiet=False, timeout=60, say=None):
     return True
 
 
-# ai-config is the one private repository nested inside Atlas and ignored by
-# it. bootstrap.sh carries the same URL.
+def _ref_sha(root, *names):
+    """The commit sha of the first ref in `names` that resolves, or ""."""
+    for name in names:
+        code, out = _git(root, "rev-parse", "--verify", "--quiet",
+                         name + "^{commit}")
+        if code == 0 and out.strip():
+            return out.strip()
+    return ""
+
+
+def _pull_with_upstream(root, branch, tell, timeout):
+    """`pull` on main where a fork's `upstream` remote exists. Fetches origin
+    and upstream main, brings main to hold both without a reset or force, and
+    pushes main to origin only where that is a fast-forward."""
+    _, before = _git(root, "rev-parse", "HEAD")
+    code, out = _git(root, "fetch", "--quiet", "--", "origin", MAIN,
+                     timeout=timeout)
+    if code in (124, 127):
+        tell("  could not reach origin; working with what is here")
+        return False
+    if code != 0:
+        tell("  not synced: %s" % why(out, "fetch origin failed"))
+        return False
+    origin_sha = _ref_sha(root, "refs/remotes/origin/" + MAIN, "FETCH_HEAD")
+    code, out = _git(root, "fetch", "--quiet", "--", "upstream", MAIN,
+                     timeout=timeout)
+    if code in (124, 127):
+        tell("  could not reach upstream; working with what is here")
+        return False
+    if code != 0:
+        tell("  not synced: %s" % why(out, "fetch upstream failed"))
+        return False
+    upstream_sha = _ref_sha(root, "refs/remotes/upstream/" + MAIN, "FETCH_HEAD")
+    for label, sha in (("origin/" + MAIN, origin_sha),
+                       ("upstream/" + MAIN, upstream_sha)):
+        if not sha:
+            continue
+        if _git(root, "merge-base", "--is-ancestor", sha, "HEAD")[0] == 0:
+            continue
+        ok, said = merge_in(root, sha, label, timeout=timeout)
+        if not ok:
+            tell("  not synced: %s" % " ".join(said.split()))
+            return False
+    _, after = _git(root, "rev-parse", "HEAD")
+    if before != after:
+        _, n = _git(root, "rev-list", "--count", "%s..%s" % (before, after))
+        tell("  pulled %s commit(s) from another machine" % n)
+    # Push to the fork only when origin's main is an ancestor of the result:
+    # a fast-forward, never a force, and never a session branch.
+    if origin_sha and origin_sha != after and not _is_session_branch(branch) \
+            and _git(root, "merge-base", "--is-ancestor", origin_sha,
+                     after)[0] == 0:
+        code, out = _git(root, "push", "--", "origin",
+                         "%s:refs/heads/%s" % (after, MAIN), timeout=timeout)
+        if code != 0:
+            tell("  not pushed: origin did not take main: %s"
+                 % why(out, "push failed"))
+        else:
+            tell("  pushed main to origin")
+    return True
+
+
+# ai-config is optional: a friend may keep their own checkout at ai-config/
+# or none at all. A URL is never baked into this repository; an explicit
+# ATLAS_AI_CONFIG_URL or config.json `ai_config_url` is the only source.
 AI_CONFIG = "ai-config"
-AI_CONFIG_URL = "https://github.com/Pirate-Hunter-Zoro/ai-config.git"
+AI_CONFIG_SCHEMES = ("https", "ssh", "file", "git")
+_SCP_URL = re.compile(r"\A([A-Za-z0-9._-]+)@([A-Za-z0-9.-]+):([^\s]+)\Z")
+
 
 # How often the ear moves an existing ai-config forward. Atlas's pull never
 # does, because Atlas ignores it, and a fetch every 20 s pass is one more round
@@ -803,6 +897,79 @@ PRIVATE_EVERY = 300
 PRIVATE_STAMP = "ai-config-pull.json"
 # install.sh's own bound: it links files and copies a few units.
 PRIVATE_LINK_TIMEOUT = 180
+
+
+_DRIVE_PATH = re.compile(r"\A[A-Za-z]:[\\/]")
+
+
+def ai_config_url(base=None):
+    """The explicit ai-config clone URL, or None. Only `ATLAS_AI_CONFIG_URL`
+    in the environment or `ai_config_url` in config.json is accepted; no
+    owner repository URL is built into this code. A value starting with `-`,
+    a URL whose host or path starts with `-`, a value carrying control
+    characters or whitespace, a git transport using `::` (such as `ext::`),
+    or a scheme other than https, ssh, file or git is refused. A local
+    absolute or relative path (including a Windows drive path) or an scp-like
+    ssh address is allowed, provided it contains no other scheme prefix."""
+    if "ATLAS_AI_CONFIG_URL" in os.environ:
+        raw = os.environ.get("ATLAS_AI_CONFIG_URL")
+    else:
+        try:
+            from . import paths
+            raw = paths.config().get("ai_config_url")
+        except (OSError, ValueError):
+            raw = None
+    if not isinstance(raw, str) or not raw:
+        return None
+    if raw != raw.strip():
+        return None
+    said = raw
+    if said.startswith("-"):
+        return None
+    if any(ord(c) < 32 or ord(c) == 127 for c in said):
+        return None
+    if any(c.isspace() for c in said):
+        return None
+    # Git's <transport>::<address> syntax (ext::, file::, ...) is never a
+    # clone URL this configuration accepts.
+    if "::" in said:
+        return None
+    if "://" in said:
+        scheme, rest = said.split("://", 1)
+        if scheme.lower() not in AI_CONFIG_SCHEMES or not rest:
+            return None
+        if "\\" in said:
+            return None
+        try:
+            parts = urlsplit(said)
+        except ValueError:
+            return None
+        if parts.scheme.lower() not in AI_CONFIG_SCHEMES:
+            return None
+        if scheme.lower() != "file" and not parts.hostname:
+            return None
+        if (parts.hostname or "").startswith("-"):
+            return None
+        if (parts.path or "").startswith("-"):
+            return None
+        return said
+    m = _SCP_URL.match(said)
+    if m:
+        host, path = m.group(2), m.group(3)
+        if host.startswith("-") or path.startswith("-"):
+            return None
+        return said
+    # A scalar local path: an absolute POSIX path, a home/dot relative path,
+    # a path with a separator, or an absolute Windows drive path. Anything
+    # with a colon that is not a drive prefix is a scheme-like value and is
+    # refused (including `ext:...`).
+    if _DRIVE_PATH.match(said):
+        return said
+    if ":" in said:
+        return None
+    if said.startswith(("~", ".", "/")) or "/" in said or "\\" in said:
+        return said
+    return None
 
 
 def sync_private(base, state_dir, now=None, every=PRIVATE_EVERY, say=None,
@@ -815,9 +982,11 @@ def sync_private(base, state_dir, now=None, every=PRIVATE_EVERY, say=None,
     for the same refusals -- a merge in progress, a detached HEAD, local edits
     git will not carry; None when ai-config has no origin to pull from);
     `linked` None when nothing moved, else whether `scripts/install.sh` ran
-    clean, which is what puts a new file or link in place. The time of each try
-    is kept in `state_dir/PRIVATE_STAMP`, so a restarted server waits out the
-    same interval. `say` hears a pull that moved and a failure, nothing else.
+    clean, which is what puts a new file or link in place. On Windows bash and
+    scripts/install.sh are not required: a missing script or bash skips the
+    relink silently. The time of each try is kept in
+    `state_dir/PRIVATE_STAMP`, so a restarted server waits out the same
+    interval. `say` hears a pull that moved and a failure, nothing else.
     Never raises on git or the script.
     """
     import time
@@ -844,14 +1013,18 @@ def sync_private(base, state_dir, now=None, every=PRIVATE_EVERY, say=None,
            else (said[-1] if said else "pull refused")}
     if moved:
         script = os.path.join(repo, "scripts", "install.sh")
-        try:
-            p = run(["bash", script], cwd=repo, stdout=subprocess.PIPE,
-                    stderr=subprocess.STDOUT, universal_newlines=True,
-                    timeout=PRIVATE_LINK_TIMEOUT,
-                    env=dict(os.environ, GIT_TERMINAL_PROMPT="0"))
-            rec["linked"] = p.returncode == 0
-        except (OSError, subprocess.SubprocessError):
-            rec["linked"] = False
+        if platforms.is_windows() and (
+                not os.path.isfile(script) or not shutil.which("bash")):
+            rec["linked"] = None
+        else:
+            env = _git_env()
+            try:
+                p = run(["bash", script], cwd=repo, stdout=subprocess.PIPE,
+                        stderr=subprocess.STDOUT, universal_newlines=True,
+                        timeout=PRIVATE_LINK_TIMEOUT, env=env)
+                rec["linked"] = p.returncode == 0
+            except (OSError, subprocess.SubprocessError):
+                rec["linked"] = False
     try:
         os.makedirs(state_dir, exist_ok=True)
         tmp = stamp + ".tmp"
@@ -863,7 +1036,7 @@ def sync_private(base, state_dir, now=None, every=PRIVATE_EVERY, say=None,
     if say is not None:
         if moved:
             say("ai-config: moved to %s%s" % (
-                after[:12], "" if rec["linked"] else
+                after[:12], "" if rec["linked"] is not False else
                 ", but scripts/install.sh failed; run it by hand"))
         elif ok is False:
             say("ai-config: not moved forward: %s" % rec["why"])
@@ -871,18 +1044,28 @@ def sync_private(base, state_dir, now=None, every=PRIVATE_EVERY, say=None,
 
 
 def adopt_private(base, quiet=True, run=subprocess.run):
-    """Clone or adopt ai-config when this checkout lacks its repository,
-    through `bootstrap.sh --private-only`. True if it ran."""
-    if os.path.exists(os.path.join(base, AI_CONFIG, ".git")):
+    """Clone ai-config into `base` only when an explicit URL is configured
+    (`ai_config_url`), and never when the directory already holds files.
+    True when a clone was attempted. With no configured URL, or with
+    ai-config already present, this does nothing and says nothing: ai-config
+    is optional everywhere."""
+    dest = os.path.join(base, AI_CONFIG)
+    if os.path.exists(os.path.join(dest, ".git")):
         return False
-    script = os.path.join(base, "board", "bootstrap.sh")
-    if not os.path.isfile(script):
+    url = ai_config_url(base)
+    if not url:
         return False
+    if os.path.exists(dest):
+        try:
+            if os.listdir(dest):
+                return False
+        except OSError:
+            return False
+    env = _git_env()
     try:
-        p = run(["bash", script, "--private-only"], cwd=base,
+        p = run(["git", "clone", "-q", "--", url, dest], cwd=base, env=env,
                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                universal_newlines=True, timeout=600,
-                env=dict(os.environ, GIT_TERMINAL_PROMPT="0"))
+                universal_newlines=True, timeout=600)
     except (OSError, subprocess.SubprocessError):
         return False
     if not quiet:

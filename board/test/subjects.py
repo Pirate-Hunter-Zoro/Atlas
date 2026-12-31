@@ -22,7 +22,7 @@ sys.path.insert(0, ROOT)
 
 os.environ.pop("TUTORBOARD_COURSES", None)
 
-from tutorboard import subjects  # noqa: E402
+from tutorboard import platforms, subjects  # noqa: E402
 from tutorboard.course import config                         # noqa: E402
 
 fails = []
@@ -192,7 +192,7 @@ try:
     cfg = config.read_config(one)
     check("read_config returns name and check",
           cfg["name"] == "Conf"
-          and cfg["check"] == {"all": ["bash", "-c", "make test"],
+          and cfg["check"] == {"all": platforms.shell_command("make test"),
                                "line": "make test"}
           and "relay" not in cfg)
     check("and ignores stance, aim, subtitle and mode",
@@ -326,7 +326,8 @@ try:
         os.makedirs(os.path.dirname(os.path.join(box, rel)), exist_ok=True)
         open(os.path.join(box, rel), "w").close()
     found = toolplan.markers(os.path.join(box, "projects", "R"))
-    got = [(m, os.path.relpath(d, box)) for m, _l, d in found]
+    got = [(m, os.path.relpath(d, box).replace(os.sep, "/"))
+           for m, _l, d in found]
     check("markers count at the root and one directory down, never in target/, "
           "build/, node_modules/, zig-out/, zig-pkg/ or a dot directory",
           got == [("mise.toml", "projects/R"), ("Cargo.toml", "projects/R/app"),
@@ -357,7 +358,9 @@ for subject in subjects.all():
           % (subject["id"], (found[0][0] if found else at_root[0])), bool(named))
     for marker, lock, where in found:
         check("%s: %s has %s beside it" % (
-            subject["id"], os.path.relpath(os.path.join(where, marker), subject["root"]),
+            subject["id"],
+            os.path.relpath(os.path.join(where, marker), subject["root"])
+            .replace(os.sep, "/"),
             lock), os.path.isfile(os.path.join(where, lock)))
 
 print()

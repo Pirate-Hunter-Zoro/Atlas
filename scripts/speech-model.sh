@@ -21,7 +21,30 @@ NAME="ggml-small-q5_1.bin"
 URL="${SPEECH_MODEL_URL:-https://huggingface.co/ggerganov/whisper.cpp/resolve/main/$NAME}"
 SHA256="${SPEECH_MODEL_SHA256:-ae85e4a935d7a567bd102fe55afc16bb595bdb618e11b2fc7591bc08120411bb}"
 
-DIR="${TUTORBOARD_MODELS:-$HOME/.local/share/tutor-board/models}"
+# A relative, traversal or control-bearing HOME/TUTORBOARD_MODELS must not
+# become a write path: fall back to the account's home or the default models
+# directory.
+safe_abs() {
+  local value="$1"
+  [ -n "$value" ] || return 1
+  case "$value" in /*) ;; *) return 1 ;; esac
+  [[ "$value" =~ [[:cntrl:]] ]] && return 1
+  case "/$value" in */../*|*/..) return 1 ;; esac
+  printf '%s' "$value"
+}
+account_home() {
+  local user home
+  user="$(id -un 2>/dev/null)" || return 1
+  if command -v getent >/dev/null 2>&1; then
+    home="$(getent passwd "$user" 2>/dev/null | cut -d: -f6)"
+  elif command -v dscl >/dev/null 2>&1; then
+    home="$(dscl . -read "/Users/$user" NFSHomeDirectory 2>/dev/null | awk '{print $2}')"
+  fi
+  safe_abs "$home"
+}
+SAFE_HOME="$(safe_abs "${HOME:-}")" || SAFE_HOME="$(account_home)" || SAFE_HOME="/"
+HOME="$SAFE_HOME"; export HOME
+DIR="$(safe_abs "${TUTORBOARD_MODELS:-}")" || DIR="$HOME/.local/share/tutor-board/models"
 DEST="$DIR/$NAME"
 
 sum_of() { shasum -a 256 "$1" 2>/dev/null | cut -d' ' -f1; }

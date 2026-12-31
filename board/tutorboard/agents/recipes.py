@@ -14,12 +14,10 @@ import os
 import shutil
 import time
 
-from tutorboard import keys, limits, machine, paths, subjects
+from tutorboard import keys, limits, machine, paths, platforms, subjects
 
-CONFIG_DIR = os.path.join(
-    os.environ.get("XDG_CONFIG_HOME", os.path.join(os.path.expanduser("~"), ".config")),
-    "tutor-board")
-CONFIG = os.path.join(CONFIG_DIR, "config.json")
+CONFIG_DIR = paths.CONFIG_DIR
+CONFIG = paths.CONFIG
 
 NAME = "deepseek"
 LABEL = "DeepSeek"
@@ -87,7 +85,7 @@ def load_config():
     # Atlas root, so it is dropped for the one this package derives.
     said = cfg.get("courses_dir")
     if said:
-        said = os.path.expanduser(said)
+        said = platforms.expanduser(said)
         if not os.path.isdir(os.path.join(said, "board", "tutorboard")):
             cfg["courses_dir"] = subjects.root()
     return cfg
@@ -105,6 +103,23 @@ READONLY_DENIES = {
 }
 
 
+def opencode_exe():
+    """The opencode binary to run: `TUTORBOARD_OPENCODE`, else opencode on
+    PATH. On Windows a native opencode.exe is preferred over the npm
+    opencode.cmd shim, because cmd.exe evaluates metacharacters in a batch
+    command line; a batch shim is still used, with the prompt moved to a file
+    by `runner.turn.run_turn`."""
+    exe = os.environ.get("TUTORBOARD_OPENCODE")
+    if exe:
+        return exe
+    if platforms.is_windows():
+        for cand in ("opencode.exe", "opencode", "opencode.cmd"):
+            found = shutil.which(cand)
+            if found:
+                return found
+    return "opencode"
+
+
 def spec(readonly=False):
     """The DeepSeek recipe, a copy, with `TUTORBOARD_OPENCODE` applied.
 
@@ -112,8 +127,8 @@ def spec(readonly=False):
     `OPENCODE_CONFIG_CONTENT`, for a helper call that must only read.
     """
     got = copy.deepcopy(DEEPSEEK)
-    exe = os.environ.get("TUTORBOARD_OPENCODE")
-    if exe:
+    exe = opencode_exe()
+    if exe and exe != "opencode":
         got["headless_first"][0] = exe
     if readonly:
         cfg = json.loads(got["env"]["OPENCODE_CONFIG_CONTENT"])
@@ -137,10 +152,17 @@ def this_host():
 
 def ready(now=None):
     """Why DeepSeek cannot take a turn on this machine now, or None, from disk
-    alone: no opencode, no key, or a spent balance (`limits.mark_limited`)."""
+    alone: no opencode, no key, or a spent balance (`limits.mark_limited`).
+    A Windows batch shim whose path has cmd.exe metacharacters is refused
+    rather than launched through cmd."""
     exe = spec()["headless_first"][0]
-    if not shutil.which(exe):
+    found = shutil.which(exe)
+    if not found:
         return "`%s` is not on the path here" % exe
+    if platforms.is_windows() and platforms.is_batch(found) \
+            and not platforms.batch_path_safe(found):
+        return ("`%s` is a batch shim whose path has shell metacharacters; "
+                "install a native opencode.exe" % found)
     if not keys.have(KEY):
         why = keys.why_not()
         return "%s is not in %s or %s%s" % (KEY, keys.store(), paths.DEEPSEEK_KEY,

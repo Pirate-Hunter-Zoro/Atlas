@@ -5,9 +5,63 @@ assigning to them; state a test can reach is state a test will corrupt.
 """
 
 import os
+import re
+
+from . import platforms
 
 
-HOME = os.path.expanduser("~")
+def _safe_abs(value):
+    """An absolute path string with no control characters and no `..`
+    traversal segment, or None. Used for every environment-derived directory
+    so a bad HOME/XDG/state value falls back instead of escaping or
+    corrupting a path."""
+    if not isinstance(value, str) or not value:
+        return None
+    if any(ord(c) < 32 or ord(c) == 127 for c in value):
+        return None
+    if ".." in re.split(r"[\\/]+", value):
+        return None
+    if not os.path.isabs(value):
+        return None
+    return value
+
+
+def _env_abs(name):
+    return _safe_abs(os.environ.get(name))
+
+
+def _safe_home():
+    """The home directory from validated environment values, else the account
+    database or a safe absolute fallback. Never a relative or control-bearing
+    path."""
+    for name in ("HOME", "USERPROFILE"):
+        got = _env_abs(name)
+        if got:
+            return got
+    got = _safe_abs((os.environ.get("HOMEDRIVE") or "")
+                    + (os.environ.get("HOMEPATH") or ""))
+    if got:
+        return got
+    try:
+        import pwd
+        got = _safe_abs(pwd.getpwuid(os.getuid()).pw_dir)
+        if got:
+            return got
+    except (ImportError, KeyError, OSError, AttributeError):
+        pass
+    try:
+        import tempfile
+        got = _safe_abs(tempfile.gettempdir())
+        if got:
+            return got
+    except OSError:
+        pass
+    return os.path.abspath(os.sep)
+
+
+HOME = _safe_home()
+_XDG_CONFIG = _env_abs("XDG_CONFIG_HOME") or os.path.join(HOME, ".config")
+_XDG_CACHE = _env_abs("XDG_CACHE_HOME") or os.path.join(HOME, ".cache")
 
 # The tool itself, derived from this file so either spelling of the home
 # directory works.
@@ -39,17 +93,13 @@ def main_checkout(top=ATLAS):
 # `<main checkout>-wt/`, beside the main checkout, which serves the iPad live.
 WORKTREES = main_checkout().rstrip(os.sep) + "-wt" + os.sep
 
-CONFIG_DIR = os.path.join(
-    os.environ.get("XDG_CONFIG_HOME", os.path.join(HOME, ".config")),
-    "tutor-board")
+CONFIG_DIR = os.path.join(_XDG_CONFIG, "tutor-board")
 CONFIG = os.path.join(CONFIG_DIR, "config.json")
 # Credentials, outside the public tree; only `keys.py` opens them. The
 # DeepSeek key is read from `KEYS`, else from `DEEPSEEK_KEY`, the file the
-# other repositories on this Mac share.
+# other repositories on this host share.
 KEYS = os.path.join(CONFIG_DIR, "keys.env")
-DEEPSEEK_KEY = os.path.join(
-    os.environ.get("XDG_CONFIG_HOME", os.path.join(HOME, ".config")),
-    "api-keys", "deepseek_key")
+DEEPSEEK_KEY = os.path.join(_XDG_CONFIG, "api-keys", "deepseek_key")
 
 # The one port the board listens on, unless config.json says `port`.
 PORT = 8778
@@ -77,24 +127,22 @@ def port():
 
 # Deleted things, one `<stamp>/` per delete, kept 30 days.
 # `TUTORBOARD_TRASH` moves it for tests.
-TRASH = (os.environ.get("TUTORBOARD_TRASH")
+TRASH = (_env_abs("TUTORBOARD_TRASH")
          or os.path.join(HOME, ".local", "share", "tutor-board", "trash"))
 
 # The shared PDF page cache (`course/paper.py`), outside the tree so a cached
 # page can never be committed. `TUTORBOARD_PAGES` moves it.
-PAGES = (os.environ.get("TUTORBOARD_PAGES")
-         or os.path.join(os.environ.get("XDG_CACHE_HOME") or os.path.join(HOME, ".cache"),
-                         "tutor-board", "pages"))
+PAGES = (_env_abs("TUTORBOARD_PAGES")
+         or os.path.join(_XDG_CACHE, "tutor-board", "pages"))
 
 # Synthesised speech, one `<sha>.m4a` a phrase (`speech/synth.py`), outside the
 # tree so audio can never be committed. `TUTORBOARD_SPEECH` moves it.
-SPEECH = (os.environ.get("TUTORBOARD_SPEECH")
-          or os.path.join(os.environ.get("XDG_CACHE_HOME") or os.path.join(HOME, ".cache"),
-                          "tutor-board", "speech"))
+SPEECH = (_env_abs("TUTORBOARD_SPEECH")
+          or os.path.join(_XDG_CACHE, "tutor-board", "speech"))
 
 # The local speech-to-text model (`scripts/speech-model.sh` fetches it).
 # `TUTORBOARD_MODELS` moves it.
-MODELS = (os.environ.get("TUTORBOARD_MODELS")
+MODELS = (_env_abs("TUTORBOARD_MODELS")
           or os.path.join(HOME, ".local", "share", "tutor-board", "models"))
 
 # What the hub stats each second in a session directory. A directory counts
@@ -117,7 +165,7 @@ def same_dir(a, b):
 
 # What this machine has worked out about itself (pinned name, known-good exit
 # node, usage limits): nobody's to edit. `BOARD_STATE_DIR` moves it for tests.
-STATE_DIR = os.environ.get("BOARD_STATE_DIR") or \
+STATE_DIR = _env_abs("BOARD_STATE_DIR") or \
     os.path.join(HOME, ".local", "state", "tutor-board")
 
 
@@ -127,7 +175,7 @@ STATE_DIR = os.environ.get("BOARD_STATE_DIR") or \
 # A directory outside the tree on purpose, because it cannot go in a public
 # repository: ARTIFACTS (large job output). Never symlinked in. Named here so
 # "which directories may a path from a file reach" has one answer.
-ARTIFACTS = os.environ.get("TUTORBOARD_ARTIFACTS") or os.path.join(HOME, "artifacts")
+ARTIFACTS = _env_abs("TUTORBOARD_ARTIFACTS") or os.path.join(HOME, "artifacts")
 
 
 def outside_tree():

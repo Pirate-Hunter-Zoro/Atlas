@@ -5,7 +5,7 @@ The payload is the session's and nothing else's: session.json, the newest
 WINDOW cards and their ink, the turns, the unread count, the slate, the
 drafts, the agent, the write-up's status, the problem on their screen and
 the subject's macros; and one
-shared key, `sync`, the Mac's sync health. What the subject holds -- its
+shared key, `sync`, the host's sync health. What the subject holds -- its
 problem sets -- is `GET /subject.json` (`subject_info`), fetched when the
 board opens and when the drawer does. Older cards are
 `GET /cards?before=<n>` (`older_cards`).
@@ -189,7 +189,7 @@ class Hub:
             "speech": subject_cfg.get("speech"),
             # The subject's macros, so KaTeX matches LaTeX.
             "macros": coursemacros.for_workspace(repo.root),
-            # The Mac's sync health, the same for every session.
+            # This machine's sync health, the same for every session.
             "sync": _safe(sync.health, sync.atlas_of(repo.root), None, False),
         }
         for key in GONE:

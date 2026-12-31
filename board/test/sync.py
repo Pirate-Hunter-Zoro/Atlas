@@ -49,7 +49,8 @@ os.environ["BOARD_NO_TAILNET"] = "1"
 # This machine's git config is not the test's: no signing, no push.default.
 _gitconfig = os.path.join(box, "gitconfig")
 with open(_gitconfig, "w") as _fh:
-    _fh.write("[init]\n\tdefaultBranch = main\n")
+    _fh.write("[init]\n\tdefaultBranch = main\n[core]\n\tautocrlf = false\n"
+              "[safe]\n\tdirectory = *\n")
 os.environ["GIT_CONFIG_GLOBAL"] = _gitconfig
 os.environ["GIT_CONFIG_NOSYSTEM"] = "1"
 for name in ("TUTORBOARD_SESSION", "TUTORBOARD_TURN", "TUTORBOARD_PORT",
@@ -345,9 +346,8 @@ try:
     # network coming back: the first good pass clears it.
     with open(os.path.join(w.state, sync.PULL_STATE), "w") as fh:
         json.dump({"ok": False, "step": "ls-remote", "t": 1,
-                   "said": "fatal: unable to access 'https://github.com/"
-                           "Pirate-Hunter-Zoro/Atlas.git/': Could not resolve "
-                           "host: github.com"}, fh)
+                   "said": "fatal: unable to access 'https://example.invalid/"
+                           "Atlas.git/': Could not resolve host: example.invalid"}, fh)
     got = w.sync(mac).once()
     told = sync.health(mac, state_dir=w.state, fresh=True)
     check("a restarted sync clears a stale ls-remote failure once origin "

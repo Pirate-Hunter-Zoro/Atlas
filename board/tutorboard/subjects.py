@@ -15,7 +15,7 @@ import os
 import re
 import shutil
 
-from . import paths
+from . import paths, platforms
 
 
 # Parent directory -> kind, in the order subjects are listed.
@@ -85,22 +85,25 @@ class Refused(ValueError):
 
 def root():
     """The Atlas root, the parent of `board/`; `TUTORBOARD_COURSES` overrides
-    it for tests."""
+    it for tests when it is a safe absolute path (no control characters, no
+    `..` traversal). Anything else falls back to this checkout's root."""
     said = os.environ.get("TUTORBOARD_COURSES")
     if said:
-        return os.path.realpath(os.path.expanduser(said))
+        safe = platforms.safe_abs_path(platforms.expanduser(said))
+        if safe:
+            return os.path.realpath(safe)
     return os.path.dirname(os.path.dirname(os.path.dirname(
         os.path.realpath(__file__))))
 
 
 def _base(base):
-    return os.path.realpath(os.path.expanduser(base)) if base else root()
+    return os.path.realpath(platforms.expanduser(base)) if base else root()
 
 
 def tree_base(base):
     """The tree a write for a subject lookup at `base` lands in: `base`
     itself (a session's branch worktree included), never folded to main."""
-    return os.path.realpath(os.path.expanduser(base)) if base else root()
+    return os.path.realpath(platforms.expanduser(base)) if base else root()
 
 
 def _name(where, slug):
@@ -284,7 +287,7 @@ def find(ident, base=None):
     # worktree; the worktree's own subjects come first, then the main
     # checkout's. Any other base asks the main checkout's discovery.
     if "/" in raw or os.sep in raw:
-        full_ = os.path.expanduser(raw)
+        full_ = platforms.expanduser(raw)
         if not os.path.isabs(full_):
             full_ = os.path.join(tree_base(base), full_)
         inner = sessionbranch.base_for_path(full_)
@@ -310,7 +313,7 @@ def find(ident, base=None):
     # worktree (a session's own tree).
     if not os.path.isabs(raw):
         return None
-    real = os.path.realpath(os.path.expanduser(raw))
+    real = os.path.realpath(platforms.expanduser(raw))
     from . import sessionbranch                          # local: a cycle
     inner = sessionbranch.base_for_path(real)
     if inner:

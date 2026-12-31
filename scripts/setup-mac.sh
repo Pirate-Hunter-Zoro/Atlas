@@ -1,15 +1,20 @@
 #!/usr/bin/env bash
 # ---------------------------------------------------------------------------
-# setup-mac.sh -- make this MacBook Air the Atlas host, fully up to date.
+# setup-mac.sh -- the owner's Mac convenience: bring this Mac host up to date,
+# including the board server, LaunchAgents, Homebrew toolchain and tailnet.
 #
 #     cd ~/Developer/Atlas && bash scripts/setup-mac.sh
 #
-# This is the one Mac: it serves the board, runs every turn, and is the machine
-# the iPad reaches. There is no second host and no coding-only checkout.
+# A friend on Windows, Linux or macOS runs the cross-platform standard-library
+# Python setup instead (no bash, Homebrew, launchd, Tailscale or Azure needed):
 #
-# A fresh clone or an old checkout, it does the same thing, and a second run
-# changes nothing. A Mac with no Homebrew gets it first (upkeep/setup-mac.sh
-# --homebrew), which asks for the password once:
+#     python3 board/bin/board setup
+#
+# This Mac is the owner's serving host: it serves the board, runs every turn
+# and is the machine the iPad reaches. A fresh clone or an old checkout, this
+# script does the same thing, and a second run changes nothing. A Mac with no
+# Homebrew gets it first (upkeep/setup-mac.sh --homebrew), which asks for the
+# password once:
 #
 #   1  main, fast-forward only; once, the checkouts of the retired vendor
 #      submodules go, and so do retired projects that hold only caches
@@ -39,7 +44,30 @@
 set -uo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-LOGS="${XDG_STATE_HOME:-$HOME/.local/state}/atlas-setup"
+# A relative, traversal or control-bearing HOME/XDG_STATE_HOME must not become
+# a write path: fall back to the account's home or ~/.local/state.
+safe_abs() {
+  local value="$1"
+  [ -n "$value" ] || return 1
+  case "$value" in /*) ;; *) return 1 ;; esac
+  [[ "$value" =~ [[:cntrl:]] ]] && return 1
+  case "/$value" in */../*|*/..) return 1 ;; esac
+  printf '%s' "$value"
+}
+account_home() {
+  local user home
+  user="$(id -un 2>/dev/null)" || return 1
+  if command -v getent >/dev/null 2>&1; then
+    home="$(getent passwd "$user" 2>/dev/null | cut -d: -f6)"
+  elif command -v dscl >/dev/null 2>&1; then
+    home="$(dscl . -read "/Users/$user" NFSHomeDirectory 2>/dev/null | awk '{print $2}')"
+  fi
+  safe_abs "$home"
+}
+SAFE_HOME="$(safe_abs "${HOME:-}")" || SAFE_HOME="$(account_home)" || SAFE_HOME="/"
+HOME="$SAFE_HOME"; export HOME
+SAFE_STATE="$(safe_abs "${XDG_STATE_HOME:-}")" || SAFE_STATE=""
+LOGS="${SAFE_STATE:-$HOME/.local/state}/atlas-setup"
 mkdir -p "$LOGS"
 cd "$ROOT" || exit 1
 for d in /opt/homebrew/bin /usr/local/bin "$HOME/.local/bin"; do
@@ -52,7 +80,7 @@ good() { printf '  ok    %s\n' "$*"; }
 warn() { printf '  ----  %s\n' "$*"; problems=$((problems + 1)); }
 
 [ "$(uname -s)" = Darwin ] \
-  || { echo "this is not a Mac; Atlas runs on a Mac only."; exit 1; }
+  || { echo "this is not a Mac; setup-mac.sh is the owner's macOS convenience host script. Use: python3 board/bin/board setup"; exit 1; }
 # A bare Mac: Homebrew first, at the terminal, since its installer asks for
 # the password. It lands in /opt/homebrew/bin, already on the PATH above.
 if ! command -v brew >/dev/null 2>&1; then
@@ -274,7 +302,7 @@ if [ -f ai-config/scripts/install.sh ]; then
     && good "ai-config linked (contract, settings, daily audit)" \
     || warn "ai-config's install.sh failed; see $LOGS/ai-config-install.log"
 else
-  warn "no ai-config here; bootstrap clones it, then rerun"
+  good "ai-config not present (optional)"
 fi
 # OpenCode makes this directory on its first start. Made now, the key sync
 # writes OpenCode's copy of the key into it, so the server has it from then.

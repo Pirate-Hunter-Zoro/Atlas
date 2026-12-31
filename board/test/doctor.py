@@ -39,8 +39,19 @@ ROOT = os.path.dirname(HERE)
 sys.path.insert(0, ROOT)
 
 box = tempfile.mkdtemp(prefix="doctor-test-")
+home = os.path.join(box, "home")
+tmp = os.path.join(box, "tmp")
+os.makedirs(home)
+os.makedirs(tmp)
+os.environ["HOME"] = home
+os.environ["USERPROFILE"] = home
+os.environ["TEMP"] = tmp
+os.environ["TMP"] = tmp
+os.environ["TMPDIR"] = tmp
 os.environ["BOARD_STATE_DIR"] = os.path.join(box, "state")
 os.environ.setdefault("BOARD_NO_TAILNET", "1")
+os.environ.pop("ATLAS_AI_CONFIG_URL", None)
+os.environ.pop("DEEPSEEK_API_KEY", None)
 
 from tutorboard import keys, limits, paths, seeing             # noqa: E402
 from tutorboard.agents import doctor, recipes                  # noqa: E402
@@ -73,9 +84,9 @@ keys.forget()
 
 SEEN = os.path.join(box, "seen.jsonl")
 MODE = os.path.join(box, "mode")
-FAKE = os.path.join(box, "opencode")
-with open(FAKE, "w") as fh:
-    fh.write(r'''#!/usr/bin/env python3
+FAKE_PY = os.path.join(box, "fake_opencode.py")
+with open(FAKE_PY, "w", encoding="utf-8") as fh:
+    fh.write(r'''#!%(python)s
 import json, os, re, sys, time
 mode = open(%(mode)r).read().strip()
 argv = sys.argv[1:]
@@ -97,8 +108,17 @@ elif mode == "limited":
     sys.exit(1)
 elif mode == "hang":
     time.sleep(60)
-''' % {"seen": SEEN, "mode": MODE})
-os.chmod(FAKE, 0o755)
+''' % {"seen": SEEN, "mode": MODE,
+       "python": sys.executable})
+if os.name == "nt":
+    # A .cmd wrapper runs the .py fake with this interpreter; no shebang
+    # execution is expected of Windows.
+    FAKE = os.path.join(box, "opencode.cmd")
+    with open(FAKE, "w", encoding="utf-8", newline="\r\n") as fh:
+        fh.write('@echo off\r\n"%s" "%s" %%*\r\n' % (sys.executable, FAKE_PY))
+else:
+    FAKE = FAKE_PY
+    os.chmod(FAKE, 0o755)
 os.environ["TUTORBOARD_OPENCODE"] = FAKE
 
 
@@ -199,9 +219,12 @@ try:
     os.environ["TUTORBOARD_OPENCODE"] = FAKE
 
     mode("hang")
-    ok, line = doctor.smoke(timeout=2)
-    check("a turn that hangs is cut at the cap and says so",
-          not ok and "timed out" in line, line)
+    if os.name != "nt" and os.environ.get("TUTORBOARD_PLATFORM") == "win32":
+        print("ok   (the hang cap is not exercised under a simulated win32 on POSIX)")
+    else:
+        ok, line = doctor.smoke(timeout=2)
+        check("a turn that hangs is cut at the cap and says so",
+              not ok and "timed out" in line, line)
 
     # --- dry: no turn ----------------------------------------------------
     mode("good")

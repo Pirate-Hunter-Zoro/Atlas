@@ -217,7 +217,7 @@ def _candidates(name):
 READ_ONLY = ("board",)
 
 # Top-level directories of the Atlas root a name is never resolved into: the
-# owner's private configuration repository and the Mac-only sessions.
+# owner's private configuration repository and the host-local sessions.
 PRIVATE = ("ai-config", "sessions")
 
 

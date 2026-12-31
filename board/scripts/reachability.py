@@ -37,11 +37,11 @@ BOARD = os.path.dirname(HERE)
 if BOARD not in sys.path:
     sys.path.insert(0, BOARD)
 
-from tutorboard import paths                    # noqa: E402
+from tutorboard import paths, platforms         # noqa: E402
 from tutorboard.net import tailscale            # noqa: E402
 
 TS_APP = getattr(tailscale, "TAILSCALE_APP", "/Applications/Tailscale.app")
-STATE_DIR = os.environ.get("BOARD_STATE_DIR") or paths.STATE_DIR
+STATE_DIR = platforms.safe_abs_path(os.environ.get("BOARD_STATE_DIR")) or paths.STATE_DIR
 LOG = os.path.join(STATE_DIR, "reachability.log")
 
 
@@ -79,6 +79,8 @@ def _start_tailscale_app():
 
     `REACH_TEST_OPEN` (a test-only shim path) stands in for `open`, so a test
     never launches the real desktop app."""
+    if not platforms.is_mac():
+        return False
     shim = os.environ.get("REACH_TEST_OPEN") or ""
     if shim and os.path.isfile(shim) and os.access(shim, os.X_OK):
         return _run([shim, "-a", "Tailscale", "-g"], timeout=10)
@@ -101,7 +103,7 @@ def _assert_serve(port):
 
 def _kickstart_board():
     """Restart the board's LaunchAgent, on macOS with a user session only."""
-    if sys.platform != "darwin":
+    if not platforms.is_mac():
         return False
     uid = os.getuid()
     return _run(["launchctl", "kickstart", "-k", "gui/%d/tutor-board" % uid], timeout=15)
@@ -112,6 +114,9 @@ def once(port, timeout=8):
     port = _valid_port(port)
     if os.environ.get("BOARD_NO_TAILNET"):
         log("skipped: BOARD_NO_TAILNET is set")
+        return 0
+    if not platforms.is_mac():
+        log("skipped: the tailnet reachability guard is a macOS convenience")
         return 0
     info = tailscale.reachable(port=port, timeout=timeout)
     if info.get("ok"):

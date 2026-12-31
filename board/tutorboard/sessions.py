@@ -18,7 +18,7 @@
     give(id)          hand a canvas to the tutor: one waking `[canvas]` line
     all(), get(id), path(id), repo(id)
 
-A session is Mac-only and ignored (`/sessions/`; the audit refuses any path
+A session is host-local and ignored (`/sessions/`; the audit refuses any path
 under it) and persists until `end`. session.json = {id, title, subject,
 mode, opened, ended, writeup, problem, seen, code, view, doc, hidden?,
 sent_late?, canvas?, given?};
@@ -27,7 +27,7 @@ root or null, `problem` the label of the write-up's problem on their screen
 or null,
 times local `YYYY-MM-DD HH:MM:SS`. `sent_late`, the subject id, is set when
 a session taught bound to nothing is sent at or after its End, and cleared
-once its wrap-up has written it up there. `code` is the coding session as the Mac last
+once its wrap-up has written it up there. `code` is the coding session as the host last
 heard it ({ref, sha, paths, step, subject, prev, seen, at}); while set,
 `gitops.commit` refuses the held paths on main and `board push` goes to the
 ref. A canvas (`view: slate`) records where its pages are filed as `canvas`
@@ -51,7 +51,7 @@ import threading
 import time
 import urllib.parse
 
-from . import gitops, paths, subjects
+from . import gitops, paths, platforms, subjects
 from .course import repo as course_repo
 
 STORE = "sessions"
@@ -93,7 +93,7 @@ def store(base=None):
     try:
         from . import sessionbranch
         inner = sessionbranch.base_for_path(os.path.realpath(
-            os.path.expanduser(said)))
+            platforms.expanduser(said)))
     except (ImportError, OSError, ValueError):
         inner = None
     if inner:
@@ -1004,7 +1004,7 @@ def set_code(sid, code, base=None):
 
 def coding(base=None):
     """`{id: code}` for every session in the store with `code` set, ended or
-    not: a coding session on a laptop outlives the Mac session's End."""
+    not: a coding session on a laptop outlives the host session's End."""
     out = {}
     for rec in all(base):
         code = rec.get("code")

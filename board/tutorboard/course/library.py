@@ -19,7 +19,7 @@ import subprocess
 import time
 
 from . import paper
-from .. import artifacts, paths, subjects
+from .. import artifacts, paths, platforms, subjects
 
 # A stem with neither a source nor a PDF is not a document.
 SOURCE = (".tex", ".md")
@@ -778,7 +778,7 @@ def _pointed_at(root):
     for rel in named:
         if not os.path.dirname(rel.lstrip("~/")):
             continue                      # a bare name; the second pass has it
-        tries = ([os.path.expanduser(rel)] if rel.startswith("~")
+        tries = ([platforms.expanduser(rel)] if rel.startswith("~")
                  else [os.path.join(root, rel), os.path.join(parent, rel),
                        os.path.join(base, rel)])
         for candidate in tries:
@@ -834,7 +834,7 @@ def _drawer_rel(root, path):
     root = os.path.realpath(root)
     if path.startswith(root + os.sep):
         return os.path.relpath(path, root)
-    home = os.path.realpath(os.path.expanduser("~"))
+    home = os.path.realpath(platforms.home_dir())
     if path.startswith(home + os.sep):
         return "~/" + os.path.relpath(path, home)
     return path
@@ -856,7 +856,7 @@ def drawer_find(root, ident_wanted):
         return None, None
     for doc in drawer(root):
         if doc["id"] == wanted:
-            target = os.path.realpath(os.path.expanduser(doc["rel"])
+            target = os.path.realpath(platforms.expanduser(doc["rel"])
                                       if doc["rel"].startswith("~")
                                       else os.path.join(root, doc["rel"]))
             if not _ours(target):

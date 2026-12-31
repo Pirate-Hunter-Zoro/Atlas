@@ -1,4 +1,4 @@
-"""sync.py -- the Mac's git sync, and where what reaches it lands.
+"""sync.py -- the host's git sync, and where what reaches it lands.
 
     wake(subject, session, line)   the one door for a machinery line
     notices(atlas)                 the lines no session took, newest first
@@ -6,7 +6,7 @@
     health(atlas)                  the not-synced and brew lines, GET /sync.json
     Sync(atlas)                    the server's sync thread
 
-`wake` is how a coding step reaches the Mac (D16): with a
+`wake` is how a coding step reaches the host (D16): with a
 stored session, reopen it if ended, append to its inbox and queue a turn;
 with none, or a gone one, append to `sessions/.notices.jsonl` and start
 nothing. `wake=False` writes a non-waking line.
@@ -24,7 +24,7 @@ fast-forwarded every few minutes and relinked when it moved
 (`gitops.sync_private`). A moved code ref is
 fetched and recorded in session.json `code`; a step wakes the session with
 `[code] step N: ...` and brings unchanged held files to the new tip; a
-deleted ref releases them with a non-waking `[unheld]` line. A Mac-local
+deleted ref releases them with a non-waking `[unheld]` line. A host-local
 session's `refs/heads/code/*` is listed here too, every pass and without the
 network, and recorded with `local`; its files are this working tree's own, so
 nothing is brought or put back, and the thread never releases it (`board code
@@ -186,7 +186,7 @@ def forget():
 
 
 def pull_health(state_dir=None):
-    """pull.json as the Mac's health: `{ok, said, step, at}`, `said` being
+    """pull.json as the host's health: `{ok, said, step, at}`, `said` being
     "not synced: <git's words>" when the last pull, merge or ls-remote
     failed or was skipped; None where the sync thread has written none."""
     from . import paths
@@ -209,7 +209,7 @@ def pull_health(state_dir=None):
 
 
 def health(atlas, state_dir=None, brew=True, fresh=False):
-    """The Mac's sync health: `{ok, synced, down, pull, lines}`. `lines` are
+    """The host's sync health: `{ok, synced, down, pull, lines}`. `lines` are
     the sentences to show, worst first, `[]` when all is well: the not-synced
     line, then (with `brew`) the machine's `upkeep:`, `atlas:` and `tools:`
     lines (`brewcare.lines`). The board's payload asks without `brew`, so a lesson
@@ -266,7 +266,7 @@ class Sync(object):
         """`(main, code, error)`: origin's main sha (None when it has none),
         `{ref: sha}` for its code refs, and the reason when the ask failed."""
         from . import gitops
-        code, out = gitops._git(self.atlas, "ls-remote", "origin",
+        code, out = gitops._git(self.atlas, "ls-remote", "--", "origin",
                                 "refs/heads/main", "refs/heads/code/*",
                                 timeout=LS_TIMEOUT)
         if code != 0:
@@ -283,9 +283,26 @@ class Sync(object):
                 refs[ref] = sha
         return main, refs, None
 
+    def upstream_main(self):
+        """upstream's main sha when an `upstream` remote exists and answers,
+        else None. A fork's upstream is part of bringing main up to date."""
+        from . import gitops
+        if gitops._git(self.atlas, "remote", "get-url", "--",
+                       "upstream")[0] != 0:
+            return None
+        code, out = gitops._git(self.atlas, "ls-remote", "--", "upstream",
+                                "refs/heads/main", timeout=LS_TIMEOUT)
+        if code != 0:
+            return None
+        for line in out.splitlines():
+            parts = line.split()
+            if len(parts) == 2 and parts[1] == "refs/heads/main":
+                return parts[0]
+        return None
+
     def local_refs(self):
         """`{ref: sha}` for the `refs/heads/code/*` this checkout keeps
-        itself: Mac-local coding sessions, never pushed, each with a
+        itself: host-local coding sessions, never pushed, each with a
         registration here that says `local`. No network. None when git
         cannot say."""
         from . import code as coding, gitops
@@ -348,6 +365,7 @@ class Sync(object):
         the ls-remote failed, False when nothing came in or it failed."""
         from . import gitops
         main, refs, error = self.ls_remote()
+        upstream_main = None if error else self.upstream_main()
         pulled = None
         if error:
             if self._record(False, "ls-remote", error):
@@ -367,29 +385,34 @@ class Sync(object):
         except Exception as exc:                             # noqa: BLE001
             self.say("sync: hearing the code refs failed: %r" % (exc,))
         if not error:
-            # ai-config is ignored by Atlas, so a pull never brings it back,
-            # and never moves it forward either: that is sync_private's, on
-            # its own slower clock.
-            gitops.adopt_private(self.atlas)
+            # ai-config is optional: adopt_private clones only when an
+            # explicit ATLAS_AI_CONFIG_URL or config ai_config_url is set, and
+            # never clones the owner's repository by default.
+            if gitops.ai_config_url(self.atlas):
+                gitops.adopt_private(self.atlas)
             try:
                 gitops.sync_private(self.atlas, os.path.dirname(self.state),
                                     say=self.say)
             except Exception as exc:                         # noqa: BLE001
                 self.say("sync: moving ai-config forward failed: %r" % (exc,))
-            if main and not self.contains(main) and self._ahead_of(main):
+            upstream_new = (upstream_main
+                            and not self.contains(upstream_main))
+            if main and not self.contains(main) and self._ahead_of(main) \
+                    and not upstream_new:
                 pulled = self._merge(main)
-            elif main and not self.contains(main):
+            elif upstream_new or (main and not self.contains(main)):
                 said = []
                 ok = gitops.pull(self.atlas, quiet=True, timeout=PULL_TIMEOUT,
                                  say=said.append)
                 self.pulls += 1
                 pulled = ok is True
                 why = said[-1] if said else "pull refused"
+                remote = upstream_main if upstream_new else main
                 # Said once per new failure, not every pass it repeats.
                 if self._record(pulled, "pull", "" if pulled else why,
-                                remote=main) and not pulled:
+                                remote=remote) and not pulled:
                     self.say("sync: the pull of %s failed: %s"
-                             % (main[:12], why))
+                             % ((remote or "")[:12], why))
             elif self._last is not None and not self._last[0][0] \
                     and self._last[0][1] == "push":
                 # A merge this thread made, not pushed yet.
@@ -416,7 +439,7 @@ class Sync(object):
                                "@{upstream}")
         if code != 0 or up != "origin/" + gitops.MAIN:
             return False
-        code, _ = gitops._git(self.atlas, "fetch", "--quiet", "origin",
+        code, _ = gitops._git(self.atlas, "fetch", "--quiet", "--", "origin",
                               gitops.MAIN, timeout=PULL_TIMEOUT)
         if code != 0:
             return False
@@ -513,7 +536,7 @@ class Sync(object):
 
     def _fetch(self, sid):
         from . import code as coding, gitops
-        code, out = gitops._git(self.atlas, "fetch", "--quiet", "origin",
+        code, out = gitops._git(self.atlas, "fetch", "--quiet", "--", "origin",
                                 "+%s:%s" % (coding.ref(sid), coding.tracking(sid)),
                                 timeout=gitops.NET_TIMEOUT)
         return "" if code == 0 else ((out.splitlines() or ["fetch failed"])[-1])

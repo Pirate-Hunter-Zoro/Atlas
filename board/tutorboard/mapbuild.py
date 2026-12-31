@@ -21,7 +21,7 @@ import tempfile
 import threading
 import time
 
-from . import media, subjects
+from . import media, platforms, subjects
 from .agents import oneshot
 
 STATUS_FILE = "map-build.json"
@@ -77,15 +77,7 @@ def _write_json(path, data):
 def _pid_alive(pid):
     if not isinstance(pid, int) or isinstance(pid, bool) or pid <= 0:
         return False
-    try:
-        os.kill(pid, 0)
-    except ProcessLookupError:
-        return False
-    except PermissionError:
-        return True
-    except OSError:
-        return False
-    return True
+    return platforms.pid_alive(pid)
 
 
 _PATH_TOKEN = re.compile(r"(?<![\w.])/(?:[^\s'\"`<>]+/)*[^\s'\"`<>]*")
@@ -838,7 +830,7 @@ def start_build(root, subject_id, book, event, clarification=None, base=None):
     """Claim the subject and start one daemon map build. False when a build is
     already running. Validates the subject, root and inputs first."""
     real, medium = media.identify(root)
-    base_dir = os.path.realpath(os.path.expanduser(base)) if base \
+    base_dir = os.path.realpath(platforms.expanduser(base)) if base \
         else subjects.root()
     found = subjects.find(subject_id, base_dir) if subject_id else None
     if not found:

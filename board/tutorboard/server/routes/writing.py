@@ -518,7 +518,7 @@ def _landed(h, repo, got):
 # A PDF FROM A URL
 # ---------------------------------------------------------------------------
 # Only these schemes are fetched, before a redirect and after it: a file://
-# or ftp:// answer would read the Mac's own disk or a server nobody chose.
+# or ftp:// answer would read this machine's own disk or a server nobody chose.
 FETCH_SCHEMES = ("http", "https")
 FETCH_TIMEOUT = 60
 # The whole download's limit: FETCH_TIMEOUT bounds one read, so a server

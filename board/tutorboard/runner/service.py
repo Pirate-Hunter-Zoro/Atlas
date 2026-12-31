@@ -23,13 +23,12 @@ mid-turn loses nothing: `recover` kills the group and re-queues the message.
 
 import collections
 import os
-import signal
 import sys
 import threading
 import time
 import traceback
 
-from tutorboard import paths, sessionbranch, sessions
+from tutorboard import paths, platforms, sessionbranch, sessions
 from tutorboard.agents import recipes
 from tutorboard.course import config as course_config
 from tutorboard.lesson import cards as lesson_cards, inbox
@@ -140,18 +139,19 @@ def configured_concurrency():
 
 def kill_group(pgid, needle=None, grace=KILL_GRACE):
     """SIGTERM the process group `pgid`, then SIGKILL what is left after
-    `grace` seconds. Only while its leader still looks like `needle` (the
-    recipe's executable), since a pid outlives nothing. True if one was
-    signalled."""
+    `grace` seconds. On Windows terminate the process tree. Only while its
+    leader still looks like `needle` (the recipe's executable), since a pid
+    outlives nothing. True if one was signalled."""
     try:
         pgid = int(pgid)
     except (TypeError, ValueError):
         return False
     if pgid <= 1 or not daemon.pid_alive(pgid, needle):
         return False
-    try:
-        os.killpg(pgid, signal.SIGTERM)
-    except OSError:
+    if platforms.is_windows():
+        return bool(platforms.kill_group(pgid))
+    import signal
+    if not platforms.kill_group(pgid, signal.SIGTERM):
         return False
     end = time.time() + grace
     while time.time() < end:
@@ -160,10 +160,7 @@ def kill_group(pgid, needle=None, grace=KILL_GRACE):
         except OSError:
             return True
         time.sleep(0.1)
-    try:
-        os.killpg(pgid, signal.SIGKILL)
-    except OSError:
-        pass
+    platforms.kill_group(pgid, signal.SIGKILL)
     return True
 
 

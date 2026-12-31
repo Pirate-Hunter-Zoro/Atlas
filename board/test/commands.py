@@ -30,9 +30,23 @@ BOARD = os.path.join(ROOT, "bin", "board")
 sys.path.insert(0, ROOT)
 
 work = tempfile.mkdtemp(prefix="commands-")
+home = os.path.join(work, "home")
+tmp = os.path.join(work, "tmp")
+os.makedirs(home)
+os.makedirs(tmp)
+gitconfig = os.path.join(home, ".gitconfig")
+with open(gitconfig, "w", encoding="utf-8") as fh:
+    fh.write("[init]\n\tdefaultBranch = main\n[core]\n\tautocrlf = false\n"
+             "[safe]\n\tdirectory = *\n")
+os.environ.update(HOME=home, USERPROFILE=home, TEMP=tmp, TMP=tmp, TMPDIR=tmp,
+                  GIT_CONFIG_GLOBAL=gitconfig, GIT_CONFIG_NOSYSTEM="1")
+os.environ.pop("DEEPSEEK_API_KEY", None)
+os.environ.pop("ATLAS_AI_CONFIG_URL", None)
 ENV = dict(os.environ, XDG_CONFIG_HOME=os.path.join(work, "xdg"),
-           BOARD_STATE_DIR=os.path.join(work, "state"))
-for k in ("TUTORBOARD_SESSION", "TUTORBOARD_TURN", "TUTORBOARD_COURSES"):
+           BOARD_STATE_DIR=os.path.join(work, "state"),
+           BOARD_NO_TAILNET="1")
+for k in ("TUTORBOARD_SESSION", "TUTORBOARD_TURN", "TUTORBOARD_COURSES",
+          "GIT_ASKPASS"):
     ENV.pop(k, None)
 
 from tutorboard import sessions                               # noqa: E402

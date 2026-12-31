@@ -62,6 +62,7 @@ UPKEEP_DRY_RUN=1 makes every mutating call a description. Stdlib only and
 import json
 import os
 import plistlib
+import re
 import shutil
 import subprocess
 import sys
@@ -72,21 +73,52 @@ from datetime import datetime
 
 sys.dont_write_bytecode = True
 
-HOME = os.path.expanduser("~")
+def _safe_abs(value):
+    """An absolute path with no control characters and no `..` segment, or
+    None. Environment-derived directories fall back rather than escape."""
+    if not isinstance(value, str) or not value:
+        return None
+    if any(ord(c) < 32 or ord(c) == 127 for c in value):
+        return None
+    if ".." in re.split(r"[\\/]+", value):
+        return None
+    if not os.path.isabs(value):
+        return None
+    return value
+
+
+def _home():
+    """The home directory: HOME wins when absolute and safe, even on Windows,
+    then USERPROFILE, then HOMEDRIVE/HOMEPATH, then the OS lookup."""
+    for name in ("HOME", "USERPROFILE"):
+        said = _safe_abs(os.environ.get(name))
+        if said:
+            return said
+    drive = os.environ.get("HOMEDRIVE") or ""
+    path = os.environ.get("HOMEPATH") or ""
+    said = _safe_abs(drive + path)
+    if said:
+        return said
+    return _safe_abs(os.path.expanduser("~")) or os.path.abspath(os.sep)
+
+
+HOME = _home()
 HERE = os.path.dirname(os.path.realpath(__file__))
 ATLAS = os.path.dirname(HERE)
 BOARD_DIR = os.path.join(ATLAS, "board")
 SCRIPT = os.path.realpath(__file__)
 
-STATE_DIR = os.environ.get("BOARD_STATE_DIR") or os.path.join(HOME, ".local", "state",
-                                                              "tutor-board")
+STATE_DIR = _safe_abs(os.environ.get("BOARD_STATE_DIR")) or os.path.join(
+    HOME, ".local", "state", "tutor-board")
 STATE = os.path.join(STATE_DIR, "atlas-upkeep.json")
 TOOLS_JSON = os.path.join(STATE_DIR, "tools.json")
-SETUP_DIR = os.path.join(os.environ.get("XDG_STATE_HOME")
-                         or os.path.join(HOME, ".local", "state"), "atlas-setup")
+SETUP_DIR = os.path.join(
+    _safe_abs(os.environ.get("XDG_STATE_HOME"))
+    or os.path.join(HOME, ".local", "state"), "atlas-setup")
 LOG = os.path.join(SETUP_DIR, "upkeep-hook.log")
-CONFIG_DIR = os.path.join(os.environ.get("XDG_CONFIG_HOME")
-                          or os.path.join(HOME, ".config"), "tutor-board")
+CONFIG_DIR = os.path.join(
+    _safe_abs(os.environ.get("XDG_CONFIG_HOME"))
+    or os.path.join(HOME, ".config"), "tutor-board")
 BOARD_CONFIG = os.path.join(CONFIG_DIR, "config.json")
 AGENTS = os.path.join(HOME, "Library", "LaunchAgents")
 BOARD_AGENT = os.path.join(AGENTS, "tutor-board.plist")
@@ -488,8 +520,12 @@ def mise_env(where):
 
 def mise_state_dir():
     """mise's state directory, where `tracked-configs` lives."""
-    return os.environ.get("MISE_STATE_DIR") or os.path.join(
-        os.environ.get("XDG_STATE_HOME") or os.path.join(HOME, ".local", "state"), "mise")
+    said = _safe_abs(os.environ.get("MISE_STATE_DIR"))
+    if said:
+        return said
+    xdg = _safe_abs(os.environ.get("XDG_STATE_HOME")) or os.path.join(
+        HOME, ".local", "state")
+    return os.path.join(xdg, "mise")
 
 
 def under_atlas(path):

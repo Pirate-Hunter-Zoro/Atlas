@@ -83,7 +83,7 @@ The assistant runs these. The student never does.
                                        move an upload into the bound subject,
                                        materials/ by default; its ink follows
     board open <file.pdf> [--subject <id>]
-                                       copy a PDF on this Mac into a new
+                                       copy a PDF on this machine into a new
                                        "Annotate <name>" session to write on;
                                        --subject binds it and files the copy.
                                        Prints the URL
@@ -127,6 +127,9 @@ The assistant runs these. The student never does.
                                        to a Brewfile or mise.toml, commit and push,
                                        then start its install in the background.
                                        `board tools add mise <name>@<version>` pins a version
+    board setup                        cross-platform first run (Windows, Linux,
+                                       macOS): config, launcher, hooks, remotes;
+                                       idempotent, needs no bash, brew or ai-config
     board doctor [--dry]               what the machine has, then one real
                                        DeepSeek turn, one look through the
                                        vision route and one word spoken and
@@ -162,7 +165,8 @@ if __name__ == "__main__" and sys.argv[1:2] == ["code"]:
     sys.exit(_code.main(sys.argv[2:]))
 from tutorboard import (brief, gitops,
                         limits, machine, memo,
-                        paths, plain, reasoning, seeing, sense, sessions, tex, worktree)
+                        paths, plain, platforms, reasoning, seeing, sense, sessions,
+                        tex, worktree)
 from tutorboard import subjects
 from tutorboard import mode as session_mode
 from tutorboard.net import egress, tailscale
@@ -205,6 +209,27 @@ def server_answers(port=None, timeout=3.0):
         return False
 
 
+def serving_configured():
+    """Is this host explicitly configured to serve the board? A serving
+    config.json (port, serve, host or tailnet), BOARD_SERVING=1, or an
+    installed tutor-board LaunchAgent. A fresh home with none of those passes
+    status/doctor even when the machine happens to be on a tailnet."""
+    if os.environ.get("BOARD_SERVING"):
+        return True
+    cfg = paths.config()
+    if isinstance(cfg, dict) and any(k in cfg for k in
+                                     ("port", "serve", "tailnet")):
+        return True
+    try:
+        plist = os.path.join(platforms.home_dir(), "Library", "LaunchAgents",
+                             "tutor-board.plist")
+        if os.path.exists(plist):
+            return True
+    except (OSError, ValueError):
+        pass
+    return False
+
+
 def tailnet_reach(port=None):
     """Reachability of the board over the tailnet: tailscale up, serve exposing
     the board's port, and local /health 200. None when the board is told not to
@@ -231,22 +256,38 @@ def reach_line(info, healthy=True):
 
 def cmd_status(live, args):
     """Is the one board server up, and where this session stands. With no
-    session named, the server line alone. Exit 1 when the board is not
-    reachable over the tailnet (with BOARD_NO_TAILNET set, when the local
-    server is down)."""
+    session named, the server line alone. On Windows and Linux the tailnet is
+    optional, and a host with no Tailscale login is not a failure: only an
+    explicitly serving Mac (Tailscale Running and linked) whose board is not
+    reachable over the tailnet exits 1. A down local server is not a failure
+    on a host that is not serving the board; BOARD_NO_TAILNET never touches
+    the tailnet and exits 0."""
     port = paths.port()
     up = server_answers(port)
     print("server:  %s on 127.0.0.1:%d" % ("up" if up else "down", port))
     if os.environ.get("BOARD_NO_TAILNET"):
         # A test is asking: never touch the tailnet, and keep the status
-        # contract (the server line alone when there is no session).
+        # contract (the server line alone when there is no session). A board
+        # server is a Mac convenience, so a down server is not a failure.
         if live is not None:
             print(reach_line(None, healthy=up))
-        code = 0 if up else 1
-    else:
+        code = 0
+    elif not platforms.is_mac():
+        print("reachable: not checked (tailnet is optional on %s)"
+              % platforms.platform_name())
+        code = 0
+    elif serving_configured():
         info = tailscale.reachable(port=port)
-        print(reach_line(info, healthy=up))
-        code = 0 if info.get("ok") else 1
+        if info.get("tailscale") == "ok":
+            print(reach_line(info, healthy=up))
+            code = 0 if info.get("ok") else 1
+        else:
+            print("reachable: not checked (tailnet not up; loopback works)")
+            code = 0
+    else:
+        print("reachable: not checked (tailnet optional; not configured as "
+              "a serving host)")
+        code = 0
     if live is None:
         return code
     st = live.state()
@@ -1743,7 +1784,7 @@ def cmd_file(live, args):
 
 
 def cmd_open(live, args):
-    """Open a PDF on this Mac on the iPad, to write on.
+    """Open a PDF on this machine on the board, to write on.
 
     board open <file.pdf> [--subject <id>]
         copies the PDF -- never moves it -- into the uploads/ of a new session
@@ -1768,7 +1809,7 @@ def cmd_open(live, args):
     if len(rest) != 1 or rest[0].startswith("--"):
         print("usage: board open <file.pdf> [--subject <id>]", file=sys.stderr)
         return 2
-    src = os.path.abspath(os.path.expanduser(rest[0]))
+    src = os.path.abspath(platforms.expanduser(rest[0]))
     if not os.path.isfile(src):
         print("board open: no file %s" % src, file=sys.stderr)
         return 1
@@ -2686,8 +2727,18 @@ def cmd_textbook(live, args):
                   "documentation is Markdown" % sub, file=sys.stderr)
             return 1
         if sub in scripts:
-            return subprocess.call(["bash", os.path.join(TOOL, "scripts",
-                                                         scripts[sub]), where] + rest)
+            script = os.path.join(TOOL, "scripts", scripts[sub])
+            if platforms.is_windows() and not shutil.which("bash"):
+                print("board textbook %s: %s needs bash, which this Windows "
+                      "machine does not have; run its steps by hand"
+                      % (sub, script), file=sys.stderr)
+                return 1
+            try:
+                return subprocess.call(["bash", script, where] + rest)
+            except OSError as exc:
+                print("board textbook %s: could not run %s: %s"
+                      % (sub, script, exc), file=sys.stderr)
+                return 1
         if sub == "status":
             got = book.status(where)
             if flag("--json"):
@@ -2870,7 +2921,7 @@ def cmd_hear(live, args):
         print("board hear <file> -- a .heard.json, or audio with --lang",
               file=sys.stderr)
         return 1
-    path = os.path.abspath(os.path.expanduser(rest[0]))
+    path = os.path.abspath(platforms.expanduser(rest[0]))
     if not os.path.isfile(path):
         print("there is no file at %s" % path, file=sys.stderr)
         return 1
@@ -2971,9 +3022,12 @@ def cmd_doctor(live, args):
     server), then one real DeepSeek turn (`agents/doctor.py`): a code word in
     the prompt has to come back. Then the vision route gets one witness strip,
     whose digits have to come back. `--dry` spends no turn: it says whether
-    one can run here and what would run, and names the vision route. Inside a
-    turn it is always dry, since a turn starting a turn is a bill nobody asked
-    for. Exit 1 when anything failed.
+    one can run here and what would run, and names the vision route. A fresh
+    host with no DeepSeek key or opencode yet gets a next step from --dry
+    instead of a failure; so do Windows/Linux hosts, where TeX, brew, launchd,
+    Tailscale and Azure are not required. Inside a turn it is always dry,
+    since a turn starting a turn is a bill nobody asked for. Exit 1 when
+    something required failed.
     """
     from tutorboard.agents import doctor as smoke
     dry = "--dry" in args or bool(os.environ.get("TUTORBOARD_TURN"))
@@ -2981,7 +3035,21 @@ def cmd_doctor(live, args):
     print()
     if dry and "--dry" not in args:
         print("inside a turn: dry, no turn is spent")
-    ok = smoke.cmd_doctor(dry=dry) == 0 and ok
+    if dry:
+        why = smoke.recipes.ready()
+        if why:
+            print("dry  deepseek  not configured yet: %s" % why)
+            print("next: put your DeepSeek key at %s (mode 600 on POSIX) or "
+                  "export DEEPSEEK_API_KEY, and have opencode on PATH"
+                  % paths.KEYS)
+            seen, line = smoke.vision(dry=True)
+            print(line)
+            smoke_ok = bool(seen)
+        else:
+            smoke_ok = smoke.cmd_doctor(dry=True) == 0
+    else:
+        smoke_ok = smoke.cmd_doctor(dry=False) == 0
+    ok = smoke_ok and ok
     # Speech: the chains, the local recipe's state, and, spent, one word
     # spoken and heard back (`speech/witness.py`).
     from tutorboard.speech import witness
@@ -2991,35 +3059,52 @@ def cmd_doctor(live, args):
 
 
 def machine_check():
-    """What this machine has, printed. True when nothing is missing."""
+    """What this machine has, printed. True when nothing required is missing.
+    On Windows and Linux TeX, poppler/gs, Homebrew/launchd, Tailscale, Azure
+    speech and the Mac upkeep checks are optional and never fail; on a Mac
+    without a Tailscale login the tailnet is optional too. The teaching key
+    is a next step, not a machine failure: a non-dry doctor run fails on it
+    through `agents/doctor.py`."""
     import platform as _pl
     import shutil as _sh
+    plat = platforms.platform_name()
+    mac = platforms.is_mac()
     env_path = tex.tex_env().get("PATH", "")
     ok = True
-    print("system:   %s %s" % (_pl.system(), _pl.machine()))
+    print("system:   %s %s" % (plat, _pl.machine()))
     print("python:   %s" % sys.version.split()[0])
     for exe in ("latex", "pdflatex", "dvisvgm"):
         found = _sh.which(exe, path=env_path)
-        print("%-9s %s" % (exe + ":", found or "MISSING"))
-        ok = ok and bool(found)
+        if mac:
+            print("%-9s %s" % (exe + ":", found or "MISSING"))
+            ok = ok and bool(found)
+        else:
+            print("%-9s %s" % (exe + ":", found or
+                               "optional (not required on %s)" % plat))
     print("katex:    %s" % ("vendored" if os.path.exists(
-        os.path.join(TOOL, "web", "katex", "katex.min.js")) else "MISSING"))
-    # Not fatal: without a renderer the iPad can save a PDF but not read one
-    # on the board (`paper.renderer`).
+        os.path.join(TOOL, "web", "katex", "katex.min.js")) else
+        "MISSING" if mac else "optional"))
+    # Without a renderer the Mac board can save a PDF but not read one on the
+    # board (`paper.renderer`); it is never fatal, and off a Mac it is optional.
     _rend = paper.renderer()
-    print("pdf pages: %s" % (
-        "%s  (a document can be read on the board)" % _rend[1] if _rend
-        else "no pdftoppm, pdftocairo or gs — a PDF can be saved to the device "
-             "but not read on the board. Install poppler (brew install poppler, "
-             "or your package manager) to fix that."))
+    if _rend:
+        print("pdf pages: %s  (a document can be read on the board)" % _rend[1])
+    elif mac:
+        print("pdf pages: no pdftoppm, pdftocairo or gs — a PDF can be saved to "
+              "the device but not read on the board. Install poppler (brew "
+              "install poppler, or your package manager) to fix that.")
+    else:
+        print("pdf pages: optional (no pdftoppm, pdftocairo or gs on %s)" % plat)
     node = _sh.which("node")
     if node:
         p = subprocess.run([node, "-e", "require('jsdom')"], cwd=TOOL,
                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         print("tests:    %s" % ("all suites runnable" if p.returncode == 0 else
-                                "run `bash test/all.sh` — it fetches what it needs"))
+                                "run `python3 board/test/run.py` — it fetches "
+                                "what it needs"))
     else:
-        print("tests:    node not installed (the board does not need it)")
+        print("tests:    node not installed (the board does not need it; "
+              "core tests: `python3 board/test/run.py`)")
     print("atlas:    %s" % subjects.root())
     print("node:     %s" % this_node())
     print("server:   %s on 127.0.0.1:%d" % (
@@ -3029,39 +3114,60 @@ def machine_check():
         print("allowance: GONE until %s — '%s' has nothing left to spend here"
               % (time.strftime("%H:%M", time.localtime(lim["until"])),
                  lim.get("agent") or "the tutor"))
-    xn = egress.exit_node()
-    if xn:
-        print("exit node: %s  (every request a tutor makes leaves from there)"
-              % xn["name"])
-        print("egress:   %s" % ("reachable" if egress.egress_ok()
-                                else "NOT REACHABLE — board egress --repair"))
     if os.environ.get("BOARD_NO_TAILNET"):
-        info = None
-        print("tailnet:  not checked (BOARD_NO_TAILNET is set; this machine calls "
-              "itself '%s')" % tailscale.tailnet_hostname())
+        # Suppress every tailnet and egress probe on every platform, including
+        # a Mac: a synthetic darwin test must never ask the real tailscale.
+        print("tailnet:  not checked (BOARD_NO_TAILNET is set; this machine "
+              "calls itself '%s')" % tailscale.tailnet_hostname())
+        print("egress:   not checked (BOARD_NO_TAILNET is set)")
         print(reach_line(None, healthy=server_answers()))
     else:
-        info = tailscale.reachable(port=paths.port())
-        print("tailnet:  %s  (this machine calls itself '%s'; backend %s)"
-              % (info.get("tailscale") if info.get("tailscale") != "ok" else "ok",
-                 tailscale.tailnet_hostname(), info.get("backend_state") or "none"))
-        print(reach_line(info))
-        if not info.get("ok"):
-            ok = False
-    # Not fatal: upkeep is the machine's job (upkeep/, and Atlas's
-    # upkeep.d/hook), not the board's.
-    from tutorboard import brewcare
-    print("upkeep:   %s" % brewcare.summary())
-    # The tools neither brew nor mise keeps current, the mise pins behind and
-    # whatever a deleted subject left installed (scripts/tools.sh, toolplan).
-    print("tools:    %s" % brewcare.tools_doctor())
-    for line in brewcare.lines():
-        if line.startswith("tools: "):
-            print("          %s" % line)
+        if mac:
+            xn = egress.exit_node()
+            if xn:
+                print("exit node: %s  (every request a tutor makes leaves from there)"
+                      % xn["name"])
+                print("egress:   %s" % ("reachable" if egress.egress_ok()
+                                        else "NOT REACHABLE — board egress --repair"))
+        if not mac:
+            print("tailnet:  optional on %s (this machine calls itself '%s')"
+                  % (plat, tailscale.tailnet_hostname()))
+            print("reachable: not checked (tailnet is optional on %s)" % plat)
+        elif serving_configured():
+            info = tailscale.reachable(port=paths.port())
+            print("tailnet:  %s  (this machine calls itself '%s'; backend %s)"
+                  % (info.get("tailscale") if info.get("tailscale") != "ok" else "ok",
+                     tailscale.tailnet_hostname(), info.get("backend_state") or "none"))
+            if info.get("tailscale") == "ok":
+                print(reach_line(info))
+                if not info.get("ok"):
+                    ok = False
+            else:
+                print("reachable: not checked (tailnet not up; loopback works)")
+        else:
+            print("tailnet:  not checked (not configured as a serving host; "
+                  "this machine calls itself '%s')" % tailscale.tailnet_hostname())
+            print("reachable: not checked (tailnet optional; loopback works)")
+    # Not fatal: upkeep is the Mac's job (upkeep/, and Atlas's upkeep.d/hook),
+    # not the board's, and not required off a Mac.
+    if mac:
+        from tutorboard import brewcare
+        print("upkeep:   %s" % brewcare.summary())
+        # The tools neither brew nor mise keeps current, the mise pins behind
+        # and whatever a deleted subject left installed (scripts/tools.sh).
+        print("tools:    %s" % brewcare.tools_doctor())
+        for line in brewcare.lines():
+            if line.startswith("tools: "):
+                print("          %s" % line)
+    else:
+        print("upkeep:   optional (macOS upkeep is not required on %s)" % plat)
+        print("tools:    optional (Mac tool descriptors are not required on %s)"
+              % plat)
 
     # --- and the half of the machine that actually teaches -------------------
     print()
-    return tutor_health() and ok
+    tutor_health()
+    return ok
 
 
 def tutor_health():
@@ -3077,14 +3183,16 @@ def tutor_health():
 def cmd_pull(live, args):
     """board pull [--quiet] [--atlas <dir>]
 
-    Fast-forward Atlas (`gitops.pull`), then name every subject whose lockfile
-    it moved (`gitops.lockfiles_moved`), even with --quiet, since
-    `scripts/setup.sh` must rebuild those. Then fast-forward ai-config now and
-    relink it if it moved (`gitops.sync_private`), because Atlas's pull never
-    moves it. Refused during a rebase, merge or on a detached HEAD. Exit 1 when
-    either pull was refused or failed; 0 when they ran or there is no origin
-    to pull from. The board server's sync thread pulls on its own; this is
-    the by-hand one.
+    Fast-forward Atlas (`gitops.pull`), including a fork's `upstream` remote
+    when present, then name every subject whose lockfile it moved
+    (`gitops.lockfiles_moved`), even with --quiet, since the subject
+    toolchains must rebuild those (`board setup` or, on the owner's Mac,
+    `bash scripts/setup.sh`). Then fast-forward ai-config when it is present
+    and relink it if it moved (`gitops.sync_private`), because Atlas's pull
+    never moves it; ai-config absent is not an error. Refused during a rebase,
+    merge or on a detached HEAD. Exit 1 when either pull was refused or
+    failed; 0 when they ran or there is no origin to pull from. The board
+    server's sync thread pulls on its own; this is the by-hand one.
     """
     base = _flag_value(args, "--atlas") or subjects.root()
     # `board pull` is about the main checkout only: a session's worktree is
@@ -3100,8 +3208,10 @@ def cmd_pull(live, args):
         _, after = gitops._git(base, "rev-parse", "HEAD")
         moved = gitops.lockfiles_moved(base, before, after)
         if moved:
-            print("  lockfiles moved in %s; rebuild with: bash scripts/setup.sh"
-                  % ", ".join(moved))
+            rebuilder = ("bash scripts/setup.sh" if platforms.is_mac()
+                         else "python3 board/bin/board setup")
+            print("  lockfiles moved in %s; rebuild with: %s"
+                  % (", ".join(moved), rebuilder))
     private = gitops.sync_private(base, paths.STATE_DIR, every=0, say=print)
     if private and private["pulled"] is None and "--quiet" not in args:
         print("nothing to pull: %s has no origin"
@@ -3220,7 +3330,8 @@ def _tools_kick(base, decl):
     if os.environ.get("BOARD_TOOLS_NO_KICK"):
         return False
     from tutorboard import toolplan
-    logdir = os.path.join(os.path.expanduser("~"), ".local", "state", "atlas-setup")
+    home = platforms.home_dir()
+    logdir = os.path.join(home, ".local", "state", "atlas-setup")
     log = os.path.join(logdir, "declare.log")
     try:
         os.makedirs(logdir, exist_ok=True)
@@ -3229,8 +3340,10 @@ def _tools_kick(base, decl):
 
     def find(tool):
         got = shutil.which(tool)
-        for cand in ("/opt/homebrew/bin", "/usr/local/bin",
-                     os.path.join(os.path.expanduser("~"), ".local", "bin")):
+        cands = [os.path.join(home, ".local", "bin")]
+        if platforms.is_mac():
+            cands = ["/opt/homebrew/bin", "/usr/local/bin"] + cands
+        for cand in cands:
             if got:
                 break
             path = os.path.join(cand, tool)
@@ -3272,9 +3385,13 @@ def _tools_kick(base, decl):
     else:
         return False
     try:
+        kwargs = dict(stdin=subprocess.DEVNULL, cwd=cwd, env=env,
+                      close_fds=True)
+        kwargs.update(platforms.popen_kwargs())
         with open(log, "ab") as fh:
-            subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=fh, stderr=fh,
-                             cwd=cwd, env=env, start_new_session=True, close_fds=True)
+            kwargs["stdout"] = fh
+            kwargs["stderr"] = fh
+            subprocess.Popen(argv, **kwargs)
         return True
     except OSError:
         return False
@@ -3425,8 +3542,24 @@ def cmd_tools(live, args):
     return 0
 
 
+def cmd_setup(live, args):
+    """board setup
+
+    Cross-platform first run on Windows, Linux or macOS, using the Python
+    standard library alone: config, state and launcher directories under the
+    home directory, a minimal merged config.json, `~/.local/bin/board` (or
+    `board.cmd` on Windows), `.githooks` when this is a git checkout, and a
+    report of git, Python and the remotes (including a fork's `upstream`).
+    Needs no bash, Homebrew, launchd, Tailscale, Azure, board server or
+    ai-config, and a second run changes nothing.
+    """
+    from tutorboard import setupcmd
+    return setupcmd.run(args)
+
+
 # ---------------------------------------------------------------------------
 COMMANDS = {
+    "setup": cmd_setup,
     "status": cmd_status, "pull": cmd_pull, "cost": cmd_cost,
     "next": cmd_next, "write": cmd_write,
     "inbox": cmd_inbox,
@@ -3458,9 +3591,9 @@ GONE = {
 
 # Commands in none of the three lists below refuse without a session.
 # Commands about a path they are given: no `live/` is made for them.
-NO_LIVE = ("textbook", "build", "session", "bind", "file", "open", "code",
-           "pull", "cost", "doctor", "vpn", "egress", "limit", "hear", "tools",
-           "progress", "guide", "map", "blueprint")
+NO_LIVE = ("setup", "textbook", "build", "session", "bind", "file", "open",
+           "code", "pull", "cost", "doctor", "vpn", "egress", "limit", "hear",
+           "tools", "progress", "guide", "map", "blueprint")
 # Commands that touch only the subject: outside a session they run on a
 # sessionless Repo.
 SUBJECT_ONLY = ("check", "init", "see", "memo")

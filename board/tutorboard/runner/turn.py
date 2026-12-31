@@ -5,10 +5,11 @@ A turn runs in its own process group, so the cap kills everything it started.
 
 import os
 import re
-import signal
+import shutil
 import subprocess
+import tempfile
 
-from tutorboard import keys
+from tutorboard import keys, platforms
 from tutorboard.course import config
 from tutorboard.runner import prompts
 from tutorboard.course import repo as course_repo
@@ -75,36 +76,92 @@ def at_root(root, env=None):
     return env
 
 
+# On Windows a .cmd/.bat shim runs through cmd.exe, which evaluates
+# metacharacters and percent expansion. The prompt is model/user text, so it
+# is never put on a batch command line: it goes in a file beside the turn and
+# the agent is told to read that file, as `agents.oneshot` already does for a
+# prompt too long for argv. Only cmd-safe literal arguments stay in argv.
+PROMPT_FILE = ("Your full instructions are in the file %s, in this directory. "
+               "Read all of it, then do exactly what it says.")
+
+
+def _batch_argv(cmd, cwd):
+    """`(cmd, spill_path)` for a Windows batch command: refuse a batch path
+    with shell metacharacters, move an unsafe last (prompt) argument to a
+    file in `cwd`, and return one quoted command-line string for cmd.exe so a
+    path with spaces survives /c. On every other command, returns
+    `(cmd, None)` unchanged."""
+    cmd = list(cmd)
+    spill = None
+    if not cmd or not platforms.is_windows():
+        return cmd, spill
+    exe = str(cmd[0])
+    found = exe if os.path.isabs(exe) else (shutil.which(exe) or exe)
+    if not platforms.is_batch(found):
+        return cmd, spill
+    if not platforms.batch_path_safe(found):
+        raise OSError("refusing to run a Windows batch file whose path has "
+                      "shell metacharacters: %s" % found)
+    cmd[0] = found
+    if len(cmd) > 1 and isinstance(cmd[-1], str) \
+            and (len(cmd[-1]) > 4000 or not platforms.cmd_arg_safe(cmd[-1])):
+        fd, spill = tempfile.mkstemp(prefix=".atlas-prompt-", suffix=".md",
+                                     dir=cwd)
+        with os.fdopen(fd, "w", encoding="utf-8", newline="") as fh:
+            fh.write(cmd[-1])
+        cmd[-1] = PROMPT_FILE % os.path.basename(spill)
+    return platforms.batch_command_line(found, cmd[1:]), spill
+
+
 def run_turn(cmd, cwd, log, timeout, env=None, on_start=None):
     """Run one turn to completion or to its cap. `(returncode, timed_out)`.
 
     The turn is its own process group, so the cap kills all of it: SIGTERM,
     15 s, SIGKILL. `on_start(process)` runs before the turn does anything.
-    Stdin is closed, so nothing waits on a terminal that is not there.
+    Stdin is closed, so nothing waits on a terminal that is not there. On
+    Windows a batch shim gets a safe prompt file rather than untrusted text on
+    the cmd.exe command line.
     """
-    p = subprocess.Popen(cmd, cwd=cwd, stdout=log, stderr=subprocess.STDOUT,
-                         stdin=subprocess.DEVNULL,
-                         start_new_session=True, env=at_root(cwd, env))
-    if on_start:
-        try:
-            on_start(p)
-        except Exception:                                    # noqa: BLE001
-            pass
+    cmd, spill = _batch_argv(cmd, cwd)
     try:
-        return p.wait(timeout), False
-    except subprocess.TimeoutExpired:
-        pass
-    for sig, grace in ((signal.SIGTERM, 15), (signal.SIGKILL, None)):
+        p = subprocess.Popen(cmd, cwd=cwd, stdout=log, stderr=subprocess.STDOUT,
+                             stdin=subprocess.DEVNULL,
+                             env=at_root(cwd, env), **platforms.popen_kwargs())
+        if on_start:
+            try:
+                on_start(p)
+            except Exception:                                # noqa: BLE001
+                pass
         try:
-            os.killpg(os.getpgid(p.pid), sig)
-        except OSError:
-            pass
-        try:
-            p.wait(grace)
-            break
+            return p.wait(timeout), False
         except subprocess.TimeoutExpired:
-            continue
-    return p.returncode, True
+            pass
+        if platforms.is_windows():
+            platforms.kill_group(p.pid)
+            try:
+                p.wait(15)
+            except subprocess.TimeoutExpired:
+                try:
+                    p.kill()
+                    p.wait(5)
+                except (OSError, subprocess.TimeoutExpired):
+                    pass
+            return p.returncode, True
+        import signal
+        for sig, grace in ((signal.SIGTERM, 15), (signal.SIGKILL, None)):
+            platforms.kill_group(p.pid, sig)
+            try:
+                p.wait(grace)
+                break
+            except subprocess.TimeoutExpired:
+                continue
+        return p.returncode, True
+    finally:
+        if spill:
+            try:
+                os.unlink(spill)
+            except OSError:
+                pass
 
 
 def turn_prompt(signal=""):

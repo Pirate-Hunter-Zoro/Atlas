@@ -8,10 +8,11 @@
 #      says where.
 #
 #  So this file is left holding three honest categories: files a command
-#  regenerates, other people's work, and `ai-config/`, which is its own
-#  private repository. An ignore rule is a guard somebody can delete by
-#  accident, so board/test/tracked.py and the commit-time gate
-#  (board/tutorboard/audit.py) refuse those paths too.
+#  regenerates, other people's work, and `ai-config/`, an optional checkout
+#  of the owner's private repository. A friend may place their own checkout
+#  there or none; its absence is never a warning or setup problem. An ignore
+#  rule is a guard somebody can delete by accident, so board/test/tracked.py
+#  and the commit-time gate (board/tutorboard/audit.py) refuse those paths too.
 #
 #  EACH WORKSPACE KEEPS ITS OWN .gitignore, and those are the load-bearing
 #  ones. Nothing here may shadow one of those: git will not descend into a
@@ -74,8 +75,10 @@ Thumbs.db
 
 # ---- one vendor's config directory, none of which is this repository's ----
 # NOTHING under an assistant's own directory is tracked here, and the test is
-# that deleting every one of them costs `bash ai-config/scripts/install.sh` and
-# nothing else.
+# that deleting every one of them costs nothing for the repository. On a host
+# that carries the optional `ai-config/` checkout, `bash ai-config/scripts/install.sh`
+# restores them; installing `ai-config` is optional everywhere and its absence
+# is never a problem.
 #
 # A workspace's permission allowlist -- which commands may run unattended -- is
 # a fact about the workspace, and it lives in `ai-config` as
@@ -96,17 +99,21 @@ Thumbs.db
 # which are the only ones that actually exist.
 **/.claude/
 
-# ---- the one directory that is its own private repository ----
-# `ai-config/` holds the operating contract every assistant reads
-# and each vendor's settings files, which name real paths on this machine. It lives INSIDE this tree, so one directory is the whole of the
-# work, and is ignored here, so a public repository never carries a byte of it.
+# ---- the optional private config checkout ----
+# `ai-config/` holds the owner's operating contract every assistant reads
+# and each vendor's settings files, which name real paths on a machine. It is
+# optional everywhere: a friend may place their own checkout there or none,
+# and its absence is never a warning or setup problem. It is ignored here, so
+# a public repository never carries a byte of it; installing `ai-config` is
+# optional.
 /ai-config/
 
 # ---- a credential dropped in the tree, which is a thing that happens ----
-# A key belongs in `~/.config/tutor-board/keys.env`, machine-local and outside
-# this repository -- README.md's Mac setup says so. It still gets
-# dropped here first, because that is where the terminal already is, and this
-# repository is public. So the shapes a key file is given are refused by name,
+# A key belongs at the standard machine path, machine-local and outside this
+# repository (`~/.config/tutor-board/keys.env` or `~/.config/api-keys/deepseek_key`,
+# mode 600 on POSIX) -- README.md's cross-platform setup says so. It still
+# gets dropped here first, because that is where the terminal already is, and
+# this repository is public. So the shapes a key file is given are refused by name,
 # unanchored, so a drop at any depth is caught rather than only one at the root.
 #
 # THIS IS THE FIRST OF TWO GUARDS AND IT IS THE WEAKER ONE. A pattern is right
@@ -119,9 +126,10 @@ Thumbs.db
 keys.env
 .env
 
-# ---- what stays on the Mac, and what belongs to somebody else ----
+# ---- what is host-local, and what belongs to somebody else ----
 # Sessions, document ink and materials (third-party or uploaded files) are
-# never tracked, and neither is a project's job output under results/. A
+# host-local, not Mac-only, and are never tracked; neither is a project's job
+# output under results/. A
 # course's tracked figure asset under results/ stays tracked. A course's
 # textbook, chapter readings, lecture decks and assignment sheets are other
 # people's work. board/tutorboard/audit.py refuses the same shapes at commit

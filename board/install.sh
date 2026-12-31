@@ -19,7 +19,29 @@
 set -uo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-BIN="${XDG_BIN_HOME:-$HOME/.local/bin}"
+# A relative, traversal or control-bearing HOME/XDG_BIN_HOME must not become a
+# write path: fall back to the account's home, or ~/.local/bin.
+safe_abs() {
+  local value="$1"
+  [ -n "$value" ] || return 1
+  case "$value" in /*) ;; *) return 1 ;; esac
+  [[ "$value" =~ [[:cntrl:]] ]] && return 1
+  case "/$value" in */../*|*/..) return 1 ;; esac
+  printf '%s' "$value"
+}
+account_home() {
+  local user home
+  user="$(id -un 2>/dev/null)" || return 1
+  if command -v getent >/dev/null 2>&1; then
+    home="$(getent passwd "$user" 2>/dev/null | cut -d: -f6)"
+  elif command -v dscl >/dev/null 2>&1; then
+    home="$(dscl . -read "/Users/$user" NFSHomeDirectory 2>/dev/null | awk '{print $2}')"
+  fi
+  safe_abs "$home"
+}
+SAFE_HOME="$(safe_abs "${HOME:-}")" || SAFE_HOME="$(account_home)" || SAFE_HOME="/"
+HOME="$SAFE_HOME"; export HOME
+BIN="$(safe_abs "${XDG_BIN_HOME:-}")" || BIN="$HOME/.local/bin"
 ok=0
 
 # The PATH the LaunchAgent runs with. Its interpreter is the first python3 on
@@ -39,14 +61,15 @@ agent_python() {
 
 # render_plist [ARG...]: the LaunchAgent on stdout, every path absolute.
 render_plist() {
-  local py
+  local py log
   py="$(agent_python)"
   case "$py" in
     /*) : ;;
     *) echo "install.sh: no python3 on $AGENT_PATH (set PYTHON)" >&2; return 1 ;;
   esac
+  log="$(safe_abs "${TUTORBOARD_LOG:-}")" || log="$STATE/server.log"
   "$py" - "$HERE/scripts/launchd/tutor-board.plist" "$py" "$HERE" \
-      "$(dirname "$HERE")" "$HOME" "${TUTORBOARD_LOG:-$STATE/server.log}" \
+      "$(dirname "$HERE")" "$HOME" "$log" \
       "${TUTORBOARD_LABEL:-tutor-board}" "$AGENT_PATH" "$@" <<'PYEOF'
 import plistlib, sys
 src, py, board, atlas, home, log, label, path = sys.argv[1:9]
@@ -139,11 +162,11 @@ case ":$PATH:" in
   *) warn "$BIN is not on your PATH — add it to your shell profile" ;;
 esac
 
-# --- the Mac's two agents ---------------------------------------------------
-# A Mac runs the board; nothing else does. launchd runs two agents there:
-# `tutor-board`, board/serve.py kept alive, which pulls origin itself and exits
-# for a restart when committed board code changes, and `tutor-reachability`,
-# the periodic guard below.
+# --- launchd agents (macOS only) --------------------------------------------
+# On macOS launchd runs two agents: `tutor-board`, board/serve.py kept alive,
+# which pulls origin itself and exits for a restart when committed board code
+# changes, and `tutor-reachability`, the periodic guard below. Other hosts
+# have no launchd and run the board on demand.
 #
 # The agent is RENDERED and COPIED: launchd reads it at bootstrap and expands
 # nothing, so every path in it is absolute, the interpreter included.
@@ -223,13 +246,13 @@ if command -v launchctl >/dev/null 2>&1; then
     say  "        System Settings > Users & Groups > Automatically log in as $(id -un)"
   fi
 else
-  say  "  ----  no launchd: the board runs on the Mac, so nothing is scheduled here"
+  say  "  ----  no launchd here: no background agent is installed (launchd is macOS only)"
 fi
 
 # --- TeX -------------------------------------------------------------------
 # TinyTeX hides its binaries under an architecture-named directory. Ask Python,
 # which already knows.
-TEXPATH="$(python3 -c 'import sys,os; sys.path.insert(0, "'"$HERE"'"); from tutorboard import tex; print(os.pathsep.join(tex.tex_bin_dirs()))' 2>/dev/null)"
+TEXPATH="$(HERE="$HERE" python3 -c 'import sys,os; sys.path.insert(0, os.environ["HERE"]); from tutorboard import tex; print(os.pathsep.join(tex.tex_bin_dirs()))' 2>/dev/null)"
 [ -n "$TEXPATH" ] && export PATH="$TEXPATH:$PATH"
 missing=""
 for exe in latex pdflatex dvisvgm latexmk; do
@@ -276,7 +299,7 @@ else
 fi
 
 # --- tailscale, optional ---------------------------------------------------
-ts_kind="$(python3 -c 'import sys; sys.path.insert(0, "'"$HERE"'"); from tutorboard.net import tailscale; print(tailscale.tailscale_cli()[1])' 2>/dev/null)"
+ts_kind="$(HERE="$HERE" python3 -c 'import sys,os; sys.path.insert(0, os.environ["HERE"]); from tutorboard.net import tailscale; print(tailscale.tailscale_cli()[1])' 2>/dev/null)"
 case "$ts_kind" in
   system)
     good "tailscale (managed by this system — nothing for the board to start)" ;;
@@ -285,7 +308,7 @@ case "$ts_kind" in
   *)
     say  "  ----  tailscale not installed (optional)"
     say  "        Only needed to reach the board from a device on another network."
-    python3 -c 'import sys; sys.path.insert(0, "'"$HERE"'"); from tutorboard.net import tailscale; print(tailscale.tailscale_download_hint())' 2>/dev/null \
+    HERE="$HERE" python3 -c 'import sys,os; sys.path.insert(0, os.environ["HERE"]); from tutorboard.net import tailscale; print(tailscale.tailscale_download_hint())' 2>/dev/null \
       | sed 's/^/          /'
     say  "        then, once: tailscale serve --bg --https=443 http://127.0.0.1:8778" ;;
 esac

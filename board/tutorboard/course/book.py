@@ -28,7 +28,6 @@ diffed, and rewritten only with `write`.
 """
 
 import contextlib
-import fcntl
 import hashlib
 import json
 import os
@@ -40,7 +39,7 @@ import threading
 import time
 import xml.etree.ElementTree as ET
 
-from .. import paths
+from .. import paths, platforms
 
 TEXTBOOK = "textbook"
 TEXT = "text"
@@ -156,8 +155,10 @@ def indexed(root):
 
 def _need(tool):
     if not shutil.which(tool):
-        raise Refused("%s is not installed (brew install %s)" % (
-            tool, "poppler" if tool.startswith("pdf") else "ghostscript"))
+        pkg = "poppler" if tool.startswith("pdf") else "ghostscript"
+        hint = ("brew install %s" % pkg if platforms.is_mac()
+                else "install %s with your package manager" % pkg)
+        raise Refused("%s is not installed (%s)" % (tool, hint))
 
 
 def _run(argv, timeout=600):
@@ -183,12 +184,8 @@ def _filing(root):
     process's threads, and a flock on textbook/.lock for other processes."""
     os.makedirs(textbook_dir(root), exist_ok=True)
     with _FILING:
-        with open(os.path.join(textbook_dir(root), ".lock"), "a") as fh:
-            fcntl.flock(fh, fcntl.LOCK_EX)
-            try:
-                yield
-            finally:
-                fcntl.flock(fh, fcntl.LOCK_UN)
+        with platforms.file_lock(os.path.join(textbook_dir(root), ".lock")):
+            yield
 
 
 def file_upload(root, path, move=True):
@@ -911,6 +908,16 @@ def ingest(root, upload=None, write=False, check=False, say=None, split=True,
                     "rewrites it from the book")
 
         if split and not check and report["tsv"] in ("written", "same", "rewritten"):
+            if platforms.is_windows():
+                raise Refused(
+                    "textbook split and scaffold run bash scripts, which are "
+                    "not available on Windows; the index and chapters.tsv "
+                    "were written, and split/scaffold can be run under Git "
+                    "Bash or WSL")
+            if not shutil.which("bash"):
+                raise Refused(
+                    "textbook split and scaffold need bash, which is not "
+                    "installed; the index and chapters.tsv were written")
             note("split")
             for name, args in (("split-textbook.sh", []),
                                ("scaffold.sh", ["--chapter-homework"])):

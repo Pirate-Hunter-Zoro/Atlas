@@ -37,7 +37,7 @@ DOC_NAME = 200
 
 def get(h, repo, path):
     if path == "/sync.json":
-        # The Mac's sync health and the machine's brew and tools lines.
+        # This machine's sync health and the machine's brew and tools lines.
         return h.send_json(sync.health(repo.root))
 
     if path == "/health":

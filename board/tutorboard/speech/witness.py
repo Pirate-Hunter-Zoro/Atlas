@@ -1,4 +1,4 @@
-"""`board doctor`'s speech lines: what this Mac can speak and hear, and
+"""`board doctor`'s speech lines: what this machine can speak and hear, and
 one word spoken and heard back.
 
     dry      per kind, the chain `agents/speech.chain` would walk with each
@@ -18,7 +18,7 @@ import re
 import shutil
 import tempfile
 
-from tutorboard import paths
+from tutorboard import paths, platforms
 from tutorboard.agents import speech
 from tutorboard.speech import audio
 
@@ -47,19 +47,25 @@ def local_state(cfg=None):
                       for lang in ("zh-CN", "ja-JP", "fr-FR", "en-US")
                       if speech.say_voice(spec, lang))
     espeak = shutil.which("espeak-ng")
+    espeak_hint = "brew install espeak-ng" if platforms.is_mac() else \
+        "install espeak-ng with your package manager"
     out.append((bool(say or espeak), "local tts:    %s; %s" % (
         "say, %d voices in %d languages (%s)" % (len(voices), len(langs), picks)
         if say else "no `say`",
         "espeak-ng %s (Irish and any language macOS lacks)" % espeak if espeak
         else "espeak-ng MISSING, so Irish (ga) has no local voice "
-             "(brew install espeak-ng)")))
+             "(%s)" % espeak_hint)))
     whisper = shutil.which(((spec.get("stt") or {}).get("cmd") or ["whisper-cli"])[0])
     model = speech.model_path(spec)
+    whisper_hint = "brew install whisper.cpp" if platforms.is_mac() else \
+        "install whisper.cpp with your package manager"
+    model_hint = ("bash scripts/speech-model.sh" if platforms.is_mac()
+                  else "place a ggml model in %s" % paths.MODELS)
     out.append((bool(whisper and model), "local stt:    %s" % (
         "whisper-cli %s with %s" % (whisper, model) if whisper and model
-        else "whisper-cli MISSING (brew install whisper.cpp)" if not whisper
-        else "whisper-cli %s, but no model in %s (bash scripts/speech-model.sh)"
-        % (whisper, paths.MODELS))))
+        else "whisper-cli MISSING (%s)" % whisper_hint if not whisper
+        else "whisper-cli %s, but no model in %s (%s)"
+        % (whisper, paths.MODELS, model_hint))))
     conv = [t for t in ("afconvert", "ffmpeg") if shutil.which(t)]
     out.append((bool(conv), "audio:        %s" % (
         " and ".join(conv) + ("" if "ffmpeg" in conv else
@@ -94,7 +100,13 @@ def witness(cfg=None):
 
 def report(dry=False, cfg=None, out=print):
     """Print the speech lines; True when nothing failed. Dry, the state alone
-    never fails: a Mac without whisper still teaches."""
+    never fails: a Mac without whisper still teaches. On Windows and Linux
+    Azure and local speech are optional, so the check is skipped and never
+    fails."""
+    if not platforms.is_mac():
+        out("speech   optional (Azure and local speech are not required "
+            "on %s)" % platforms.platform_name())
+        return True
     cfg = speech.load() if cfg is None else cfg
     for kind in speech.KINDS:
         out(_chain_line(kind, LANG, cfg))

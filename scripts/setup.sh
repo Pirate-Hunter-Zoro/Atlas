@@ -1,10 +1,18 @@
 #!/usr/bin/env bash
 # ---------------------------------------------------------------------------
-# setup.sh -- build every workspace's environment on this Mac.
+# setup.sh -- the macOS convenience toolchain for this owner's Mac: build every
+# workspace's environment (Homebrew union, mise pins, Lean/Go/Python subjects,
+# subject tool descriptors).
 #
 #     bash scripts/setup.sh
 #
-# Mac only: anything else is refused.
+# This is not the only setup and not required for a friend on Windows, Linux
+# or macOS, nor for terminal use. The cross-platform standard-library Python
+# path is:
+#
+#     python3 board/bin/board setup
+#
+# Off a Mac this script refuses; use `board setup` there.
 #
 # 1. The system tools. `brew bundle` on the union of the root
 #    Brewfile and every subject's own, sorted and deduplicated into
@@ -14,8 +22,8 @@
 #    formulae no Brewfile names, and one a deleted subject declared stays
 #    installed, named by `board doctor`. Nothing needs root.
 # 2. Every workspace, found the way the board finds them (`subjects.all`),
-#    never from a list. ai-config, the one private repository nested in Atlas,
-#    is reported when this machine has not cloned it. A workspace is built by
+#    never from a list. ai-config is optional: its absence is reported as
+#    optional and is never a problem or exit failure. A workspace is built by
 #    what it holds:
 #      pyproject.toml   uv sync, with the `test` extra
 #      lean-toolchain   its own scripts/setup.sh when it has one. Otherwise
@@ -51,10 +59,33 @@
 # ---------------------------------------------------------------------------
 set -uo pipefail
 
-[ "$(uname -s)" = Darwin ] || { echo "setup.sh: this is not a Mac; Atlas runs on a Mac only" >&2; exit 1; }
+[ "$(uname -s)" = Darwin ] || { echo "setup.sh: this is the macOS convenience toolchain and this is not a Mac; use: python3 board/bin/board setup" >&2; exit 1; }
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-LOGS="${XDG_STATE_HOME:-$HOME/.local/state}/atlas-setup"
+# A relative, traversal or control-bearing HOME/XDG_STATE_HOME must not become
+# a write path: fall back to the account's home or ~/.local/state.
+safe_abs() {
+  local value="$1"
+  [ -n "$value" ] || return 1
+  case "$value" in /*) ;; *) return 1 ;; esac
+  [[ "$value" =~ [[:cntrl:]] ]] && return 1
+  case "/$value" in */../*|*/..) return 1 ;; esac
+  printf '%s' "$value"
+}
+account_home() {
+  local user home
+  user="$(id -un 2>/dev/null)" || return 1
+  if command -v getent >/dev/null 2>&1; then
+    home="$(getent passwd "$user" 2>/dev/null | cut -d: -f6)"
+  elif command -v dscl >/dev/null 2>&1; then
+    home="$(dscl . -read "/Users/$user" NFSHomeDirectory 2>/dev/null | awk '{print $2}')"
+  fi
+  safe_abs "$home"
+}
+SAFE_HOME="$(safe_abs "${HOME:-}")" || SAFE_HOME="$(account_home)" || SAFE_HOME="/"
+HOME="$SAFE_HOME"; export HOME
+SAFE_STATE="$(safe_abs "${XDG_STATE_HOME:-}")" || SAFE_STATE=""
+LOGS="${SAFE_STATE:-$HOME/.local/state}/atlas-setup"
 mkdir -p "$LOGS"
 
 # launchd and a bare ssh hand over a short PATH; the tools live in these.
@@ -137,10 +168,10 @@ if [ -f "$ROOT/mise.toml" ]; then
 fi
 
 # ---- 2. the workspaces -----------------------------------------------------
-# ai-config is the one private repository nested inside Atlas; a machine that
-# never cloned it is told the command that brings it in.
+# ai-config is optional everywhere: its absence is never a setup problem and
+# never an exit failure.
 if [ ! -e "$ROOT/ai-config/.git" ]; then
-  line "ai-config" "not cloned -- bash board/bootstrap.sh"; failed=1
+  line "ai-config" "not present (optional)"
 fi
 
 workspaces="$(cd "$ROOT/board" && TUTORBOARD_COURSES="$ROOT" python3 -c '

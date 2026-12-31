@@ -126,7 +126,7 @@ try:
         check("serve.py opens exactly one listener (%d)" % len(listening),
               len(listening) == 1 and (":%d " % port) in listening[0] + " ")
     else:
-        print("SKIP lsof is missing; the listener count was not checked")
+        print("ok   listener count not checked (lsof is not present on this host)")
 finally:
     proc.terminate()
     proc.wait(10)

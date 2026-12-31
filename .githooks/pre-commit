@@ -13,9 +13,11 @@
 #     `board code` registration for this checkout). `board code <id> --end`
 #     sets BOARD_CODE_END=<id>, which lifts that session's hold and no other.
 #
-# core.hooksPath points every clone at this directory, by absolute path;
-# board/bootstrap.sh sets it. A repository other than Atlas pointed here (the
-# private ai-config) gets only the tutor-turn refusals.
+# core.hooksPath points every clone at this directory: `python3 board/bin/board
+# setup` sets `.githooks` on the cross-platform path, and board/bootstrap.sh
+# sets it by absolute path on the owner's Mac. A repository other than Atlas
+# pointed here (an optional private ai-config checkout) gets only the
+# tutor-turn refusals.
 #
 # It blocks rather than edits: what the text should say instead is a judgement
 # the hook does not get to make. `git commit --no-verify` is the escape hatch,
@@ -27,9 +29,21 @@ HOOKS="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 HOME_REPO="$(dirname "$HOOKS")"
 BOARD="$HOME_REPO/board"
 
-# Fail closed: a gate that cannot run has checked nothing.
-if ! command -v python3 >/dev/null 2>&1; then
-  echo "pre-commit: nothing was committed: python3 is not on the PATH, so the commit-time gate cannot run." >&2
+# Fail closed: a gate that cannot run has checked nothing. Find a Python 3 on
+# PATH under its three usual names: python3 on macOS/Linux, python or py -3 on
+# Windows.
+PY=""
+if command -v python3 >/dev/null 2>&1; then
+  PY="python3"
+elif command -v python >/dev/null 2>&1 \
+     && python -c 'import sys; sys.exit(0 if sys.version_info[0] >= 3 else 1)' >/dev/null 2>&1; then
+  PY="python"
+elif command -v py >/dev/null 2>&1 \
+     && py -3 -c 'import sys; sys.exit(0 if sys.version_info[0] >= 3 else 1)' >/dev/null 2>&1; then
+  PY="py -3"
+fi
+if [ -z "$PY" ]; then
+  echo "pre-commit: nothing was committed: python3, python or py -3 is not on the PATH, so the commit-time gate cannot run." >&2
   exit 1
 fi
 if [ ! -f "$BOARD/tutorboard/audit.py" ]; then
@@ -37,5 +51,9 @@ if [ ! -f "$BOARD/tutorboard/audit.py" ]; then
   exit 1
 fi
 
+if [ "$PY" = "py -3" ]; then
+  PYTHONPATH="$BOARD${PYTHONPATH:+:$PYTHONPATH}" \
+    exec py -3 -m tutorboard.audit "$HOME_REPO"
+fi
 PYTHONPATH="$BOARD${PYTHONPATH:+:$PYTHONPATH}" \
-  exec python3 -m tutorboard.audit "$HOME_REPO"
+  exec "$PY" -m tutorboard.audit "$HOME_REPO"

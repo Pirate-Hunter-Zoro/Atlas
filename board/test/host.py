@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The one Mac: `scripts/setup-mac.sh` as the Atlas host, and `board pull`.
+"""The owner's Mac: `scripts/setup-mac.sh` as the Atlas host, and `board pull`.
 
     python3 test/host.py
 
@@ -466,5 +466,5 @@ print()
 if fails:
     print("%d FAILURES" % len(fails))
     sys.exit(1)
-print("the one Mac is the host: setup installs and serves the board, a rerun "
+print("the owner's Mac is the host: setup installs and serves the board, a rerun "
       "changes nothing, and its pull names what to rebuild")

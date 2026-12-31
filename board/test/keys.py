@@ -19,6 +19,7 @@ rules underneath, and each one is here because getting it wrong is silent:
 """
 
 import os
+import shutil
 import stat
 import sys
 import tempfile
@@ -27,11 +28,17 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, ROOT)
 
-os.environ.setdefault("BOARD_STATE_DIR", tempfile.mkdtemp(prefix="keys-state-"))
+work = tempfile.mkdtemp(prefix="keys-")
+home = os.path.join(work, "home")
+os.makedirs(home)
+os.environ["HOME"] = home
+os.environ["USERPROFILE"] = home
+os.environ["BOARD_STATE_DIR"] = os.path.join(work, "state")
 os.environ.setdefault("BOARD_NODE_NAME", "test-node")
-os.environ.setdefault("BOARD_NO_TAILNET", "1")
+os.environ["BOARD_NO_TAILNET"] = "1"
+os.environ.pop("ATLAS_AI_CONFIG_URL", None)
 
-from tutorboard import keys, paths                            # noqa: E402
+from tutorboard import keys, paths, platforms                 # noqa: E402
 
 from tutorboard.agents import recipes  # noqa: E402
 from tutorboard.runner import turn as runturn  # noqa: E402
@@ -50,7 +57,8 @@ def check(name, cond):
 
 # The environment's key comes before both files; none here unless set below.
 os.environ.pop("DEEPSEEK_API_KEY", None)
-box = tempfile.mkdtemp(prefix="keys-")
+box = os.path.join(work, "box")
+os.makedirs(box)
 paths.KEYS = os.path.join(box, "keys.env")
 paths.DEEPSEEK_KEY = os.path.join(box, "api-keys", "deepseek_key")
 
@@ -87,20 +95,27 @@ put("EMPTY=\n")
 check("a name with nothing after it is not a key", not keys.have("EMPTY"))
 
 # ---- the mode, and the one rule that is deliberately NOT here --------------
-put("DEEPSEEK_API_KEY=sk-abc123\n", mode=0o644)
-check("a world-readable key file is refused and the key reads as absent",
-      not keys.have("DEEPSEEK_API_KEY"))
-check("and it says so in words that name the fix",
-      "chmod" in (keys.why_not() or ""))
-
-put("DEEPSEEK_API_KEY=sk-abc123\n", mode=0o660)
-check("a GROUP-readable one is not refused -- this filer forces 770 on every "
-      "file in the home, and refusing it would refuse the lot",
-      keys.have("DEEPSEEK_API_KEY"))
 src = open(os.path.join(ROOT, "tutorboard", "keys.py"), encoding="utf-8").read()
-check("and the measurement that settles that is written down where the next "
-      "person tightening it will read it",
+check("the measurement that settles the group-readable rule is written down "
+      "where the next person tightening it will read it",
       "NFSv4" in src and "770" in src)
+if platforms.is_posix():
+    put("DEEPSEEK_API_KEY=sk-abc123\n", mode=0o644)
+    check("a world-readable key file is refused and the key reads as absent",
+          not keys.have("DEEPSEEK_API_KEY"))
+    check("and it says so in words that name the fix",
+          "chmod" in (keys.why_not() or ""))
+
+    put("DEEPSEEK_API_KEY=sk-abc123\n", mode=0o660)
+    check("a GROUP-readable one is not refused -- this filer forces 770 on every "
+          "file in the home, and refusing it would refuse the lot",
+          keys.have("DEEPSEEK_API_KEY"))
+else:
+    put("DEEPSEEK_API_KEY=sk-windows\n", mode=0o644)
+    check("on a Windows-like host a normal key file is accepted: POSIX mode "
+          "bits are not honoured",
+          keys.have("DEEPSEEK_API_KEY")
+          and keys.get("DEEPSEEK_API_KEY") == "sk-windows")
 
 # ---- substitution ----------------------------------------------------------
 put("DEEPSEEK_API_KEY=sk-abc123\n")
@@ -135,16 +150,20 @@ check("and keys.env wins when it has one", keys.get("DEEPSEEK_API_KEY") == "sk-a
 put("")
 os.chmod(paths.DEEPSEEK_KEY, 0o644)
 keys.forget()
-check("a world-readable shared file is refused like keys.env",
-      keys.get("DEEPSEEK_API_KEY") is None)
-check("and the refusal names the file and the chmod, not only keys.env",
-      paths.DEEPSEEK_KEY in (keys.why_not() or "")
-      and "chmod" in (keys.why_not() or ""))
-os.environ["TUTORBOARD_OPENCODE"] = "sh"
-check("so does the reason a turn cannot run",
-      paths.DEEPSEEK_KEY in (recipes.ready() or "")
-      and "chmod" in (recipes.ready() or ""))
-os.environ.pop("TUTORBOARD_OPENCODE", None)
+if platforms.is_posix():
+    check("a world-readable shared file is refused like keys.env",
+          keys.get("DEEPSEEK_API_KEY") is None)
+    check("and the refusal names the file and the chmod, not only keys.env",
+          paths.DEEPSEEK_KEY in (keys.why_not() or "")
+          and "chmod" in (keys.why_not() or ""))
+    os.environ["TUTORBOARD_OPENCODE"] = sys.executable
+    check("so does the reason a turn cannot run",
+          paths.DEEPSEEK_KEY in (recipes.ready() or "")
+          and "chmod" in (recipes.ready() or ""))
+    os.environ.pop("TUTORBOARD_OPENCODE", None)
+else:
+    check("on a Windows-like host the shared key file is accepted too",
+          keys.get("DEEPSEEK_API_KEY") == "sk-shared")
 os.environ["DEEPSEEK_API_KEY"] = "sk-env"
 keys.forget()
 check("DEEPSEEK_API_KEY in the environment is a key before either file",
@@ -234,11 +253,12 @@ check("the vision route is the raw OpenAI-format request, independent of the "
 
 # ---- and the refusal ----------------------------------------------------------
 put("")
-os.environ["TUTORBOARD_OPENCODE"] = "sh"
+os.environ["TUTORBOARD_OPENCODE"] = sys.executable
 check("a machine with no key cannot take a turn, and says which key and both "
       "places it looked", "DEEPSEEK_API_KEY" in (recipes.ready() or "")
       and paths.KEYS in recipes.ready() and paths.DEEPSEEK_KEY in recipes.ready())
 os.environ.pop("TUTORBOARD_OPENCODE", None)
+shutil.rmtree(work, ignore_errors=True)
 
 print("%d FAILURES" % len(fails) if fails
       else "the DeepSeek key is read from outside the tree, and never reaches argv")

@@ -92,10 +92,10 @@ def problems(rel, size=0):
                    "public. It stays on disk and out of git." % (rel, what))
 
     if parts[0] == "sessions" and len(parts) > 1:
-        out.append("%s is session state. sessions/ is the Mac's own and never "
+        out.append("%s is session state. sessions/ is this host's own and never "
                    "tracked." % rel)
     if ".ink" in dirs:
-        out.append("%s is document ink. A subject's .ink/ stays on the Mac."
+        out.append("%s is document ink. A subject's .ink/ stays on this host."
                    % rel)
     if "materials" in dirs:
         out.append("%s is a material: a third-party or uploaded file, kept "

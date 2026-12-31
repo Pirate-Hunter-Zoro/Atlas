@@ -5,6 +5,10 @@ compares it, so if it moves, a machine stops recognising its own work.
 """
 
 import os
+import platform
+import socket
+
+from . import platforms
 
 
 # ---------------------------------------------------------------------------
@@ -21,7 +25,20 @@ def _normal_node(name):
 
 def system_node_name():
     """Whatever the operating system says."""
-    return _normal_node(os.uname().nodename)
+    uname = getattr(os, "uname", None) if platforms.is_posix() else None
+    if uname is not None:
+        return _normal_node(uname().nodename)
+    name = ""
+    try:
+        name = platform.node()
+    except Exception:                                        # noqa: BLE001
+        name = ""
+    if not name:
+        try:
+            name = getattr(socket, "gethostname")()
+        except Exception:                                    # noqa: BLE001
+            name = ""
+    return _normal_node(name)
 
 
 def node_name():

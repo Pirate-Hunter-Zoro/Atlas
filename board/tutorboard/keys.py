@@ -20,7 +20,7 @@ import re
 import stat
 import time
 
-from . import paths
+from . import paths, platforms
 
 
 TTL = 900.0
@@ -40,7 +40,8 @@ def _read(path):
     except OSError:
         return {}, "there is no %s" % path
     # Other-readable or other-writable only; see the module docstring.
-    if st.st_mode & (stat.S_IROTH | stat.S_IWOTH):
+    # Windows has no POSIX mode bits to honour, so its key files are accepted.
+    if platforms.is_posix() and st.st_mode & (stat.S_IROTH | stat.S_IWOTH):
         return {}, ("%s is readable by every account on this machine "
                     "(mode %o); `chmod o-rwx` it and the keys in it will be "
                     "read again" % (path, st.st_mode & 0o777))
@@ -72,7 +73,7 @@ def _one(path):
         st = os.stat(path)
     except OSError:
         return None, None
-    if st.st_mode & (stat.S_IROTH | stat.S_IWOTH):
+    if platforms.is_posix() and st.st_mode & (stat.S_IROTH | stat.S_IWOTH):
         return None, ("%s is readable by every account on this machine "
                       "(mode %o); `chmod o-rwx` it and the key in it will be "
                       "read again" % (path, st.st_mode & 0o777))

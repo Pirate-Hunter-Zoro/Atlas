@@ -34,7 +34,6 @@ The constraint: a branch ref or worktree path is built only from a
 
 import contextlib
 import errno
-import fcntl
 import hashlib
 import json
 import os
@@ -43,7 +42,7 @@ import shutil
 import subprocess
 import time
 
-from . import gitops, paths, worktree
+from . import gitops, paths, platforms, worktree
 
 # The built-in, by name: this module defines `open` (the session's branch
 # worktree) below, and a function here would shadow it.
@@ -59,9 +58,6 @@ REMOTES = (ORIGIN, UPSTREAM)
 WORKTREES = "session-worktrees"
 LOCK = "repo.lock"
 WHEN = "%Y-%m-%d %H:%M:%S"
-
-_ENV = {"GIT_TERMINAL_PROMPT": "0", "GIT_ASKPASS": "/bin/false"}
-
 
 class Refused(ValueError):
     """A session branch operation that cannot be done as asked; says why."""
@@ -92,7 +88,7 @@ def _forget(root=None):
 def _git(root, *args, **kw):
     """`(code, output)` of one git command in `root`, stderr folded in.
     Never raises: a timeout is 124, a missing git 127."""
-    env = dict(os.environ, **_ENV)
+    env = platforms.git_env(os.environ)
     env.update(kw.get("env") or {})
     cacheable = not kw.get("env") and args and (
         (len(args) >= 2 and args[:2] in _CACHE_ARGS)
@@ -170,7 +166,7 @@ def _branch(sid):
 # ---------------------------------------------------------------------------
 def state_dir():
     """This machine's state directory, where session worktrees and locks live."""
-    return os.environ.get("BOARD_STATE_DIR") or paths.STATE_DIR
+    return paths.STATE_DIR
 
 
 def worktrees_root():
@@ -541,15 +537,8 @@ def repo_lock(base):
     except OSError:
         pass
     path = os.path.join(folder, "repo-%s.lock" % tag)
-    handle = _open(path, "a+")
-    try:
-        fcntl.flock(handle.fileno(), fcntl.LOCK_EX)
+    with platforms.file_lock(path):
         yield
-    finally:
-        try:
-            fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
-        finally:
-            handle.close()
 
 
 # ---------------------------------------------------------------------------
@@ -605,7 +594,7 @@ def refresh_main(base, say=None, timeout=60):
         reasons.append("; ".join(said) if said else "pull was refused")
     remotes = _origin_name(base)
     if UPSTREAM in remotes:
-        code, out = _git(base, "fetch", "--quiet", UPSTREAM, MAIN,
+        code, out = _git(base, "fetch", "--quiet", "--", UPSTREAM, MAIN,
                          timeout=timeout)
         if code != 0:
             why = "could not fetch upstream/main: %s" % gitops.why(out)
@@ -843,14 +832,23 @@ def open(sid, base, refresh=True, say=None, create=True):
             "path": worktree_path(sid, main)}
 
 
+def _env_base():
+    """`TUTORBOARD_COURSES` when it is a safe absolute path, else ""."""
+    said = os.environ.get("TUTORBOARD_COURSES")
+    if not said:
+        return ""
+    safe = platforms.safe_abs_path(platforms.expanduser(said))
+    return os.path.realpath(safe) if safe else ""
+
+
 def work_root(sid, base):
     """The tree a session's writes land in right now: its branch worktree
     when it has one, else the main checkout `base` (a session the board is
     not branching, or one whose branch the board has not made). Never makes
     a branch: the caller's `ensure` does, when it wants one."""
-    ws = workspace(sid, base or os.environ.get("TUTORBOARD_COURSES") or "")
-    return ws["root"] if ws else (base or os.environ.get("TUTORBOARD_COURSES")
-                                  or "")
+    base = base or _env_base()
+    ws = workspace(sid, base)
+    return ws["root"] if ws else base
 
 
 def ensure(sid, base, say=None, strict=False):
@@ -947,7 +945,7 @@ def main_root(base):
     """The main checkout root for `base`: `base` itself, or the main checkout
     above a session worktree when `base` is inside one. A session's store
     (`sessions/<id>/`) always lives in the main checkout. None outside git."""
-    base = base or os.environ.get("TUTORBOARD_COURSES") or ""
+    base = base or _env_base()
     if not base:
         return None
     inner = _maybe_base(base)
@@ -963,7 +961,7 @@ def tree_root(sid, base, ensure_branch=True):
     there is one, else `base`. With `ensure_branch` (the default) an open
     session with no branch gets one from local main here; a read-only caller
     (`sessions.work_path`) passes False so looking never creates a branch."""
-    base = base or os.environ.get("TUTORBOARD_COURSES") or ""
+    base = base or _env_base()
     inner = _maybe_base(base) if base else None
     if inner and os.path.realpath(inner) != os.path.realpath(base):
         return inner
@@ -1888,7 +1886,7 @@ def carry_pending_to_branch(root, paths_, say=None):
     if not root or not paths_:
         return []
     main = _main_of(root)
-    env = dict(os.environ, **_ENV)
+    env = platforms.git_env(os.environ)
     moved = []
     for rel in list(paths_):
         rel = str(rel or "").replace("\\", "/")
@@ -2351,7 +2349,7 @@ def chain_root(sid, base):
     main checkout (`base`) until it is reopened (which makes a fresh branch).
     Raises `Refused` when an open session's branch cannot be made (fail
     closed: never the main checkout); `base` outside git or for a bad id."""
-    base = base or os.environ.get("TUTORBOARD_COURSES") or ""
+    base = base or _env_base()
     inner = _maybe_base(base) if base else None
     if inner and os.path.realpath(inner) != os.path.realpath(base):
         return inner

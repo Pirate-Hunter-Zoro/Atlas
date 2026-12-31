@@ -217,11 +217,20 @@ def _git(root, argv):
     return p.stdout.decode("utf-8", "replace")
 
 
+def _lf(text):
+    """`text` with its line endings normalized to LF. `git show` emits the raw
+    blob (CRLF on Windows), while a working-tree read converts newlines, so
+    both sides are normalized before they are compared."""
+    return text.replace("\r\n", "\n").replace("\r", "\n")
+
+
 def rules(root):
     """(text, drift): RULES.md as committed at HEAD, and how the working tree
     differs from it -- None when it does not, else "edited", "uncommitted" (no
     HEAD copy) or "deleted". ("", None) where there is no RULES.md at all."""
     head = _git(root, ["show", "HEAD:./" + RULES])
+    if head is not None:
+        head = _lf(head)
     work = _read(os.path.join(root, RULES))
     if head is None and work is None:
         return "", None
