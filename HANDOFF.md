@@ -44,46 +44,6 @@ Rules that hold throughout:
 - **Python is standard library only. The web client is plain JavaScript.** External tools arrive
   through Homebrew or a subject's declared toolchain, never at board run time.
 
-## In progress: finish and merge Item 1 (Session branches)
-
-Item 1 is implemented and tested in the worktree `~/Developer/Atlas-wt/session-branches`
-(branch `session-branches`, uncommitted; 46 changed files plus new
-`board/tutorboard/sessionbranch.py`, `sessionresolve.py`, `board/test/sessionbranches.py`,
-`board/web/sbwarn.js`, `board/test/sbwarn.js`). Its HANDOFF edits (item removed,
-on-the-glass lines, device-agnostic item text below) are applied here. When committing
-the worktree, reconcile this HANDOFF copy so the merged file keeps this "In progress"
-section until item 1 lands, then delete this section in the merge commit. Do not touch
-the live main checkout except this HANDOFF and the final merge.
-
-Verified: full suite (`python3 board/test/run.py`) green before the last verify
-round (`all 145 suites passed`); `board/test/sessionbranches.py` green standalone
-after the latest repair. Main checkout clean, live session 20261103-163801 intact,
-no leftovers.
-
-Final adversarial checklist round was **2 pass / 1 fail**. Remaining concrete items
-from the failing lens to fix before shipping:
-- Failed-resolver restore: in `sessionresolve.resolve_conflicts`, when `problems` is
-  non-empty after a successful resolver turn, restore the main checkout
-  (tracked/ignored/sessions/.git/refs) before returning, not only the branch
-  worktree; wrap `_run_resolver` in try/finally so an exception after the resolver
-  wrote main still restores it. Add a test.
-- `.git` confinement: `_gitfiles_snapshot` currently skips `.git/objects`, `.git/logs`,
-  `.git/worktrees` and `_main_index_snapshot` hashes only index bytes; replacing
-  `.git/objects`/`.git/index` with a symlink or chmodding `.git/index` is undetected.
-  Snapshot kind/mode for those without flagging normal git object/log/worktree churn,
-  restore, and test.
-- Verify the new tests exist and pass for: ignored-file/ignored-dir modes, .git
-  hooks/info modes, new .git entry, `.git/objects`/`.git/index` structural changes,
-  same-content subdirectory symlink replacement, resolver timeout.
-- Re-run `python3 board/test/run.py`, re-run one bounded verification checklist
-  (Done-when + named threat rules only; extras become follow-ups), then commit named
-  paths from the worktree (including HANDOFF.md), merge into `main` from the main
-  checkout, push named paths, remove the worktree, and report.
-
-After item 1 lands, take the remaining items below in order (item 1 friend hosts is
-device-agnostic Windows/Linux/macOS with a TUI tutor path and a `windows-latest`
-GitHub Actions job; terminal coaching item also device-agnostic).
-
 ## The work
 
 1. **A friend hosts their own board (device-agnostic: Windows, Linux, macOS).**
