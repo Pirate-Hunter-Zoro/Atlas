@@ -1,0 +1,1 @@
+brew "rust"          # rustc and cargo; Homebrew keeps them current

@@ -1,0 +1,1 @@
+brew "zig"           # the toolchain; Homebrew keeps it current

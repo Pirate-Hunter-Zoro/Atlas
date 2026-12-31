@@ -3,7 +3,7 @@
 ## Where things are
 
 `RULES.md` is the coaching contract. `QUESTS.md` holds the quest order. Only Markdown and Atlas
-metadata exist. No toolchain or code is verified.
+metadata exist. Rust is declared in this subject's `Brewfile` for Homebrew; no code is verified.
 
 ## Now
 
@@ -12,7 +12,6 @@ and agreeing the first job shape.
 
 ## Open decisions
 
-- Rust and Cargo arrival: this subject's Brewfile or mise.toml, and the version pin.
 - HTTP stack: axum on tokio is the default candidate; the owner names why.
 - Container runtime for local runs and the cluster: k3s in Lima or kind.
 - Whether SQLite access uses rusqlite directly or a query helper crate.

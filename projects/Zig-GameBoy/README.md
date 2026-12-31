@@ -4,7 +4,8 @@ An original Game Boy (DMG) emulator written from scratch in Zig, as the owner's 
 project. It is disjoint from Go Algorithms in code and paired with it in ideas: each data
 structure built and proved in Go is rebuilt in Zig where the emulator needs it.
 
-Only coaching documents and Atlas metadata exist. There is no code and no installed toolchain.
+Only coaching documents and Atlas metadata exist. There is no code yet. Zig comes from Homebrew,
+declared in this subject's `Brewfile`; `scripts/setup.sh` installs it and upkeep keeps it current.
 
 - `RULES.md`: the coaching contract.
 - `QUESTS.md`: the ordered build, from cartridge header to a playable frame.
@@ -22,8 +23,8 @@ current memory. Begin with the first unfinished quest, one step at a time.”
   ROMs the owner assembles by hand. Commercial ROMs are never downloaded, shared, or committed.
 - Zig compiles native binaries for the owner's Mac. A windowed frontend arrives after the CPU
   and PPU run headless.
-- No third-party dependencies at the start. The standard library is the toolchain until a real
-  need is written down.
+- No third-party dependencies. The Zig standard library is the toolchain until a real need is
+  written down.
 
 ## Pairing with Go Algorithms
 

@@ -4,7 +4,8 @@ A small continuous-integration runner, written in Rust and shipped to a local Ku
 It accepts job submissions over HTTP, queues them, runs each command in an isolated container,
 streams the log, and stores every result in SQLite.
 
-Only coaching documents and Atlas metadata exist. There is no code and no installed toolchain.
+Only coaching documents and Atlas metadata exist. There is no code yet. Rust comes from Homebrew,
+declared in this subject's `Brewfile`; `scripts/setup.sh` installs it and upkeep keeps it current.
 
 - `RULES.md`: the coaching contract.
 - `QUESTS.md`: the ordered build, from one command to a cluster deployment.
