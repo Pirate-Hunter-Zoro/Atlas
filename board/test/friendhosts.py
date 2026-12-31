@@ -222,7 +222,11 @@ def run_board(env, *args, board=None, cwd=None):
 
 
 def tree_snapshot(root):
-    """Paths, modes, mtimes and content hashes under `root`."""
+    """Paths, modes, file mtimes and content hashes under `root`.
+
+    Directory mtimes are left out: Windows updates a directory's write time
+    when a transient temp entry is created and removed inside it, which is
+    not a change setup made to the tree."""
     rows = []
 
     def one(path, rel):
@@ -231,7 +235,7 @@ def tree_snapshot(root):
         if os.path.islink(path):
             rows.append(("l", rel, mode, os.readlink(path), st.st_mtime_ns))
         elif os.path.isdir(path):
-            rows.append(("d", rel, mode, "", st.st_mtime_ns))
+            rows.append(("d", rel, mode))
         else:
             h = hashlib.sha256()
             try:

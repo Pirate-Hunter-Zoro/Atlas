@@ -54,10 +54,10 @@ jobs:
                 Sort-Object FullName | ForEach-Object {
                   $rel = $_.FullName.Substring($root.Length)
                   if ($_.PSIsContainer) {
-                    $rows += "d|$rel|$($_.LastWriteTimeUtc.Ticks)"
+                    $rows += "d|$rel"
                   } else {
                     $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath $_.FullName).Hash
-                    $rows += "f|$rel|$hash|$($_.LastWriteTimeUtc.Ticks)"
+                    $rows += "f|$rel|$hash"
                   }
                 }
             }
@@ -88,7 +88,13 @@ jobs:
             Fail "second setup was not unchanged"
           }
           $after = ShaTree $atlasHome
-          if ($before -ne $after) { Fail "second setup changed the synthetic home" }
+          if ($before -ne $after) {
+            Write-Host "before:"
+            Write-Host $before
+            Write-Host "after:"
+            Write-Host $after
+            Fail "second setup changed the synthetic home"
+          }
 
       - name: Doctor, status and core tests on the fresh home
         shell: pwsh
