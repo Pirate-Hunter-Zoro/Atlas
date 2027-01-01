@@ -395,10 +395,16 @@ class Repo:
             self.atlas = os.path.realpath(self.atlas)
         # The stored session's bound subject id (its write-ups and session.json
         # paths are relative to the Atlas root, the files in the branch root).
+        # Mapped forward through `subjects.canonical`, like `stored_root` and
+        # `Repo.state`, so a pre-rename subject still matches its write-up.
         self.subject = None
         if self.stored:
             subject = _read_json(os.path.join(self.session, SESSION_JSON)).get(
                 "subject")
+            if subject:
+                from .. import subjects                     # local: light here
+                subject = subjects.canonical(str(subject).strip().rstrip("/"),
+                                             self.atlas)
             self.subject = str(subject).strip().rstrip("/") if subject else None
         # The legacy name for the session directory.
         self.live = self.session

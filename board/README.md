@@ -88,6 +88,13 @@ A server started by hand or by a test sets neither variable, so it never pulls t
   run changes nothing.
 - **Optional `ai-config`.** A friend may place their own checkout at `ai-config/` or none. Its
   absence is never a warning or a setup problem.
+- **Terminal coaching.** `board tutor [<subject>] [--session <id>]` runs a lesson interactively
+  in a terminal on macOS, Linux or Windows, with no board server, browser, iPad, Tailscale,
+  LaunchAgent, Azure speech or `ai-config`. It uses the same stored sessions, subject `RULES.md`
+  and `TUTOR.md`, teach/do mode, write-ups and host-local session branch as the board.
+- **Terminal-only setup.** Running `board setup` twice on a terminal-only host ends clean, and
+  `board doctor --dry` and `board status` finish with zero problems when `ai-config`, Tailscale
+  and Azure are absent.
 - **Windows and Linux need no board server.** There they need no iPad, Tailscale,
   LaunchAgent/launchd, Azure speech or Homebrew; the repository works as a coding workspace, and a friend on the
   owner's repository works on a session branch the same way. The board, iPad and speech path is
@@ -158,6 +165,14 @@ Beside it: `cards/`, `slate/`, `answers/`,
 `turns.jsonl`, `inbox/messages.jsonl`, `uploads/`, `annotations/`, `agent.json`,
 `cost.jsonl`, `agent.log`.
 
+Each open session works on the host-local branch `session/<id>`, named only from the validated
+id (`sessions.ID_RE`). The main checkout stays on `main` and never checks out a session branch.
+Opening a session brings `main` up to date, including `upstream` when present, then creates or
+reuses its branch; every commit a session causes lands on that branch, and session branches are
+never pushed. Reopening reuses or recreates the branch from current `main`, and an existing open
+session with no branch gets one on its next session-caused commit. The sync thread keeps syncing
+only `main`.
+
 - **New.** Home's "New session" opens `/s/<id>/board`, unbound, in teach mode.
 - **Bind.** `board bind courses/<Name>` or the subject chip sets `subject` and appends a
   non-waking `[bind]` line. Nothing moves or restarts. `--create` makes the subject first;
@@ -175,21 +190,41 @@ Beside it: `cards/`, `slate/`, `answers/`,
   late; while a wrap-up is queued or running it is 409, and `/sessions.json` marks the
   session `wrapping`. A session that has left files, artifacts or a write-up in one
   subject is not sent to another.
-- **Mode.** `board mode teach|do`, `POST /mode`, or the tutor obeying "do it". Nothing infers
-  do mode. A change is a non-waking line, so the next turn reads it.
+- **Mode.** `board mode teach|do`, `POST /mode`, the terminal's `/mode teach|do`, or the tutor
+  obeying "do it". Nothing infers do mode. A change is a non-waking line, so the next turn reads
+  it.
 - **Persist.** A session stays open until the owner taps End, twice when it is bound. End sets
-  `ended`, commits the subject's `TUTOR.md` and the session's artifacts and pushes (main only,
-  and never past an unpushed commit of the owner's), recording the result in the session's
-  `push.json` for the board's banner, then queues
-  a wrap-up turn that brings `TUTOR.md` up to date with `board memo`. For a media subject End
-  commits its `guide.json`, `progress.json` and `map.json` with `TUTOR.md`. For a project
-  subject End commits its `blueprint.json` with `TUTOR.md`. A second End retries the commit
-  and the push.
+  `ended`, commits the subject's `TUTOR.md` and the session's artifacts on the session's
+  `session/<id>` branch, and records the result in `push.json` for the board's banner. Then the
+  wrap-up brings `TUTOR.md` up to date with `board memo`, and End merges `session/<id>` into
+  `main`, resolves conflicts keeping both sides, pushes `main` only after the merge (never
+  forced, never past an unpushed commit of the owner's) and deletes the branch. For a media
+  subject End commits its `guide.json`, `progress.json` and `map.json` with `TUTOR.md`. For a
+  project subject End commits its `blueprint.json` with `TUTOR.md`. Any failure leaves `main`
+  unchanged, keeps the branch, records the failure in `push.json` and the board's health, and a
+  second End retries it.
 - **The tutor's chip** in the header says whether DeepSeek is listening, working or gone. It
   chooses nothing: there is one assistant.
-- **Reopen.** A coding step for an ended session reopens it.
+- **Reopen.** A coding step for an ended session reopens it; the session branch is reused or
+  recreated from current `main`.
 - **Delete.** A second tap moves the directory to `~/.local/share/tutor-board/trash/<stamp>/`,
   kept 30 days.
+
+### Terminal coaching
+
+`board tutor [<subject>] [--session <id>]` is the terminal path with no board server, browser,
+iPad, Tailscale, LaunchAgent, Azure speech or `ai-config`. It resumes the stored session named
+by `--session` or creates one, binds or creates the subject (with `--medium` for a new media
+subject), and runs DeepSeek through OpenCode interactively on the session's branch.
+
+The terminal is the card surface. The opening turn poses the first exercise; each answer runs
+one turn synchronously and prints its card; the tutor grades and ladders one exercise and
+question at a time under the same brief, method, subject `RULES.md`, `TUTOR.md`, teach/do mode
+and write-up rules as the board. Model card text prints as untrusted display text and is never
+executed. Inside the loop, `/mode teach|do` switches the stored mode, `/help` lists the
+commands, and `/end` or end-of-input runs End: the wrap-up updates `TUTOR.md` with `board memo`,
+merges `session/<id>` into `main`, resolves conflicts, pushes `main` and deletes the branch. A
+terminal session is an ordinary stored session, so it can later open on a board.
 
 **The inbox wakes turns.** A line in `inbox/messages.jsonl` is unread until a turn takes it.
 A line written `"wake": false` (bind, mode, filing, upload) queues nothing, and the next turn
@@ -783,7 +818,9 @@ collide on ports when worktrees test at once, so re-run a failure alone before b
    there. A friend changes the board in their own clone, or a worktree of it.
 2. Run `python3 board/test/run.py` and leave it green.
 3. Merge into main in the main checkout and push; on a fork, bringing `main` up to date
-   includes `upstream` when present. A friend pushes their branch to their fork.
+   includes `upstream` when present. A friend pushes their branch to their fork. Session branches
+   are host-local: End merges `session/<id>` into `main`, resolves conflicts, pushes `main` and
+   deletes the branch, and a session branch is never pushed.
 
 On the owner's Mac, the freshness thread restarts the server on the new code once no turn runs.
 `bash board/scripts/ship.sh "message"` commits only `board/` in the checkout it runs in,

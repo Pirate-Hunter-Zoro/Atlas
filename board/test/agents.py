@@ -15,6 +15,7 @@ died hours ago.
 import importlib.machinery
 import importlib.util
 import json
+import re
 import shutil
 import time
 import os
@@ -49,6 +50,9 @@ def check(name, cond):
 
 
 host = recipes.this_host()
+host_base = re.sub(r"-\d+$", "", host)
+related_host = host + "-9" if host_base == host else host_base
+plain_host = host_base or host
 
 # --- the recipe ---------------------------------------------------------------
 D = recipes.DEEPSEEK
@@ -236,17 +240,17 @@ check("a record for a pid that is gone is not believed", not attached())
 write_agent(host=host, pid=_board_pid, agent="deepseek", state="listening")
 check("a record for a live board process on this node is believed", attached())
 
-write_agent(host=host + "-9", pid=_board_pid, agent="deepseek",
+write_agent(host=related_host, pid=_board_pid, agent="deepseek",
             state="listening", cmd="daemon.py")
 check("a live record this server wrote stays believed after the host was renamed",
       attached())
 
-write_agent(host=host + "-9", pid=_board_pid, agent="deepseek",
+write_agent(host=related_host, pid=_board_pid, agent="deepseek",
             state="listening")
 check("a real-shape legacy record (no cmd) on a related old host is believed",
       attached())
 
-write_agent(host=host + "-9", pid=999999, agent="deepseek",
+write_agent(host=related_host, pid=999999, agent="deepseek",
             state="listening")
 check("a dead pid is stale even when its host is an old name", not attached())
 
@@ -267,9 +271,9 @@ check("a same-host recycled live pid running something unrelated is not believed
 check("hosts_related matches the same host",
       daemon._hosts_related(host, host))
 check("hosts_related matches a trailing -9 suffix",
-      daemon._hosts_related(host, host + "-9"))
+      daemon._hosts_related(plain_host, plain_host + "-9"))
 check("hosts_related matches a mixed-case -9.local suffix",
-      daemon._hosts_related(host, (host[:1].upper() + host[1:]) + "-9.local"))
+      daemon._hosts_related(plain_host, (plain_host[:1].upper() + plain_host[1:]) + "-9.local"))
 check("hosts_related matches a tailnet FQDN",
       daemon._hosts_related(host + ".tail0c6c62.ts.net", host))
 check("hosts_related rejects a dissimilar host",

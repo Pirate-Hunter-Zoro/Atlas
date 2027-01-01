@@ -13,6 +13,7 @@ compatibility shim, not a second name: `find` returns the renamed subject,
 import json
 import os
 import shutil
+import subprocess
 import sys
 import tempfile
 
@@ -22,6 +23,7 @@ sys.path.insert(0, ROOT)
 
 base = os.path.realpath(tempfile.mkdtemp(prefix="tutor-legacy-"))
 os.environ["TUTORBOARD_COURSES"] = base
+os.environ["BOARD_STATE_DIR"] = os.path.join(base, "state")
 os.environ.pop("TUTORBOARD_SESSION", None)
 
 from tutorboard import sessions, subjects                    # noqa: E402
@@ -120,6 +122,71 @@ try:
     again, changed = sessions.bind(sid, OLD, base=base)
     check("binding to its pre-rename id is the same subject, not a move",
           not changed and again.get("subject") == OLD)
+
+    # The same session on its host-local session branch worktree: the real
+    # stored session has an old subject id and a canonical write-up path, so
+    # the branch root is the renamed subject's directory. The write-up must
+    # still bind to the real homework set, not start a docs/<id> one.
+    gitbase = os.path.join(base, "gitcase")
+    os.makedirs(os.path.join(gitbase, NEW))
+    gitcfg = os.path.join(base, "gitconfig")
+    write(gitcfg, "[init]\n\tdefaultBranch = main\n[core]\n\tautocrlf = false\n"
+                  "[safe]\n\tdirectory = *\n[user]\n\tname = Atlas Test\n"
+                  "\temail = atlas-test@example.invalid\n")
+    genv = dict(os.environ, GIT_CONFIG_GLOBAL=gitcfg,
+                GIT_CONFIG_NOSYSTEM="1", GIT_TERMINAL_PROMPT="0")
+    for key in ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR",
+                "GIT_OBJECT_DIRECTORY"):
+        genv.pop(key, None)
+
+    def git(cwd, *args):
+        p = subprocess.run(["git", "-C", cwd] + list(args), env=genv,
+                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                           universal_newlines=True, timeout=120)
+        if p.returncode != 0:
+            raise RuntimeError("git %s in %s failed:\n%s"
+                               % (" ".join(args), cwd, p.stdout))
+        return p.stdout.strip()
+
+    HW8 = ("chapters/ch08-algebraic-closure-of-a-field/homework/"
+           "ch08-homework.tex")
+    write(os.path.join(gitbase, ".gitignore"), "/sessions/\n")
+    write(os.path.join(gitbase, NEW, "tutorboard.json"),
+          json.dumps({"name": "Math Explorations"}))
+    write(os.path.join(gitbase, NEW, HW8),
+          "\\begin{problem}{8.1}\nShow it.\n\\end{problem}\n"
+          "% ===== SOLUTION 8.1 =====\n% ===== END SOLUTION 8.1 =====\n")
+    git(gitbase, "init", "-q", "-b", "main")
+    git(gitbase, "config", "user.name", "Atlas Test")
+    git(gitbase, "config", "user.email", "atlas-test@example.invalid")
+    git(gitbase, "add", "--", ".gitignore", "courses")
+    git(gitbase, "commit", "-q", "-m", "legacy branch fixture")
+    rec8 = sessions.new("Ch 8", base=gitbase)
+    sid8 = rec8["id"]
+    where8 = sessions.path(sid8, gitbase)
+    rec8.update({"subject": OLD, "writeup": "%s/%s" % (NEW, HW8)})
+    with open(os.path.join(where8, "session.json"), "w", encoding="utf-8") as fh:
+        json.dump(rec8, fh)
+    from tutorboard import sessionbranch                     # noqa: E402
+    ws = sessionbranch.ensure(sid8, gitbase, strict=True)
+    repo8 = sessions.repo(sid8, gitbase)
+    state8 = repo8.state()
+    check("a pre-rename session's branch root is the renamed subject",
+          bool(ws) and os.path.realpath(repo8.root)
+          == os.path.realpath(os.path.join(ws["root"], NEW))
+          and repo8.subject == NEW, (ws, repo8.root, repo8.subject))
+    check("and its canonical write-up resolves to the real homework set on "
+          "the branch worktree",
+          state8.get("writeup") == "%s/%s" % (NEW, HW8)
+          and state8.get("hw") == HW8
+          and (homework.bound(repo8.root, state8) or {}).get("rel") == HW8,
+          state8)
+    got8, made8 = homework.start(repo8.root, state8, session=where8)
+    check("homework.start uses that set, never a docs/<id>/writeup.tex",
+          made8 is False and got8.get("rel") == HW8
+          and not os.path.exists(os.path.join(repo8.root, "docs")),
+          (got8, made8))
+    sessionbranch.discard(sid8, gitbase)
 finally:
     shutil.rmtree(base, ignore_errors=True)
 

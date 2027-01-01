@@ -418,6 +418,30 @@ def where_sense(book, root=None, st=None):
     return said
 
 
+# A lesson whose card surface is a terminal (`board tutor`), not the board:
+# the board's prompt says the student is on the board, which is not true here.
+TERMINAL_SENSE = (
+    "THIS IS A TERMINAL COACHING SESSION: the student reads your card in a "
+    "terminal, not on the board. The prompt's wording about the board and its "
+    "cards does not make this a board session: your card body is printed "
+    "plainly to the terminal after each turn. One exercise and one question at "
+    "a time: pose the question in full, wait for the student's typed answer, "
+    "then grade it, say plainly whether it is right, and ladder to the next "
+    "step under board/TEACHING.md. Keep the card plain terminal text that "
+    "reads well without a browser; never add HTML, images, audio fences or "
+    "interactive widgets. Write-ups, TUTOR.md and the session branch work "
+    "exactly as on the board. "
+)
+
+
+def terminal_sense(repo):
+    """`TERMINAL_SENSE` when this Repo is being taught in a terminal."""
+    if getattr(repo, "surface", None) == "terminal" \
+            or os.environ.get("TUTORBOARD_SURFACE") == "terminal":
+        return TERMINAL_SENSE
+    return ""
+
+
 # A subject with a `speech` block, or a session holding a heard take.
 SPEECH_SENSE = (
     "THIS SESSION SPEAKS AND LISTENS. A phrase they should hear goes in a "
@@ -493,6 +517,7 @@ def session_sense(repo):
     st = repo.state()
     media = is_media(repo) is True
     said = PLAIN_SENSE + ("" if media else MEASURE_SENSE) + _session_sense(repo)
+    said += terminal_sense(repo)
     # Product is a change rather than a card.
     return said + (DOING_SENSE + RULE_SENSE
                    if config.mode_of(st) == "do" else "")

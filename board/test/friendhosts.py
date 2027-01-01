@@ -117,12 +117,12 @@ def make_atlas_copy(top):
     return top
 
 
-def minimal_path(work, plat):
-    """A PATH with python and git only (plus Mac TeX/speech tools); never
-    brew, tailscale, launchd or az."""
+def minimal_path(work, plat, mac_tools=True):
+    """A PATH with python and git only (plus Mac TeX/speech tools when
+    `mac_tools`); never brew, tailscale, launchd or az."""
     if sys.platform == "win32":
         dirs = []
-        if plat == "darwin":
+        if plat == "darwin" and mac_tools:
             # macOS requires TeX; on a host without a Mac TeX install the
             # synthetic Mac gets the three commands doctor checks for.
             shim = os.path.join(work, "texbin")
@@ -154,7 +154,7 @@ def minimal_path(work, plat):
     bindir = os.path.join(work, "bin")
     os.makedirs(bindir, exist_ok=True)
     targets = [sys.executable, shutil.which("git")]
-    if plat == "darwin":
+    if plat == "darwin" and mac_tools:
         # macOS requires TeX and reports its local speech tools; provide
         # only the binaries that exist on this host, never brew/tailscale.
         for exe in ("dvisvgm", "latex", "pdflatex", "say", "afconvert",
@@ -174,7 +174,7 @@ def minimal_path(work, plat):
             os.symlink(os.path.abspath(sys.executable), py3)
         except OSError:
             pass
-    if plat == "darwin":
+    if plat == "darwin" and mac_tools:
         for exe in ("dvisvgm", "latex", "pdflatex"):
             link = os.path.join(bindir, exe)
             if not os.path.exists(link):
@@ -332,6 +332,89 @@ try:
         check("%s board status exits 0" % plat, code == 0, out)
         check("%s board status prints the server line and no problems" % plat,
               out.startswith("server:  ") and not bad_lines(out), out)
+
+    # Terminal-only hosts: setup twice, doctor --dry and status exit 0 with
+    # no problem/warn/error/fail/MISSING lines when ai-config, Tailscale,
+    # Azure, TeX and speech tools are absent, on simulated darwin/linux/win32.
+    # On darwin TUTORBOARD_NO_TAILSCALE makes the host behave as if Tailscale
+    # were not installed; BOARD_NO_TAILNET is unset so this is the real path.
+    STRICT_BAD = re.compile(
+        r"\b(problems?|warn(?:ing)?|errors?|fail(?:ed|ure)?|missing)\b",
+        re.I)
+
+    def strict_bad_lines(text):
+        return [l for l in text.splitlines()
+                if STRICT_BAD.search(l)
+                or l.lstrip().startswith(("FAIL", "ERROR"))]
+
+    for plat in ("darwin", "linux", "win32"):
+        work = os.path.join(base, "terminal-host-" + plat)
+        home = os.path.join(work, "home")
+        tmpdir = os.path.join(work, "tmp")
+        os.makedirs(home)
+        os.makedirs(tmpdir)
+        path = minimal_path(work, plat, mac_tools=False)
+        env = synthetic_env(plat, home, tmpdir, path, gitconfig)
+        env.pop("BOARD_NO_TAILNET", None)
+        env.pop("AZURE_SPEECH_KEY", None)
+        env.pop("AZURE_SPEECH_REGION", None)
+        env["TUTORBOARD_NO_TAILSCALE"] = "1"
+        for banned in ("tailscale", "launchctl", "az", "brew", "latex",
+                       "pdflatex", "dvisvgm", "say", "whisper-cli"):
+            check("%s terminal-only PATH has no %s" % (plat, banned),
+                  shutil.which(banned, path=path) is None,
+                  shutil.which(banned, path=path))
+        check("%s terminal-only fixture has no ai-config and no Azure env" % plat,
+              not os.path.exists(os.path.join(atlas_copy, "ai-config"))
+              and "AZURE_SPEECH_KEY" not in env
+              and "AZURE_SPEECH_REGION" not in env)
+        code1, out1 = run_board(env, "setup")
+        check("%s terminal-only setup (first run) exits 0 with no "
+              "problem/warn/error/fail/MISSING lines" % plat,
+              code1 == 0 and not strict_bad_lines(out1), out1)
+        check("%s terminal-only setup (first run) reports changes and "
+              "optional ai-config" % plat,
+              "result:" in out1
+              and "ai-config: not present (optional)" in out1, out1)
+        before = tree_snapshot(home)
+        code2, out2 = run_board(env, "setup")
+        after = tree_snapshot(home)
+        check("%s terminal-only setup (second run) exits 0 with no "
+              "problem/warn/error/fail/MISSING lines" % plat,
+              code2 == 0 and not strict_bad_lines(out2), out2)
+        if not (os.name == "nt" and plat != "win32"):
+            check("%s terminal-only setup (second run) says up to date / "
+                  "unchanged" % plat,
+                  "up to date" in out2.lower() or "no changes" in out2.lower(),
+                  out2)
+        check("%s terminal-only setup (second run) changes nothing in the "
+              "synthetic home" % plat, before == after,
+              [x for x in after if x not in before][:8]
+              or [x for x in before if x not in after][:8])
+        code, out = run_board(env, "doctor", "--dry")
+        check("%s terminal-only doctor --dry exits 0 with no "
+              "problem/warn/error/fail/MISSING lines" % plat,
+              code == 0 and not strict_bad_lines(out), out)
+        if plat == "darwin":
+            check("darwin terminal-only doctor marks TeX and speech tools "
+                  "optional and the tailnet unconfigured",
+                  "optional (not needed for terminal coaching" in out
+                  and "(optional)" in out
+                  and "not configured as a serving host" in out
+                  and "tailnet not up" not in out, out)
+        code, out = run_board(env, "status")
+        check("%s terminal-only board status exits 0 with no "
+              "problem/warn/error/fail/MISSING lines" % plat,
+              code == 0 and out.startswith("server:  ")
+              and not strict_bad_lines(out), out)
+        if plat == "darwin":
+            first = out.splitlines()[0] if out.splitlines() else ""
+            check("darwin terminal-only status reports an up server or not "
+                  "serving, and says the tailnet is optional",
+                  (("not serving" in first
+                    and "terminal coaching works here" in first)
+                   or "up on 127.0.0.1:" in first)
+                  and "reachable: not checked (tailnet optional;" in out, out)
 
     # The real no-login path off a Mac: with BOARD_NO_TAILNET unset, doctor
     # --dry and status still exit 0 on a synthetic Windows/Linux host with no
