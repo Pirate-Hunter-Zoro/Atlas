@@ -46,47 +46,6 @@ Rules that hold throughout:
 
 ## The work
 
-### 1. A large Story map answer is lost to turn_output's byte cap
-
-The owner's first real Story map build, on `media/Malazan-Book-of-the-Fallen`
-(book "Deadhouse Gates", event "The slave girl was just attacked by blood
-flies"), failed with "the map could not be located: no answer". The locating
-call did not fail: OpenCode exited 0 in 174 s with a complete, valid plan in
-one `text` event.
-
-- **Cause.** `usage.turn_output(path, 0)` defaults to `cap=20000` bytes and
-  seeks to `size - cap`. The plan's `text` event line is 46,378 bytes
-  (42,356 bytes of JSON), so the read starts mid-line. `opencode_events`
-  skips the cut line and parses only the trailing `step_finish` event;
-  `turn_text` joins zero `text` events and returns "". `oneshot._attempt`
-  sees exit 0, so `ok` is True with empty text, and `mapbuild` reports
-  "no answer". Reproduced: the full log yields a plan that passes
-  `mapbuild._extract_json`, `media._clean_position` and `_clean_plan`
-  (10 books, 76 characters, 107 connections).
-- **Blind spot.** `oneshot._attempt` always deletes its temp box in
-  `finally`, including the turn log, so no failure of this kind leaves any
-  evidence behind. Its `why` is None whenever exit is 0, even when the
-  stream holds an OpenCode `error` event (`usage.opencode_error`) or no
-  `text` event.
-- **Scope.** `turn_output` has the same 20 KB cut in `runner/loop.py` (all
-  three callers) and `agents/doctor.py`. Any turn whose final text event
-  line exceeds the cap would read back as no words.
-
-- **Fix.** Make the read keep every event line whole (cap whole lines from
-  the end, or raise/carry the cap where the caller needs the full text), so
-  a `text` event larger than 20 KB survives `turn_output` into
-  `turn_text`; `oneshot.run` returns `ok` False with a `why` naming what
-  the stream held (event types, or the `error` event's message) when exit
-  is 0 and no text came back, and keeps the log tail as evidence on
-  failure; the temp box is still removed.
-- **Done when:** `board/test/oneshot.py` covers a >20 KB `text` event line
-  through `turn_output` and `turn_text`, and a clean exit with a
-  `step_finish`-only or `error`-only stream is a failure naming why;
-  `python3 board/test/run.py` is green.
-- **On the glass (owner):** Retry in the Story page's progress widget on
-  the iPad for `media/Malazan-Book-of-the-Fallen` completes and the map
-  shows Deadhouse Gates up to the bloodflies event.
-
 ## Owner decisions
 
 - **Atlas stays public.**
@@ -340,6 +299,9 @@ friend host.
     owner's current position, refuses ahead, and reopens empty after closing.
   - The progress widget is present and usable with a book and the most recent event and no
     chapter number, showing building, failure and retry states.
+  - Retrying in the Story page's progress widget on the iPad for
+    `media/Malazan-Book-of-the-Fallen` completes and the map shows Deadhouse Gates up to the
+    bloodflies event.
   - The existing guide, entry search, cross-links and progress remain intact.
 - **A textbook:** "+ new course" with a PDF ends in a `[textbook]` card, with the readings and
   chapter notes on disk and `chapters.tsv` committed. The library shows the book's line, or

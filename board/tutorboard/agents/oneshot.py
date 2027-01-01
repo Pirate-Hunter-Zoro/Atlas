@@ -14,12 +14,15 @@ import os
 import shutil
 import tempfile
 
+from tutorboard import paths
 from tutorboard.agents import recipes, usage
 from tutorboard.runner import turn as runturn
 
 # Beyond this many characters the prompt goes in a file: argv is capped, and
 # opencode can read a file in its own directory.
 ARGV_PROMPT = 60000
+EVIDENCE_TAIL = 200000
+EVIDENCE_KEEP = 20
 
 FROM_FILE = ("Your full instructions are in the file %s, in this directory. "
              "Read all of it, then do exactly what it says.")
@@ -42,6 +45,62 @@ def _isolated_env(spec, box):
     return env
 
 
+def _prune_evidence(evdir):
+    try:
+        names = [os.path.join(evdir, n) for n in os.listdir(evdir)
+                 if n.startswith("oneshot-") and n.endswith(".log")]
+        names.sort(key=lambda p: os.path.getmtime(p), reverse=True)
+        for old in names[EVIDENCE_KEEP:]:
+            try:
+                os.remove(old)
+            except OSError:
+                pass
+    except OSError:
+        pass
+
+
+def _keep_evidence(logpath, why):
+    """Copy the tail of the turn log into the state directory; never fails."""
+    try:
+        tail = b""
+        try:
+            with open(logpath, "rb") as fh:
+                fh.seek(0, os.SEEK_END)
+                fh.seek(max(0, fh.tell() - EVIDENCE_TAIL))
+                tail = fh.read()
+        except OSError:
+            tail = b""
+        evdir = os.path.join(paths.STATE_DIR, "oneshot-logs")
+        os.makedirs(evdir, mode=0o700, exist_ok=True)
+        try:
+            os.chmod(evdir, 0o700)
+        except OSError:
+            pass
+        fd, dest = tempfile.mkstemp(prefix="oneshot-", suffix=".log",
+                                    dir=evdir)
+        with os.fdopen(fd, "wb") as fh:
+            fh.write(tail)
+        os.chmod(dest, 0o600)
+        _prune_evidence(evdir)
+        return "%s (log: %s)" % (why, os.path.basename(dest))
+    except OSError:
+        return why
+
+
+def _no_text_why(said):
+    err = usage.opencode_error(said)
+    if err:
+        return "exit 0 with no text (error: %s)" % " ".join(err.split())[:160]
+    kinds = []
+    for d in usage.opencode_events(said):
+        t = str(d.get("type") or "")
+        if t and t not in kinds:
+            kinds.append(t)
+    if kinds:
+        return "exit 0 with no text (events: %s)" % ", ".join(kinds)
+    return "exit 0 with no text (empty output)"
+
+
 def _attempt(prompt, cwd, timeout, readonly=False):
     """`(text, why)`: the agent's final text, or why it gave none."""
     spec = recipes.spec(readonly=readonly)
@@ -54,15 +113,20 @@ def _attempt(prompt, cwd, timeout, readonly=False):
                 recipes.argv(prompt, spec), cwd, log, timeout,
                 env=runturn.at_root(cwd, env))
         said = usage.turn_output(logpath, 0)
+        err = (("timed out after %d s" % timeout) if capped
+               else ("exit %d" % rc) if rc else None)
+        if err:
+            why = usage.failure_reason(said, err)
+        else:
+            text = usage.turn_text(said)
+            if text.strip() or (readonly and text):
+                return text, None
+            why = _no_text_why(said)
+        return "", _keep_evidence(logpath, why)
     except OSError as exc:
         return "", "did not run: %s" % exc
     finally:
         shutil.rmtree(box, ignore_errors=True)
-    err = (("timed out after %d s" % timeout) if capped
-           else ("exit %d" % rc) if rc else None)
-    if err:
-        return "", usage.failure_reason(said, err)
-    return usage.turn_text(said), None
 
 
 def run(prompt, cwd, timeout=1200, done=None, readonly=False):

@@ -20,7 +20,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 os.environ.setdefault("BOARD_STATE_DIR", tempfile.mkdtemp(prefix="oneshot-state-"))
 from tutorboard import keys, limits, paths                      # noqa: E402
-from tutorboard.agents import oneshot                           # noqa: E402
+from tutorboard.agents import oneshot, usage                    # noqa: E402
 
 limits.LIMIT_RECORD = os.path.join(os.environ["BOARD_STATE_DIR"], "limited.json")
 fails = []
@@ -52,6 +52,20 @@ if mode == "fail":
     print(json.dumps({"type": "error", "sessionID": "s",
                       "error": {"data": {"message": "Insufficient Balance"}}}))
     sys.exit(1)
+if mode == "long":
+    print(json.dumps({"type": "text", "sessionID": "s",
+                      "part": {"text": "y" * 46000}}))
+    print(json.dumps({"type": "step_finish", "sessionID": "s",
+                      "part": {"tokens": {"input": 1, "output": 1}}}))
+    sys.exit(0)
+if mode == "finish_only":
+    print(json.dumps({"type": "step_finish", "sessionID": "s",
+                      "part": {"tokens": {"input": 1, "output": 1}}}))
+    sys.exit(0)
+if mode == "error_only":
+    print(json.dumps({"type": "error", "sessionID": "s",
+                      "error": {"data": {"message": "Insufficient Balance"}}}))
+    sys.exit(0)
 print(json.dumps({"type": "text", "sessionID": "s", "part": {"text": "wrote it"}}))
 """ % (box, box))
 os.chmod(FAKE, 0o755)
@@ -113,6 +127,46 @@ try:
           and len(said) < 300)
     check("and the file is gone afterwards",
           not [n for n in os.listdir(work) if n.startswith(".atlas-prompt-")])
+
+    long_text = "z" * 46000
+    directlog = os.path.join(box, "direct.log")
+    with open(directlog, "w", encoding="utf-8") as fh:
+        fh.write("chatter\n" * 50)
+        fh.write(json.dumps({"type": "text", "sessionID": "s",
+                             "part": {"text": long_text}}) + "\n")
+        fh.write(json.dumps({"type": "step_finish", "sessionID": "s",
+                             "part": {"tokens": {"input": 1, "output": 1}}}) + "\n")
+    tail = usage.turn_output(directlog, 0)
+    check("a text event line longer than 20 KB survives turn_output and turn_text",
+          usage.turn_text(tail) == long_text)
+
+    mode("long")
+    got = oneshot.run("the brief", work, timeout=20)
+    check("a >20 KB text answer survives turn_output into the result",
+          got["ok"] and len(got["text"]) == 46000 and got["text"] == "y" * 46000)
+
+    mode("finish_only")
+    got = oneshot.run("the brief", work, timeout=20)
+    check("exit 0 with a step_finish-only stream is a failure naming the events",
+          not got["ok"] and "no text" in got["why"]
+          and "step_finish" in got["why"])
+
+    mode("error_only")
+    got = oneshot.run("the brief", work, timeout=20)
+    check("exit 0 with an error-only stream is a failure naming its message",
+          not got["ok"] and "Insufficient Balance" in got["why"])
+    evdir = os.path.join(paths.STATE_DIR, "oneshot-logs")
+    evname = None
+    if "(log: " in (got["why"] or ""):
+        evname = got["why"].split("(log: ", 1)[1].rstrip(")").strip()
+    evpath = os.path.join(evdir, evname) if evname else ""
+    check("a failure keeps the log tail as evidence under the state directory",
+          bool(evpath) and os.path.isfile(evpath)
+          and "Insufficient Balance" in open(evpath, encoding="utf-8",
+                                             errors="replace").read())
+    check("and no atlas-oneshot- temp box is left behind",
+          not [n for n in os.listdir(tempfile.gettempdir())
+               if n.startswith("atlas-oneshot-")])
 finally:
     shutil.rmtree(box, ignore_errors=True)
 

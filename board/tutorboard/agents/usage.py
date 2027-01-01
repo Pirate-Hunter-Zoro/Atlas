@@ -42,8 +42,8 @@ def failure_reason(text, code_note):
 
 def turn_output(path, offset, cap=20000, line_cap=400000):
     """What this turn wrote to the log, from `offset`: the last `cap` bytes,
-    except that the final line is never cut (bounded by `line_cap`), because
-    a JSON event cut in half is no longer read.
+    walked back to a line boundary so every event line in the tail is whole
+    (bounded by `line_cap`), because a JSON event cut in half is no longer read.
     """
     try:
         size = os.path.getsize(path)
@@ -51,11 +51,11 @@ def turn_output(path, offset, cap=20000, line_cap=400000):
         with open(path, "rb") as fh:
             back = max(floor, size - line_cap)
             fh.seek(back)
-            tail = fh.read()
-            cut = tail.rstrip(b"\n").rfind(b"\n")
-            last = back + cut + 1 if cut >= 0 else back
-            fh.seek(min(max(floor, size - cap), last))
-            return fh.read().decode("utf-8", "replace")
+            window = fh.read()
+            cut = max(0, (size - cap) - back)
+            nl = window[:cut].rfind(b"\n")
+            start = nl + 1 if nl >= 0 else 0
+            return window[start:].decode("utf-8", "replace")
     except OSError:
         return ""
 
