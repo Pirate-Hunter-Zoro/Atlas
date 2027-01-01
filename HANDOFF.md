@@ -302,6 +302,8 @@ friend host.
   - Retrying in the Story page's progress widget on the iPad for
     `media/Malazan-Book-of-the-Fallen` completes and the map shows Deadhouse Gates up to the
     bloodflies event.
+  - The regenerated Malazan map shows a connected prologue (Paran, Laseen and Whiskeyjack in
+    the graph) and briefing-quality "What happened" bullets, readable by finger on the iPad.
   - The existing guide, entry search, cross-links and progress remain intact.
 - **A textbook:** "+ new course" with a PDF ends in a `[textbook]` card, with the readings and
   chapter notes on disk and `chapters.tsv` committed. The library shows the book's line, or
