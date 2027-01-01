@@ -1491,6 +1491,7 @@ _BLUEPRINT_FLAGS = {
     "add-part-relation": ("--from", "--to", "--label", "--explanation"),
     "add-progress": ("--component", "--text"),
     "set-next": ("--component", "--text", "--clear"),
+    "set-overview": ("--what", "--use", "--flow", "--output"),
     "enter": (),
     "leave": (),
 }
@@ -1500,7 +1501,7 @@ _BLUEPRINT_ARITY = {
     "add-relation": 2, "update-relation": 2,
     "add-part": 2, "update-part": 2,
     "add-part-relation": 2,
-    "add-progress": 1, "set-next": 1,
+    "add-progress": 1, "set-next": 1, "set-overview": 1,
     "enter": 2, "leave": 1,
 }
 
@@ -1548,6 +1549,13 @@ def _blueprint_required(sub, opts, names):
 def _print_blueprint(subject, doc):
     """A readable plain-text summary of the filtered blueprint store."""
     print("%s: project blueprint" % subject)
+    overview = doc.get("overview")
+    if isinstance(overview, dict) and any(overview.values()):
+        print("overview:")
+        for key in ("what", "use", "flow", "output"):
+            said = overview.get(key) or ""
+            if said:
+                print("  %s: %s" % (key, said))
     print("current: %s" % (doc["current"] or "none"))
     nxt = doc["next"]
     print("next: %s" % (("%s -- %s" % (nxt["component"], nxt["text"]))
@@ -1605,6 +1613,8 @@ def cmd_blueprint(live, args):
         board blueprint set-next <project> --component <component>
                         --text <text>
         board blueprint set-next <project> --clear
+        board blueprint set-overview <project> [--what <text>] [--use <text>]
+                        [--flow <text>] [--output <text>]
         board blueprint enter <project> <component>
         board blueprint leave <project>
 
@@ -1624,8 +1634,9 @@ def cmd_blueprint(live, args):
         if not rest or (rest[0] != "list" and rest[0] not in _BLUEPRINT_FLAGS):
             print("board blueprint: usage: board blueprint list|add-component|"
                   "update-component|add-relation|update-relation|add-part|"
-                  "update-part|add-part-relation|add-progress|set-next|enter|"
-                  "leave <project> ... (`board blueprint --help`)",
+                  "update-part|add-part-relation|add-progress|set-next|"
+                  "set-overview|enter|leave <project> ... "
+                  "(`board blueprint --help`)",
                   file=sys.stderr)
             return 2
         sub, rest = rest[0], rest[1:]
@@ -1791,6 +1802,21 @@ def cmd_blueprint(live, args):
                                opts["--text"][-1])
             print("set next to %s in %s" % (opts["--component"][-1],
                                             found["id"]))
+            return 0
+
+        if sub == "set-overview":
+            if not any(flag in opts for flag in ("--what", "--use", "--flow",
+                                                 "--output")):
+                print("board blueprint: set-overview: name at least one of "
+                      "--what, --use, --flow, --output", file=sys.stderr)
+                return 2
+            fields = {}
+            for flag, key in (("--what", "what"), ("--use", "use"),
+                              ("--flow", "flow"), ("--output", "output")):
+                if flag in opts:
+                    fields[key] = opts[flag][-1]
+            blueprint.set_overview(root, **fields)
+            print("set the overview in %s" % found["id"])
             return 0
 
         if sub == "enter":

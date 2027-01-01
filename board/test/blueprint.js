@@ -41,6 +41,12 @@ const SUBJECT = 'projects/Skirmish';
 const PAYLOAD = {
   ok: true,
   subject: { id: SUBJECT, name: 'Skirmish', slug: 'Skirmish' },
+  overview: {
+    what: 'A small skirmish game engine.',
+    use: 'Run a skirmish with one command.',
+    flow: 'Turns resolve damage and rewards.',
+    output: 'A battle log and updated vault.'
+  },
   components: [
     { id: 'core', name: 'Core Loop', kind: 'engine',
       summary: 'Turn order and board state.', status: 'done' },
@@ -127,9 +133,16 @@ function mount(query, payload, opts) {
       const reply = opts.askAnswer !== undefined ? opts.askAnswer : 'A worked answer.';
       return { status: 200, body: { ok: true, answer: reply } };
     }
+    if (kind === 'start-tutor') {
+      return { status: 200, body: {
+        ok: true, id: '20260101-120000',
+        url: '/s/20260101-120000/board',
+        component: body && body.component } };
+    }
     return { status: 200, body: {
       ok: true, blueprint: answer, applied: {}, memo: { written: [] } } };
   };
+  let getCount = 0;
 
   w.fetch = (u, init) => {
     const want = String(u);
@@ -151,7 +164,9 @@ function mount(query, payload, opts) {
         const b = opts.error || { ok: false, error: 'no such subject' };
         return Promise.resolve(responseOf(opts.status, b));
       }
-      return Promise.resolve(responseOf(200, answer));
+      const which = typeof opts.get === 'function' ? opts.get(getCount) : answer;
+      getCount += 1;
+      return Promise.resolve(responseOf(200, which));
     }
 
     if (method !== 'POST') {
@@ -160,7 +175,8 @@ function mount(query, payload, opts) {
     w.posts.push(call);
     const kind = want.indexOf('/blueprint/enter?subject=') === 0 ? 'enter'
       : want.indexOf('/blueprint/leave?subject=') === 0 ? 'leave'
-      : want.indexOf('/blueprint/ask?subject=') === 0 ? 'ask' : '';
+      : want.indexOf('/blueprint/ask?subject=') === 0 ? 'ask'
+      : want.indexOf('/blueprint/start-tutor?subject=') === 0 ? 'start-tutor' : '';
     if (!kind) return Promise.reject(new Error('unexpected fetch ' + want));
     let spec = opts[kind];
     if (typeof spec === 'function') spec = spec(body, call);
@@ -195,6 +211,18 @@ const postsOf = (w, kind) => w.posts.filter(
     check('the title and document title are drawn',
           d.getElementById('bp-title').textContent === 'Skirmish'
           && /Skirmish/.test(d.title) && /Blueprint/.test(d.title));
+    check('the project overview renders all four labelled fields',
+          !d.getElementById('project-overview').hidden
+          && names(d, '#project-overview .overview-label').join('|')
+             === 'What this is|How you use it|What happens|What you get'
+          && d.getElementById('overview-what').textContent === PAYLOAD.overview.what
+          && d.getElementById('overview-use').textContent === PAYLOAD.overview.use
+          && d.getElementById('overview-flow').textContent === PAYLOAD.overview.flow
+          && d.getElementById('overview-output').textContent === PAYLOAD.overview.output
+          && !d.getElementById('overview-what-card').hidden
+          && !d.getElementById('overview-use-card').hidden
+          && !d.getElementById('overview-flow-card').hidden
+          && !d.getElementById('overview-output-card').hidden);
     const nodes = Array.from(d.querySelectorAll('#graph-board .comp-node'));
     check('all components are drawn as labelled boxes with name, kind and status',
           nodes.length === 3
@@ -217,18 +245,27 @@ const postsOf = (w, kind) => w.posts.filter(
           && nodes.filter((n) => n.classList.contains('current')).length === 1
           && nodes[1].querySelector('.node-current').textContent === 'current');
     const edges = Array.from(d.querySelectorAll('#graph-board .edge'));
-    check('every relation is a labelled SVG connector with a drawn line',
+    check('every relation is a clean arrowed SVG connector with no inline text label',
           edges.length === 2
           && edges.map((e) => e.getAttribute('data-relation-id')).join('|')
              === 'core-combat|combat-vault'
-          && edges.map((e) => e.querySelector('.edge-label').tagName.toLowerCase())
-             .join('|') === 'text|text'
-          && names(d, '#graph-board .edge .edge-label').join('|') === 'drives|earns'
+          && edges.every((e) => e.getAttribute('data-edge') === 'relation')
+          && d.querySelectorAll('#graph-board .edge-label, #graph-board text').length === 0
           && edges.every((e) => {
-            const dd = e.querySelector('.edge-line').getAttribute('d') || '';
-            return /^M [-\d.]+ [-\d.]+ C /.test(dd);
+            const line = e.querySelector('.edge-line');
+            const dd = (line && line.getAttribute('d')) || '';
+            return /^M [-\d.]+ [-\d.]+ C /.test(dd)
+              && (line.getAttribute('marker-end') || '').indexOf('bp-rel-arrow') >= 0;
           })
           && !!d.querySelector('#graph-board .graph-road .edge-arrow-head'));
+    check('component relations are shown as touch chips under the graph',
+          !d.getElementById('graph-relations').hidden
+          && names(d, '#graph-relations .relation-chip').join('|')
+             === 'Core Loop — Combat · drives|Combat — Vault · earns'
+          && Array.from(d.querySelectorAll('#graph-relations .relation-chip'))
+             .every((c) => c.tagName === 'BUTTON'
+               && c.getAttribute('data-edge') === 'relation'
+               && c.getAttribute('data-relation-id')));
     check('the current component is shown prominently',
           !d.getElementById('current-card').hidden
           && d.getElementById('current-open').textContent === 'Combat'
@@ -272,10 +309,10 @@ const postsOf = (w, kind) => w.posts.filter(
     const w = mount('?subject=' + encodeURIComponent(SUBJECT));
     const d = w.document;
     await sleep(40);
-    const edge = d.querySelector('#graph-board .edge[data-relation-id="core-combat"]');
-    click(w, edge.querySelector('.edge-label'));
+    const chip = d.querySelector('#graph-relations .relation-chip[data-relation-id="core-combat"]');
+    click(w, chip);
     const panel = d.getElementById('relation-panel');
-    check('tapping a relation label shows a panel explaining it',
+    check('tapping a relation chip shows a panel explaining it',
           !panel.hidden && panel.getAttribute('data-relation-id') === 'core-combat'
           && d.getElementById('relation-label').textContent === 'drives'
           && d.getElementById('relation-explanation').textContent
@@ -332,15 +369,23 @@ const postsOf = (w, kind) => w.posts.filter(
           names(d, '#part-board .part-node .node-summary').join('|')
           === 'Damage rolls.|Leader skills.');
     const pedges = Array.from(d.querySelectorAll('#part-board .edge'));
-    check('part relations are labelled SVG connectors',
+    check('part relations are clean arrowed SVG connectors without inline labels',
           pedges.length === 1
           && pedges[0].getAttribute('data-relation-id') === 'damage-synergy'
-          && pedges[0].querySelector('.edge-label').textContent === 'amplified by'
+          && pedges[0].getAttribute('data-edge') === 'part-relation'
+          && !pedges[0].querySelector('.edge-label')
+          && d.querySelectorAll('#part-board .edge-label, #part-board text').length === 0
           && /^M [-\d.]+ [-\d.]+ C /.test(
             pedges[0].querySelector('.edge-line').getAttribute('d') || ''));
-    click(w, pedges[0].querySelector('.edge-label'));
+    check('part relations are shown as touch chips under the parts graph',
+          !d.getElementById('part-relations').hidden
+          && names(d, '#part-relations .relation-chip').join('|')
+             === 'Damage — Synergies · amplified by'
+          && d.querySelector('#part-relations .relation-chip')
+             .getAttribute('data-edge') === 'part-relation');
+    click(w, d.querySelector('#part-relations .relation-chip[data-relation-id="damage-synergy"]'));
     const panel = d.getElementById('relation-panel');
-    check('tapping a part relation explains it',
+    check('tapping a part relation chip explains it',
           !panel.hidden && panel.getAttribute('data-relation-kind') === 'part'
           && panel.getAttribute('data-relation-id') === 'damage-synergy'
           && d.getElementById('relation-label').textContent === 'amplified by'
@@ -348,6 +393,13 @@ const postsOf = (w, kind) => w.posts.filter(
              === 'Synergies amplify damage.'
           && /Damage/.test(d.getElementById('relation-route').textContent)
           && /Synergies/.test(d.getElementById('relation-route').textContent));
+    d.getElementById('relation-close').click();
+    click(w, pedges[0].querySelector('.edge-hit'));
+    check('tapping a part relation connector explains it too',
+          !panel.hidden && panel.getAttribute('data-relation-kind') === 'part'
+          && panel.getAttribute('data-relation-id') === 'damage-synergy'
+          && d.getElementById('relation-explanation').textContent
+             === 'Synergies amplify damage.');
     const rows = Array.from(d.querySelectorAll('#progress-list .progress-row'));
     check('only the open component\'s progress entries are listed',
           rows.length === 1
@@ -497,8 +549,10 @@ const postsOf = (w, kind) => w.posts.filter(
              .textContent === 'One ' + EVIL
           && d.querySelector('#graph-board .comp-node[data-component="one"] .node-kind')
              .textContent === 'Kind ' + EVILB
-          && d.querySelector('#graph-board .edge[data-relation-id="evil-rel"] .edge-label')
-             .textContent === 'Label ' + EVIL
+          && d.querySelector('#graph-relations .relation-chip[data-relation-id="evil-rel"]')
+             .textContent === 'One ' + EVIL + ' — Two · Label ' + EVIL
+          && d.querySelectorAll('#graph-board .edge-label, #graph-board text').length === 0
+          && d.getElementById('project-overview').hidden
           && d.querySelector('#progress-list .progress-text').textContent
              === 'Progress ' + EVIL + EVILB
           && d.getElementById('next-component').textContent === 'One ' + EVIL
@@ -517,7 +571,7 @@ const postsOf = (w, kind) => w.posts.filter(
           Array.from(d.querySelectorAll('#blueprint *')).every((node) =>
             Array.from(node.attributes).every((a) => a.value.indexOf('<') < 0)));
 
-    click(w, d.querySelector('#graph-board .edge[data-relation-id="evil-rel"] .edge-label'));
+    click(w, d.querySelector('#graph-relations .relation-chip[data-relation-id="evil-rel"]'));
     check('a relation explanation is drawn as literal text too',
           d.getElementById('relation-label').textContent === 'Label ' + EVIL
           && d.getElementById('relation-explanation').textContent === 'Explain ' + EVILB
@@ -537,9 +591,10 @@ const postsOf = (w, kind) => w.posts.filter(
           && d.querySelector('#part-board .part-node[data-part="part-one"] .node-summary')
              .textContent === 'PSum ' + EVILB
           && d.querySelectorAll('#part-board .edge').length === 1
-          && d.querySelector('#part-board .edge .edge-label').textContent
-             === 'PLabel ' + EVIL);
-    click(w, d.querySelector('#part-board .edge .edge-label'));
+          && d.querySelector('#part-relations .relation-chip[data-relation-id="part-rel"]')
+             .textContent === 'Part ' + EVIL + ' — Part Two · PLabel ' + EVIL
+          && d.querySelectorAll('#part-board .edge-label, #part-board text').length === 0);
+    click(w, d.querySelector('#part-relations .relation-chip[data-relation-id="part-rel"]'));
     check('a part relation explanation is literal text, and nothing ran',
           d.getElementById('relation-label').textContent === 'PLabel ' + EVIL
           && d.getElementById('relation-explanation').textContent === 'PExplain ' + EVILB
@@ -588,8 +643,33 @@ const postsOf = (w, kind) => w.posts.filter(
           && !ed.getElementById('library-link').hidden
           && ed.getElementById('library-link').getAttribute('href')
              === '/library?subject=projects%2FSkirmish'
+          && ed.getElementById('project-overview').hidden
           && ed.getElementById('bp-said').hidden);
     ew.close();
+
+    const partial = mount('?subject=' + encodeURIComponent(SUBJECT),
+      Object.assign({}, PAYLOAD, {
+        overview: { what: 'Only what.', use: '', flow: '   ', output: 5 }
+      }));
+    const pd = partial.document;
+    await sleep(40);
+    check('an overview card shows only when its field has text',
+          !pd.getElementById('project-overview').hidden
+          && pd.getElementById('overview-what').textContent === 'Only what.'
+          && !pd.getElementById('overview-what-card').hidden
+          && pd.getElementById('overview-use-card').hidden
+          && pd.getElementById('overview-flow-card').hidden
+          && pd.getElementById('overview-output-card').hidden);
+    partial.close();
+
+    const mal = mount('?subject=' + encodeURIComponent(SUBJECT),
+      Object.assign({}, PAYLOAD, { overview: { what: 3, use: ['x'] } }));
+    const md = mal.document;
+    await sleep(40);
+    check('a malformed overview leaves the overview hidden',
+          md.getElementById('project-overview').hidden
+          && md.getElementById('overview-what').textContent === "");
+    mal.close();
 
     const none = mount('');
     await sleep(20);
@@ -1637,6 +1717,189 @@ const postsOf = (w, kind) => w.posts.filter(
     w2.close();
   }
 
+  // 17b. Start a tutoring session from the open component.
+  {
+    const w = mount('?subject=' + encId(SUBJECT));
+    const d = w.document;
+    await sleep(40);
+    check('the start-tutor button is hidden on the master view',
+          d.getElementById('start-tutor').hidden);
+    click(w, d.querySelector('#graph-board .comp-node[data-component="combat"]'));
+    await sleep(10);
+    const btn = d.getElementById('start-tutor');
+    check('the component view offers a start tutoring button with a hint',
+          !btn.hidden && btn.tagName === 'BUTTON'
+          && /tutoring/i.test(btn.textContent)
+          && /walk through/i.test(btn.textContent)
+          && !btn.disabled);
+    click(w, btn);
+    await sleep(10);
+    const starts = postsOf(w, 'start-tutor');
+    check('tapping it POSTs /blueprint/start-tutor with the component',
+          starts.length === 1
+          && starts[0].method === 'POST'
+          && starts[0].url === '/blueprint/start-tutor?subject=' + encId(SUBJECT)
+          && starts[0].body.component === 'combat');
+    check('a successful start navigates to the returned session url',
+          w.__went.length === 1 && w.__went[0] === '/s/20260101-120000/board');
+    w.close();
+  }
+  {
+    let release = null;
+    const deferred = new Promise((resolve) => {
+      release = () => resolve({ status: 200, body: {
+        ok: true, id: '20260101-120000',
+        url: '/s/20260101-120000/board', component: 'combat' } });
+    });
+    const w = mount('?subject=' + encId(SUBJECT), PAYLOAD, {
+      'start-tutor': () => deferred
+    });
+    const d = w.document;
+    await sleep(40);
+    click(w, d.querySelector('#graph-board .comp-node[data-component="combat"]'));
+    await sleep(10);
+    const btn = d.getElementById('start-tutor');
+    click(w, btn);
+    await sleep(5);
+    check('start-tutor is disabled while the request is in flight',
+          btn.disabled && w.__went.length === 0);
+    release();
+    await sleep(10);
+    check('start-tutor navigates once the response lands',
+          w.__went.length === 1 && w.__went[0] === '/s/20260101-120000/board');
+    w.close();
+  }
+  {
+    const w = mount('?subject=' + encId(SUBJECT), PAYLOAD, {
+      'start-tutor': { status: 404,
+        body: { ok: false, error: 'no such component' } }
+    });
+    const d = w.document;
+    await sleep(40);
+    click(w, d.querySelector('#graph-board .comp-node[data-component="combat"]'));
+    await sleep(10);
+    const btn = d.getElementById('start-tutor');
+    click(w, btn);
+    await sleep(10);
+    check('a failed start shows the server error in #bp-said and re-enables the button',
+          !d.getElementById('bp-said').hidden
+          && d.getElementById('bp-said').textContent === 'no such component'
+          && !btn.disabled && w.__went.length === 0);
+    w.close();
+  }
+  {
+    const w = mount('?subject=' + encId(SUBJECT), PAYLOAD, {
+      'start-tutor': () => ({ status: 200, body: {
+        ok: true, id: 'evil',
+        url: 'https://evil.example/s/1/board', component: 'combat' } })
+    });
+    const d = w.document;
+    await sleep(40);
+    click(w, d.querySelector('#graph-board .comp-node[data-component="combat"]'));
+    await sleep(10);
+    const btn = d.getElementById('start-tutor');
+    click(w, btn);
+    await sleep(10);
+    check('an unsafe navigation url is refused and reported as text',
+          !d.getElementById('bp-said').hidden
+          && /could not be started/.test(d.getElementById('bp-said').textContent)
+          && !btn.disabled && w.__went.length === 0);
+    w.close();
+  }
+  {
+    const w = mount('?subject=' + encId(SUBJECT), PAYLOAD, {
+      'start-tutor': () => ({ reject: 'the board is down' })
+    });
+    const d = w.document;
+    await sleep(40);
+    click(w, d.querySelector('#graph-board .comp-node[data-component="combat"]'));
+    await sleep(10);
+    const btn = d.getElementById('start-tutor');
+    click(w, btn);
+    await sleep(10);
+    check('a network failure of start-tutor shows an error and re-enables the button',
+          !d.getElementById('bp-said').hidden
+          && /could not be reached/.test(d.getElementById('bp-said').textContent)
+          && !btn.disabled && w.__went.length === 0);
+    w.close();
+  }
+
+  // 17c. Returning to the page refreshes the blueprint from the server.
+  {
+    const LATER = Object.assign({}, PAYLOAD, {
+      overview: Object.assign({}, PAYLOAD.overview, { what: 'Updated what.' }),
+      components: PAYLOAD.components.map((c) => c.id === 'vault'
+        ? Object.assign({}, c, { status: 'active' }) : c),
+      progress: PAYLOAD.progress.concat([
+        { seq: 4, component: 'vault', text: 'Fresh vault progress.' }
+      ]),
+      next: { component: 'vault', text: 'A newer next step.' }
+    });
+    let n = 0;
+    const w = mount('?subject=' + encId(SUBJECT), PAYLOAD, {
+      get: () => (n++ === 0 ? PAYLOAD : LATER)
+    });
+    const d = w.document;
+    await sleep(40);
+    click(w, d.querySelector('#graph-board .comp-node[data-component="vault"]'));
+    await sleep(10);
+    click(w, d.getElementById('ask-open'));
+    d.getElementById('ask-input').value = 'Keep this chat';
+    click(w, d.getElementById('ask-send'));
+    await sleep(10);
+    check('before refresh the component shows the old state',
+          d.getElementById('component-status').textContent === 'planned'
+          && d.querySelectorAll('#progress-list .progress-row').length === 1
+          && d.getElementById('next-text').textContent === 'Sketch the vault screen.');
+    d.dispatchEvent(new w.Event('visibilitychange'));
+    await sleep(20);
+    check('visibilitychange refreshes progress, status and overview without closing the chat',
+          d.getElementById('component-status').textContent === 'active'
+          && d.getElementById('component-status').classList.contains('st-active')
+          && names(d, '#progress-list .progress-text')
+             .indexOf('Fresh vault progress.') >= 0
+          && d.querySelectorAll('#progress-list .progress-row').length === 2
+          && d.getElementById('next-text').textContent === 'A newer next step.'
+          && d.getElementById('overview-what').textContent === 'Updated what.'
+          && !d.getElementById('component-view').hidden
+          && d.getElementById('component-name').textContent === 'Vault'
+          && !d.getElementById('ask-panel').hidden
+          && names(d, '#ask-log .ask-text').join('|')
+             === 'Keep this chat|A worked answer.');
+    const getsBeforeFocus = w.calls.filter((c) => c.method === 'GET').length;
+    w.dispatchEvent(new w.Event('focus'));
+    await sleep(20);
+    check('window focus also refreshes the blueprint',
+          w.calls.filter((c) => c.method === 'GET').length === getsBeforeFocus + 1);
+    w.close();
+  }
+  {
+    let releaseLeave = null;
+    const pendingLeave = new Promise((resolve) => {
+      releaseLeave = () => resolve({ status: 200, body: {
+        ok: true, blueprint: PAYLOAD, applied: {}, memo: { written: [] } } });
+    });
+    let gets = 0;
+    const w = mount('?subject=' + encId(SUBJECT), PAYLOAD, {
+      leave: () => pendingLeave,
+      get: () => { gets += 1; return PAYLOAD; }
+    });
+    const d = w.document;
+    await sleep(40);
+    click(w, d.querySelector('#graph-board .comp-node[data-component="combat"]'));
+    await sleep(10);
+    click(w, d.getElementById('crumb-master'));
+    await sleep(5);
+    const before = gets;
+    w.dispatchEvent(new w.Event('focus'));
+    await sleep(15);
+    check('a refresh does not fire while a leave sync is under way',
+          gets === before && !d.getElementById('component-view').hidden);
+    releaseLeave();
+    await sleep(20);
+    w.close();
+  }
+
   // 18. The real seeded projects: their committed blueprint.json files render
   //     on the page, with the current component, next step and inner parts.
   for (const seeded of [
@@ -1657,6 +1920,26 @@ const postsOf = (w, kind) => w.posts.filter(
     check('seeded project ' + seeded.name + ' blueprint.json has components, relations, parts',
           raw.components.length > 0 && raw.relations.length > 0 && raw.parts.length > 0,
           raw.components.length);
+    check('seeded project ' + seeded.name + ' carries a complete project overview',
+          raw.overview && typeof raw.overview === 'object'
+          && ['what', 'use', 'flow', 'output'].every((k) =>
+            typeof raw.overview[k] === 'string' && raw.overview[k].trim().length > 0),
+          JSON.stringify(raw.overview || null));
+    check('seeded project ' + seeded.name + ' gives every component a complete inner map',
+          raw.components.every((c) => {
+            const ps = raw.parts.filter((p) => p.component === c.id);
+            if (ps.length < 2) return false;
+            if (!ps.every((p) => typeof p.summary === 'string'
+                  && p.summary.trim()
+                  && ['planned', 'active', 'done'].indexOf(p.status) >= 0)) {
+              return false;
+            }
+            const ids = new Set(ps.map((p) => p.id));
+            return raw.part_relations.some(
+              (r) => ids.has(r.from) && ids.has(r.to));
+          }),
+          raw.components.map((c) => c.id + ':'
+            + raw.parts.filter((p) => p.component === c.id).length).join(', '));
     const payload = Object.assign({
       ok: true,
       subject: { id: id, name: seeded.name, slug: seeded.dir }
@@ -1684,13 +1967,23 @@ const postsOf = (w, kind) => w.posts.filter(
           && (!raw.next || (d.getElementById('next-card')
               .getAttribute('data-component') === raw.next.component
             && d.getElementById('next-text').textContent === raw.next.text)));
+    check('seeded ' + seeded.name + ' renders its project overview',
+          raw.overview && !d.getElementById('project-overview').hidden
+          && ['what', 'use', 'flow', 'output'].every((k) =>
+            d.getElementById('overview-' + k).textContent
+              === (raw.overview[k] || '').trim()));
     const edges = Array.from(d.querySelectorAll('#graph-board .edge'));
-    check('seeded ' + seeded.name + ' renders every relation as a labelled connector',
+    const chips = Array.from(d.querySelectorAll('#graph-relations .relation-chip'));
+    check('seeded ' + seeded.name + ' renders every relation as an arrowed connector and a chip',
           edges.length === raw.relations.length
           && edges.map((e) => e.getAttribute('data-relation-id')).join('|')
              === raw.relations.map((r) => r.id).join('|')
-          && edges.map((e) => e.querySelector('.edge-label').textContent).join('|')
-             === raw.relations.map((r) => r.label).join('|'),
+          && d.querySelectorAll('#graph-board .edge-label, #graph-board text').length === 0
+          && chips.length === raw.relations.length
+          && chips.map((c) => c.getAttribute('data-relation-id')).join('|')
+             === raw.relations.map((r) => r.id).join('|')
+          && chips.every((c, i) => c.getAttribute('data-edge') === 'relation'
+            && c.textContent.indexOf(raw.relations[i].label) >= 0),
           edges.length + ' of ' + raw.relations.length);
     check('seeded ' + seeded.name + ' renders its progress count',
           raw.progress.length === 0
@@ -1706,12 +1999,20 @@ const postsOf = (w, kind) => w.posts.filter(
         (r) => partIds.has(r.from) && partIds.has(r.to));
       const partNodes = Array.from(d.querySelectorAll('#part-board .part-node'));
       const partEdges = Array.from(d.querySelectorAll('#part-board .edge'));
+      const partChips = Array.from(d.querySelectorAll('#part-relations .relation-chip'));
       check('seeded ' + seeded.name + ' opens a component and renders its parts and part relations',
             !d.getElementById('component-view').hidden
             && d.getElementById('component-name').textContent === current.name
             && partNodes.length === compParts.length
-            && partNodes.every((n, i) => n.getAttribute('data-part') === compParts[i].id)
-            && partEdges.length === compPartRels.length,
+            && partNodes.every((n, i) => n.getAttribute('data-part') === compParts[i].id
+              && n.querySelector('.node-name') && n.querySelector('.node-kind')
+              && n.querySelector('.node-summary') && n.querySelector('.node-status'))
+            && partEdges.length === compPartRels.length
+            && d.querySelectorAll('#part-board .edge-label, #part-board text').length === 0
+            && partChips.length === compPartRels.length
+            && partChips.every((c, i) => c.getAttribute('data-edge') === 'part-relation'
+              && c.getAttribute('data-relation-id') === compPartRels[i].id
+              && c.textContent.indexOf(compPartRels[i].label) >= 0),
             partNodes.length + ' parts, ' + partEdges.length + ' part relations');
     }
     w.close();

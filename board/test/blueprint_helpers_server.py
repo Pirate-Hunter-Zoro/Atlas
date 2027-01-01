@@ -1191,6 +1191,37 @@ for name in ("Go-Algorithms", "Mini-CI", "Zig-GameBoy"):
               "(%d components, %d relations, %d parts)"
               % (name, len(real["components"]), len(real["relations"]),
                  len(real["parts"])), ok, real)
+        _ov = real.get("overview")
+        _by_comp = {c["id"]: [] for c in real["components"]}
+        for _p in real["parts"]:
+            _by_comp.setdefault(_p["component"], []).append(_p)
+        _pids = {cid: {p["id"] for p in ps} for cid, ps in _by_comp.items()}
+        _relcomps = set()
+        for _r in real["part_relations"]:
+            for cid, pids in _pids.items():
+                if _r["from"] in pids and _r["to"] in pids:
+                    _relcomps.add(cid)
+                    break
+        _inner_ok = (
+            bool(real["components"])
+            and all(len(_by_comp[cid]) >= 2 for cid in _by_comp)
+            and all(p["summary"].strip()
+                    and p["status"] in blueprint.STATUSES
+                    for p in real["parts"])
+            and all(cid in _relcomps for cid in _by_comp))
+        check("seeded real project %s overview names what, use, flow and "
+              "output, and every component has a complete inner map" % name,
+              isinstance(_ov, dict)
+              and all(isinstance(_ov.get(k), str) and _ov[k].strip()
+                      and len(_ov[k]) <= blueprint.OVERVIEW_MAX
+                      for k in blueprint.OVERVIEW_FIELDS)
+              and _inner_ok,
+              {"overview": _ov, "inner": {cid: (len(ps),
+                                                cid in _relcomps)
+                                          for cid, ps in _by_comp.items()}})
+        if name == "Mini-CI":
+            check("seeded real project Mini-CI keeps current null",
+                  real.get("current") is None, real.get("current"))
 
         dst = os.path.join(atlas, "projects", name)
         if not os.path.isdir(dst):
@@ -1207,6 +1238,7 @@ for name in ("Go-Algorithms", "Mini-CI", "Zig-GameBoy"):
               and got.get("progress") == real["progress"]
               and got.get("next") == real["next"]
               and got.get("current") == real["current"]
+              and got.get("overview") == real["overview"]
               and not leaks(got), (status, got))
         _p_master = blueprint_helpers.build_ask_prompt(
             root, real, subject, None,

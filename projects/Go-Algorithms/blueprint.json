@@ -1,4 +1,10 @@
 {
+  "overview": {
+    "what": "Go Algorithms is a hand-built library of classic data structures and algorithms in Go, each with a correctness argument, a cost analysis, doubling measurements and tests that scale.",
+    "use": "Write each structure and algorithm yourself in Go packages under ds/ and algo/, then run go test ./... to check it; once scripts/check.sh is tracked it also runs gofmt, go vet and go test -race -shuffle=on.",
+    "flow": "Pick a topic, prove and derive it on paper, implement it by hand, then guard it with table cases, oracles, shared suites, invariant checkers, fuzzing and golden files; the topic closes when tests are green, correctness and cost are argued, a measurement agrees with the bound, and a later algorithm reuses the structure.",
+    "output": "Tested Go packages plus the argued proofs, measurement cards in bench/ and lesson notes in the project's Markdown files. The current work is the dynamic array: card 0020 fixes test isolation, then append counts, Cap, At, Set, an invariant checker and the shared suite follow."
+  },
   "components": [
     {
       "id": "dynamic-array",
@@ -349,6 +355,446 @@
       "kind": "test-stage",
       "summary": "gofmt -l names no file, and go build ./... and go vet ./... are clean. tutorboard.json's check is go test ./..., and go test ./... runs TestAppend; go test -run TestAppend -v ./... prints seven passing subtests. The go test -race -shuffle=on gate is not yet recorded as green, and scripts/check.sh does not exist yet.",
       "status": "active"
+    },
+    {
+      "id": "lq-linked-list",
+      "component": "lists-queues",
+      "name": "Linked lists",
+      "kind": "structure",
+      "summary": "Singly and doubly linked lists with push, pop and iteration, checked against a slice oracle. The doubly linked version adds remove-by-node and reverse traversal, showing pointer surgery and sentinel nodes.",
+      "status": "planned"
+    },
+    {
+      "id": "lq-stack",
+      "component": "lists-queues",
+      "name": "Stack",
+      "kind": "structure",
+      "summary": "A slice-backed stack with push, pop and peek, and an invariant that size matches stored elements. Iterative DFS in Graphs uses it.",
+      "status": "planned"
+    },
+    {
+      "id": "lq-ring-queue",
+      "component": "lists-queues",
+      "name": "Ring-buffer deque",
+      "kind": "structure",
+      "summary": "A ring-buffer queue and deque that wrap modulo capacity and grow without thrashing. BFS in Graphs and Aho-Corasick in Strings use it.",
+      "status": "planned"
+    },
+    {
+      "id": "lq-seeded-oracle",
+      "component": "lists-queues",
+      "name": "Seeded oracle tests",
+      "kind": "test",
+      "summary": "Generated operation sequences run against the slice oracle with a fixed math/rand/v2 seed, and any failure prints the seed and input so it can be replayed.",
+      "status": "planned"
+    },
+    {
+      "id": "so-simple-sorts",
+      "component": "sorting",
+      "name": "Insertion and merge sort",
+      "kind": "algorithm",
+      "summary": "Insertion sort builds the sorted-prefix invariant by hand; merge sort introduces divide and conquer with a scratch buffer and a stability argument.",
+      "status": "planned"
+    },
+    {
+      "id": "so-quicksort",
+      "component": "sorting",
+      "name": "Quicksort and three-way partition",
+      "kind": "algorithm",
+      "summary": "Randomized quicksort chooses a pivot to avoid worst cases, then three-way partitioning handles duplicates in one pass. Stability and pivot choice are argued before the shared sort suite runs.",
+      "status": "planned"
+    },
+    {
+      "id": "so-linear-sorts",
+      "component": "sorting",
+      "name": "Counting and radix sort",
+      "kind": "algorithm",
+      "summary": "Counting sort and radix sort break the comparison bound by using keys directly; the Omega(n log n) decision-tree bound shows why comparison sorts cannot.",
+      "status": "planned"
+    },
+    {
+      "id": "so-sort-suite",
+      "component": "sorting",
+      "name": "Shared sort suite and fuzzing",
+      "kind": "test",
+      "summary": "Every sort registers one line in the shared suite, which runs fixed cases and differential fuzzing against slices.Sort. Stability checks compare equal keys.",
+      "status": "planned"
+    },
+    {
+      "id": "bs-bounds",
+      "component": "binary-search-selection",
+      "name": "Lower and upper bound",
+      "kind": "algorithm",
+      "summary": "Lower and upper bound over a sorted slice, each proved with a loop invariant over the half-open search range. Both return the first and last insertion point for duplicates.",
+      "status": "planned"
+    },
+    {
+      "id": "bs-quickselect",
+      "component": "binary-search-selection",
+      "name": "Quickselect",
+      "kind": "algorithm",
+      "summary": "Quickselect partitions around a pivot until the kth element lands home, giving expected linear time; sorting is the oracle for every answer.",
+      "status": "planned"
+    },
+    {
+      "id": "bs-median-medians",
+      "component": "binary-search-selection",
+      "name": "Median of medians",
+      "kind": "algorithm",
+      "summary": "Median of medians picks a guaranteed-good pivot in linear time; its recurrence is solved by hand to show the worst-case O(n) bound.",
+      "status": "planned"
+    },
+    {
+      "id": "bh-sift",
+      "component": "binary-heap",
+      "name": "Sift up and sift down",
+      "kind": "algorithm",
+      "summary": "Sift up restores heap order after insert; sift down restores it after removing the root. Each compares parent and child indexes and swaps along one root path.",
+      "status": "planned"
+    },
+    {
+      "id": "bh-heapify-heapsort",
+      "component": "binary-heap",
+      "name": "Heapify and heapsort",
+      "kind": "algorithm",
+      "summary": "Linear-time heapify builds a heap bottom-up with its sum derived by hand; heapsort sorts in place by swapping the root and shrinking the heap.",
+      "status": "planned"
+    },
+    {
+      "id": "bh-indexed-heap",
+      "component": "binary-heap",
+      "name": "Indexed heap with decrease-key",
+      "kind": "structure",
+      "summary": "An indexed heap tracks each element's position so decrease-key runs in logarithmic time. Dijkstra and Prim use it, with an invariant checker after every operation.",
+      "status": "planned"
+    },
+    {
+      "id": "bh-dary",
+      "component": "binary-heap",
+      "name": "d-ary variant",
+      "kind": "variant",
+      "summary": "A d-ary heap generalizes the binary heap and is compared on operation counts, showing the tradeoff between sift depth and child scan cost.",
+      "status": "planned"
+    },
+    {
+      "id": "bh-invariant-check",
+      "component": "binary-heap",
+      "name": "Invariant checker",
+      "kind": "test",
+      "summary": "An unexported check verifies heap order, size and parent indexes after every operation, catching subtle sift mistakes immediately.",
+      "status": "planned"
+    },
+    {
+      "id": "om-bst-avl",
+      "component": "ordered-maps",
+      "name": "BST and AVL",
+      "kind": "structure",
+      "summary": "A plain binary search tree shows basic map operations and the degenerate sorted-insert case. AVL rotations restore balance with a height invariant.",
+      "status": "planned"
+    },
+    {
+      "id": "om-red-black",
+      "component": "ordered-maps",
+      "name": "Left-leaning red-black tree",
+      "kind": "structure",
+      "summary": "A left-leaning red-black tree encodes balance with a colour bit and reuses BST rotations; its height bound is proved.",
+      "status": "planned"
+    },
+    {
+      "id": "om-skip-list",
+      "component": "ordered-maps",
+      "name": "Skip list",
+      "kind": "structure",
+      "summary": "A skip list uses probabilistic tower heights instead of rotations, giving expected logarithmic search and update with simple code.",
+      "status": "planned"
+    },
+    {
+      "id": "om-btree",
+      "component": "ordered-maps",
+      "name": "B-tree",
+      "kind": "structure",
+      "summary": "A B-tree stores many keys per node to match cache lines, splitting and merging on insert and delete.",
+      "status": "planned"
+    },
+    {
+      "id": "om-map-suite",
+      "component": "ordered-maps",
+      "name": "Map suite and iteration",
+      "kind": "test",
+      "summary": "One map suite runs every ordered map with height checks, then checks in-order iteration through iter.Seq2 so implementations stay interchangeable.",
+      "status": "planned"
+    },
+    {
+      "id": "ht-chaining",
+      "component": "hash-tables",
+      "name": "Separate chaining",
+      "kind": "structure",
+      "summary": "Buckets hold chains of entries, so collisions are handled by linked buckets. It is the baseline for comparing open addressing.",
+      "status": "planned"
+    },
+    {
+      "id": "ht-probing",
+      "component": "hash-tables",
+      "name": "Linear and Robin Hood probing",
+      "kind": "structure",
+      "summary": "Linear probing stores entries in the table itself, and Robin Hood probing moves richer entries forward to cut probe-length variance.",
+      "status": "planned"
+    },
+    {
+      "id": "ht-universal",
+      "component": "hash-tables",
+      "name": "Universal hashing",
+      "kind": "theory",
+      "summary": "A universal hash family bounds collision probability for any key pair, which supports the expected probe-count derivation.",
+      "status": "planned"
+    },
+    {
+      "id": "ht-probe-measure",
+      "component": "hash-tables",
+      "name": "Probe-count measurement",
+      "kind": "measurement",
+      "summary": "Measured average probes are compared with the derived expected counts for each scheme across load factors.",
+      "status": "planned"
+    },
+    {
+      "id": "bf-bitset-hash",
+      "component": "bloom-filter",
+      "name": "Bitset and hash positions",
+      "kind": "structure",
+      "summary": "A Bloom filter sets k bit positions from k hashes per inserted key and answers membership by checking them. A single zero bit proves absence.",
+      "status": "planned"
+    },
+    {
+      "id": "bf-fp-derive",
+      "component": "bloom-filter",
+      "name": "False-positive derivation",
+      "kind": "theory",
+      "summary": "The false-positive probability is derived as a function of bit count, key count and hash count, and the optimal hash count follows.",
+      "status": "planned"
+    },
+    {
+      "id": "bf-measure",
+      "component": "bloom-filter",
+      "name": "Measured versus formula",
+      "kind": "measurement",
+      "summary": "Seeded inserts and queries measure the observed false-positive rate against the formula across several sizes and hash counts.",
+      "status": "planned"
+    },
+    {
+      "id": "uf-rank-path",
+      "component": "union-find",
+      "name": "Union by rank and path compression",
+      "kind": "structure",
+      "summary": "Union by rank keeps trees shallow and path compression flattens paths on find; together they give near-constant amortized operations.",
+      "status": "planned"
+    },
+    {
+      "id": "uf-bounds",
+      "component": "union-find",
+      "name": "Bound proofs",
+      "kind": "theory",
+      "summary": "The inverse-Ackermann bound is stated and the simpler O(log* n) bound is proved by hand.",
+      "status": "planned"
+    },
+    {
+      "id": "uf-oracle",
+      "component": "union-find",
+      "name": "Connectivity oracle",
+      "kind": "test",
+      "summary": "A naive connectivity check on tiny generated graphs serves as the oracle, and the structure is checked against it under seeded random unions.",
+      "status": "planned"
+    },
+    {
+      "id": "gr-adjacency",
+      "component": "graphs",
+      "name": "Adjacency-list and matrix representations",
+      "kind": "structure",
+      "summary": "Vertices store adjacency lists, with a matrix where clearer; graph cases live as golden files for readable review.",
+      "status": "planned"
+    },
+    {
+      "id": "gr-traversal",
+      "component": "graphs",
+      "name": "Traversal and strongly connected components",
+      "kind": "algorithm",
+      "summary": "BFS on the owner's ring queue, iterative DFS on the owner's stack, topological sort, and strongly connected components by Tarjan or Kosaraju.",
+      "status": "planned"
+    },
+    {
+      "id": "gr-shortest-paths",
+      "component": "graphs",
+      "name": "Shortest paths",
+      "kind": "algorithm",
+      "summary": "Dijkstra on the indexed heap, Bellman-Ford with negative-cycle detection and Floyd-Warshall all check each other on small random graphs.",
+      "status": "planned"
+    },
+    {
+      "id": "gr-spanning-flow",
+      "component": "graphs",
+      "name": "Spanning trees and max flow",
+      "kind": "algorithm",
+      "summary": "Kruskal on the owner's sort and union-find and Prim on the heap follow the cut property; Edmonds-Karp checks max-flow against min-cut.",
+      "status": "planned"
+    },
+    {
+      "id": "rq-prefix",
+      "component": "range-queries",
+      "name": "Prefix sums",
+      "kind": "structure",
+      "summary": "Prefix sums answer range sums in constant time after linear preprocessing and form the oracle for the more complex structures.",
+      "status": "planned"
+    },
+    {
+      "id": "rq-fenwick",
+      "component": "range-queries",
+      "name": "Fenwick tree",
+      "kind": "structure",
+      "summary": "A Fenwick tree updates a point and queries a prefix in logarithmic time using low-bit jumps; it is derived by hand from the prefix-sum idea.",
+      "status": "planned"
+    },
+    {
+      "id": "rq-segment-sparse",
+      "component": "range-queries",
+      "name": "Segment tree and sparse table",
+      "kind": "structure",
+      "summary": "A segment tree adds lazy range updates, and a sparse table answers static idempotent range queries in constant time.",
+      "status": "planned"
+    },
+    {
+      "id": "rq-cross-check",
+      "component": "range-queries",
+      "name": "Cross-checking tests",
+      "kind": "test",
+      "summary": "Naive scans are the oracle, and the Fenwick and segment trees check each other on generated update-and-query sequences.",
+      "status": "planned"
+    },
+    {
+      "id": "st-trie",
+      "component": "strings",
+      "name": "Trie",
+      "kind": "structure",
+      "summary": "A trie stores characters along root-to-leaf paths, supporting prefix lookup and forming the base for Aho-Corasick using the owner's queue.",
+      "status": "planned"
+    },
+    {
+      "id": "st-kmp-z",
+      "component": "strings",
+      "name": "KMP and Z-algorithm",
+      "kind": "algorithm",
+      "summary": "The KMP prefix function and the Z-algorithm preprocess a pattern to find matches in linear time, each proved via its invariant.",
+      "status": "planned"
+    },
+    {
+      "id": "st-rabin-suffix",
+      "component": "strings",
+      "name": "Rabin-Karp and suffix array",
+      "kind": "algorithm",
+      "summary": "Rabin-Karp hashes a rolling window with a stated collision probability; a suffix array orders all suffixes for fast pattern search.",
+      "status": "planned"
+    },
+    {
+      "id": "st-naive-oracle",
+      "component": "strings",
+      "name": "Naive matching oracle",
+      "kind": "test",
+      "summary": "Naive substring search is the oracle for every string algorithm, run on generated alphabets and periodic patterns.",
+      "status": "planned"
+    },
+    {
+      "id": "dp-sequence",
+      "component": "dynamic-programming",
+      "name": "LCS and edit distance",
+      "kind": "algorithm",
+      "summary": "Longest common subsequence and edit distance derive the state and recurrence by hand, then reconstruct the chosen path, not just its length.",
+      "status": "planned"
+    },
+    {
+      "id": "dp-knapsack-lis",
+      "component": "dynamic-programming",
+      "name": "Knapsack and LIS",
+      "kind": "algorithm",
+      "summary": "0/1 knapsack fills a table row by capacity; LIS starts quadratic then moves to patience sorting on the owner's binary search.",
+      "status": "planned"
+    },
+    {
+      "id": "dp-matrix-chain",
+      "component": "dynamic-programming",
+      "name": "Matrix-chain order",
+      "kind": "algorithm",
+      "summary": "Matrix-chain multiplication chooses a parenthesization by interval dynamic programming, deriving the recurrence before solving it.",
+      "status": "planned"
+    },
+    {
+      "id": "dp-brute-oracle",
+      "component": "dynamic-programming",
+      "name": "Brute-force oracle",
+      "kind": "test",
+      "summary": "Brute force on tiny inputs enumerates all choices as the oracle, and reconstruction is checked to produce a valid optimal solution.",
+      "status": "planned"
+    },
+    {
+      "id": "nt-gcd-euclid",
+      "component": "number-theory",
+      "name": "GCD and extended Euclid",
+      "kind": "algorithm",
+      "summary": "Euclidean GCD and extended Euclid with proofs of termination and the Bezout identity.",
+      "status": "planned"
+    },
+    {
+      "id": "nt-modexp-sieve",
+      "component": "number-theory",
+      "name": "Modular exponentiation and sieve",
+      "kind": "algorithm",
+      "summary": "Binary exponentiation computes modular powers in logarithmic steps; the sieve of Eratosthenes lists primes with its complexity derived.",
+      "status": "planned"
+    },
+    {
+      "id": "nt-miller-rabin",
+      "component": "number-theory",
+      "name": "Miller-Rabin",
+      "kind": "algorithm",
+      "summary": "Miller-Rabin tests primality with deterministic bases for 64-bit integers, checked against math/big.",
+      "status": "planned"
+    },
+    {
+      "id": "nt-big-oracle",
+      "component": "number-theory",
+      "name": "math/big oracle tests",
+      "kind": "test",
+      "summary": "math/big is the oracle for GCD, modular exponentiation and primality, so every routine is compared on generated and edge-case inputs.",
+      "status": "planned"
+    },
+    {
+      "id": "rs-treap",
+      "component": "randomized-structures",
+      "name": "Treap",
+      "kind": "structure",
+      "summary": "A treap combines BST order with a random heap priority so expected depth is logarithmic; it passes the map suite with a fixed seed.",
+      "status": "planned"
+    },
+    {
+      "id": "rs-reservoir",
+      "component": "randomized-structures",
+      "name": "Reservoir sampling",
+      "kind": "algorithm",
+      "summary": "Reservoir sampling keeps a uniform sample from a stream of unknown length in one pass, with its uniform-probability invariant argued.",
+      "status": "planned"
+    },
+    {
+      "id": "rs-depth-analysis",
+      "component": "randomized-structures",
+      "name": "Expected-depth analysis",
+      "kind": "theory",
+      "summary": "The expected depth of a randomized BST is derived by hand and compared with measured depths from seeded runs.",
+      "status": "planned"
+    },
+    {
+      "id": "rs-seeded-suite",
+      "component": "randomized-structures",
+      "name": "Seeded checks",
+      "kind": "test",
+      "summary": "Fixed-seed runs against the map suite check treap correctness and record measured depths for comparison with the analysis.",
+      "status": "planned"
     }
   ],
   "part_relations": [
@@ -428,6 +874,286 @@
       "to": "ts-table-cases",
       "label": "guards",
       "explanation": "The check contract runs the test suite including table cases once scripts/check.sh is tracked; until then tutorboard.json check is go test ./... and no check script exists."
+    },
+    {
+      "id": "pr-lq-list-queue",
+      "from": "lq-linked-list",
+      "to": "lq-ring-queue",
+      "label": "share deque interface",
+      "explanation": "The linked list and ring-buffer deque both implement push-front, push-back, pop-front and pop-back, so one deque suite checks both and the slice remains the oracle."
+    },
+    {
+      "id": "pr-lq-stack-queue",
+      "from": "lq-stack",
+      "to": "lq-ring-queue",
+      "label": "LIFO and FIFO share growth",
+      "explanation": "Stack and queue differ only in which end is read, so the ring queue reuses the growth and empty checks the slice-backed stack established."
+    },
+    {
+      "id": "pr-lq-oracle-ring",
+      "from": "lq-seeded-oracle",
+      "to": "lq-ring-queue",
+      "label": "tests wrapping edges",
+      "explanation": "The seeded oracle drives random push, pop and wraparound sequences through the ring buffer, where off-by-one wrap bugs hide."
+    },
+    {
+      "id": "pr-so-simple-quick",
+      "from": "so-simple-sorts",
+      "to": "so-quicksort",
+      "label": "refines divide and conquer",
+      "explanation": "Merge sort's split-and-merge structure is the basis quicksort partitions in place, so the same recursion argument carries over."
+    },
+    {
+      "id": "pr-so-quick-suite",
+      "from": "so-quicksort",
+      "to": "so-sort-suite",
+      "label": "proved by",
+      "explanation": "The shared sort suite and slices.Sort fuzzing catch pivot and partition mistakes in randomized and three-way quicksort."
+    },
+    {
+      "id": "pr-so-linear-simple",
+      "from": "so-linear-sorts",
+      "to": "so-simple-sorts",
+      "label": "contrasts with comparison sorts",
+      "explanation": "Counting and radix sort avoid comparisons, which is why the Omega(n log n) decision-tree bound applies only to insertion, merge and quick sorts."
+    },
+    {
+      "id": "pr-bs-bounds-quick",
+      "from": "bs-bounds",
+      "to": "bs-quickselect",
+      "label": "search invariant reused",
+      "explanation": "Quickselect's narrowing loop reuses the same half-interval invariant binary search proved, so each partition step can be reasoned about like a search step."
+    },
+    {
+      "id": "pr-bs-quick-medians",
+      "from": "bs-quickselect",
+      "to": "bs-median-medians",
+      "label": "worst-case pivot for",
+      "explanation": "Quickselect's worst case is fixed by taking the median of medians as its pivot, trading a linear-time pivot search for a guaranteed bound."
+    },
+    {
+      "id": "pr-bh-sift-heapify",
+      "from": "bh-sift",
+      "to": "bh-heapify-heapsort",
+      "label": "building block of",
+      "explanation": "Heapify applies sift down to every internal node from the last parent up, proving linear time with the sum of subtree heights."
+    },
+    {
+      "id": "pr-bh-sift-indexed",
+      "from": "bh-sift",
+      "to": "bh-indexed-heap",
+      "label": "tracked positions extend",
+      "explanation": "The indexed heap augments sift operations with a position map so decrease-key can move an element upward via the same sift-up logic."
+    },
+    {
+      "id": "pr-bh-check-sift",
+      "from": "bh-invariant-check",
+      "to": "bh-sift",
+      "label": "guards",
+      "explanation": "The invariant checker runs after every sift and checks heap order and parent links, so a broken swap surfaces at the first bad operation."
+    },
+    {
+      "id": "pr-bh-dary-sift",
+      "from": "bh-dary",
+      "to": "bh-sift",
+      "label": "reuses sifts with d children",
+      "explanation": "The d-ary heap keeps the same sift-up and sift-down algorithms but scans d children per level."
+    },
+    {
+      "id": "pr-om-bst-rb",
+      "from": "om-bst-avl",
+      "to": "om-red-black",
+      "label": "rotations shared by",
+      "explanation": "The red-black tree reuses BST insert and the same left and right rotations AVL introduced, adding colour repairs instead of height fields."
+    },
+    {
+      "id": "pr-om-suite-bst",
+      "from": "om-map-suite",
+      "to": "om-bst-avl",
+      "label": "standardizes",
+      "explanation": "The shared map suite runs against BST and AVL alike, so each balancing scheme is one line in the list and cannot drift from the interface."
+    },
+    {
+      "id": "pr-om-suite-skip",
+      "from": "om-map-suite",
+      "to": "om-skip-list",
+      "label": "checks order with",
+      "explanation": "In-order iteration checks in the suite verify the skip list yields sorted keys like the tree-backed maps."
+    },
+    {
+      "id": "pr-om-suite-btree",
+      "from": "om-map-suite",
+      "to": "om-btree",
+      "label": "runs at scale",
+      "explanation": "The suite runs at scale against the B-tree to exercise node splits, merges and higher branching factors."
+    },
+    {
+      "id": "pr-ht-chain-probe",
+      "from": "ht-chaining",
+      "to": "ht-probing",
+      "label": "compared against",
+      "explanation": "Probe counts for linear and Robin Hood probing are measured against separate chaining as the baseline, showing cache and clustering tradeoffs."
+    },
+    {
+      "id": "pr-ht-univ-probe",
+      "from": "ht-universal",
+      "to": "ht-probing",
+      "label": "bounds expected probes for",
+      "explanation": "Universal hashing's collision bound is what makes the derived expected probe counts for open addressing rigorous."
+    },
+    {
+      "id": "pr-bf-bitset-measure",
+      "from": "bf-bitset-hash",
+      "to": "bf-measure",
+      "label": "measured by",
+      "explanation": "The measured false-positive rate exercises the bitset implementation and checks it matches the formula the theory step predicts."
+    },
+    {
+      "id": "pr-bf-derive-bitset",
+      "from": "bf-fp-derive",
+      "to": "bf-bitset-hash",
+      "label": "picks parameters for",
+      "explanation": "The derivation chooses the optimal hash count for a given bitset size and key budget, which configures the implementation."
+    },
+    {
+      "id": "pr-uf-rank-bounds",
+      "from": "uf-rank-path",
+      "to": "uf-bounds",
+      "label": "analysed by",
+      "explanation": "The two optimizations in union-find are exactly what the O(log* n) and inverse-Ackermann proofs quantify, so the bound follows the implementation."
+    },
+    {
+      "id": "pr-uf-oracle-rank",
+      "from": "uf-oracle",
+      "to": "uf-rank-path",
+      "label": "validates",
+      "explanation": "Randomized unions and finds are compared against the naive connectivity oracle to catch rank or parent-link errors."
+    },
+    {
+      "id": "pr-gr-adj-traversal",
+      "from": "gr-adjacency",
+      "to": "gr-traversal",
+      "label": "iterated by",
+      "explanation": "Traversal walks the adjacency representation, so BFS and DFS correctness depends on the edge-listing invariant the structure keeps."
+    },
+    {
+      "id": "pr-gr-traversal-shortest",
+      "from": "gr-traversal",
+      "to": "gr-shortest-paths",
+      "label": "ordering primitives reused",
+      "explanation": "Dijkstra, Bellman-Ford and Floyd-Warshall reuse traversal's relaxing pattern and check each other as oracles on small graphs."
+    },
+    {
+      "id": "pr-gr-shortest-spanning",
+      "from": "gr-shortest-paths",
+      "to": "gr-spanning-flow",
+      "label": "same cycle and cut reasoning",
+      "explanation": "Spanning-tree and flow proofs reuse the path and cut arguments shortest paths establish, and each algorithm checks the other's invariant."
+    },
+    {
+      "id": "pr-rq-prefix-fenwick",
+      "from": "rq-prefix",
+      "to": "rq-fenwick",
+      "label": "incremental version of",
+      "explanation": "The Fenwick tree updates the prefix-sum idea so point changes cost log n instead of rebuilding the prefix array."
+    },
+    {
+      "id": "pr-rq-fenwick-segment",
+      "from": "rq-fenwick",
+      "to": "rq-segment-sparse",
+      "label": "cross-checked against",
+      "explanation": "Both answer range sums, so the suite runs them side by side and any disagreement pinpoints a low-bit or lazy-propagation bug."
+    },
+    {
+      "id": "pr-rq-tests-segment",
+      "from": "rq-cross-check",
+      "to": "rq-segment-sparse",
+      "label": "guards",
+      "explanation": "Generated update and query sequences compare the segment tree with naive scans and the Fenwick tree to catch lazy-propagation errors."
+    },
+    {
+      "id": "pr-st-kmp-rabin",
+      "from": "st-kmp-z",
+      "to": "st-rabin-suffix",
+      "label": "linear-time alternatives checked",
+      "explanation": "KMP, Z and Rabin-Karp answer the same matching question, so each runs against the same naive oracle and periodic worst-case inputs."
+    },
+    {
+      "id": "pr-st-oracle-trie",
+      "from": "st-naive-oracle",
+      "to": "st-trie",
+      "label": "oracle for",
+      "explanation": "Naive matching validates trie prefix searches and Aho-Corasick output on generated strings, where a failure prints the pattern and text."
+    },
+    {
+      "id": "pr-st-oracle-rabin",
+      "from": "st-naive-oracle",
+      "to": "st-rabin-suffix",
+      "label": "checks collision outcomes",
+      "explanation": "The naive oracle catches a Rabin-Karp hash collision that silently reports a false match, and validates suffix-array searches."
+    },
+    {
+      "id": "pr-dp-seq-knap",
+      "from": "dp-sequence",
+      "to": "dp-knapsack-lis",
+      "label": "same table pattern extends",
+      "explanation": "The grid and recurrence pattern for LCS and edit distance carries over to knapsack rows and LIS states."
+    },
+    {
+      "id": "pr-dp-knap-matrix",
+      "from": "dp-knapsack-lis",
+      "to": "dp-matrix-chain",
+      "label": "interval variant of",
+      "explanation": "Matrix-chain multiplication is the interval form of the same DP table idea, filling longer intervals from shorter ones."
+    },
+    {
+      "id": "pr-dp-oracle-seq",
+      "from": "dp-brute-oracle",
+      "to": "dp-sequence",
+      "label": "validates recurrence",
+      "explanation": "The brute-force oracle on tiny strings proves the LCS and edit-distance recurrence before it is trusted on larger inputs."
+    },
+    {
+      "id": "pr-nt-gcd-modexp",
+      "from": "nt-gcd-euclid",
+      "to": "nt-modexp-sieve",
+      "label": "arithmetic building block",
+      "explanation": "Modular arithmetic from extended Euclid supports modular exponentiation, and GCD's loop reasoning carries to the exponent loop."
+    },
+    {
+      "id": "pr-nt-modexp-mr",
+      "from": "nt-modexp-sieve",
+      "to": "nt-miller-rabin",
+      "label": "powers used by",
+      "explanation": "Miller-Rabin repeats modular exponentiation and squaring checks, so a correct pow routine is its main dependency."
+    },
+    {
+      "id": "pr-nt-oracle-mr",
+      "from": "nt-big-oracle",
+      "to": "nt-miller-rabin",
+      "label": "checks deterministic bases",
+      "explanation": "math/big confirms every Miller-Rabin verdict, including the deterministic base set on 64-bit edge cases."
+    },
+    {
+      "id": "pr-rs-depth-treap",
+      "from": "rs-depth-analysis",
+      "to": "rs-treap",
+      "label": "predicts depth of",
+      "explanation": "The randomized-BST expected-depth argument predicts the treap's tree depth, and seeded measurements check the prediction."
+    },
+    {
+      "id": "pr-rs-suite-treap",
+      "from": "rs-seeded-suite",
+      "to": "rs-treap",
+      "label": "checks with fixed seed",
+      "explanation": "Fixed-seed map-suite runs exercise treap insert, delete and order checks and record measured depths."
+    },
+    {
+      "id": "pr-rs-suite-reservoir",
+      "from": "rs-seeded-suite",
+      "to": "rs-reservoir",
+      "label": "measures uniformity",
+      "explanation": "Seeded streams check the reservoir sample's frequency distribution against the uniform expectation."
     }
   ],
   "progress": [],

@@ -1,4 +1,10 @@
 {
+  "overview": {
+    "what": "Mini CI is a small continuous-integration runner written in Rust and deployed to a local Kubernetes cluster (k3s in Lima or kind). It accepts job submissions, queues them, runs each command isolated, streams the log and stores results in SQLite.",
+    "use": "Start with a CLI that runs one command under a timeout and prints a JSON result, then submit jobs over HTTP (submit, status, stream log, cancel) and finally run the runner itself through the cluster.",
+    "flow": "Build one command, then a job queue with states and worker concurrency, SQLite persistence with crash requeue, the HTTP API, isolation limits, containerisation, cluster manifests with probes and a persistent volume, and reliability hardening.",
+    "output": "A job record with command, exit code, duration, stdout, stderr and a timeout flag, with logs streamed from the cluster. No code exists yet: the first quest is one command, one run, and no lesson has started."
+  },
   "components": [
     {
       "id": "one-command",
@@ -194,6 +200,110 @@
       "kind": "sandbox",
       "summary": "A fresh checkout directory per job with an allowlisted environment, cleaned up after the run.",
       "status": "planned"
+    },
+    {
+      "id": "api-submit",
+      "component": "http-api",
+      "name": "Submit and status endpoints",
+      "kind": "endpoint",
+      "summary": "Accept a job submission and return its id, then report status; the same endpoint family enforces strict JSON validation and one error shape.",
+      "status": "planned"
+    },
+    {
+      "id": "api-errors",
+      "component": "http-api",
+      "name": "Validation and error shape",
+      "kind": "contract",
+      "summary": "Malformed requests are refused with a single consistent error body, tested for both completion and refusal.",
+      "status": "planned"
+    },
+    {
+      "id": "ct-containerfile",
+      "component": "container",
+      "name": "Containerfile",
+      "kind": "build",
+      "summary": "Builds the Rust runner minimal or statically, runs it as a non-root user, and includes a health check.",
+      "status": "planned"
+    },
+    {
+      "id": "ct-job-runtime",
+      "component": "container",
+      "name": "Jobs through a container runtime",
+      "kind": "sandbox",
+      "summary": "Runs each job command through a container runtime instead of a bare process, keeping the same timeout and output-capture contract.",
+      "status": "planned"
+    },
+    {
+      "id": "ct-runner-container",
+      "component": "container",
+      "name": "Runner in a container",
+      "kind": "deployment",
+      "summary": "Runs the runner itself in a container with a mounted workspace and database volume so the API matches the local build.",
+      "status": "planned"
+    },
+    {
+      "id": "cl-manifests",
+      "component": "cluster",
+      "name": "Kubernetes manifests",
+      "kind": "deployment",
+      "summary": "Deployment or StatefulSet, Service, persistent volume for the database, readiness and liveness probes, and resource limits.",
+      "status": "planned"
+    },
+    {
+      "id": "cl-local-cluster",
+      "component": "cluster",
+      "name": "Local k3s or kind cluster",
+      "kind": "infrastructure",
+      "summary": "Brings up k3s in Lima or kind and ships the runner with the coach's script.",
+      "status": "planned"
+    },
+    {
+      "id": "cl-prove",
+      "component": "cluster",
+      "name": "Submit, stream and cancel through the cluster",
+      "kind": "test",
+      "summary": "End-to-end proof through the cluster that a job survives a pod restart.",
+      "status": "planned"
+    },
+    {
+      "id": "rl-retries",
+      "component": "reliability",
+      "name": "Retries and idempotent keys",
+      "kind": "reliability",
+      "summary": "Retries with backoff and idempotent submission keys so a repeated submit or transient failure does not duplicate work.",
+      "status": "planned"
+    },
+    {
+      "id": "rl-shutdown",
+      "component": "reliability",
+      "name": "Graceful shutdown and requeue",
+      "kind": "reliability",
+      "summary": "Graceful shutdown finishes or requeues running jobs, so a killed pod loses no submitted job.",
+      "status": "planned"
+    },
+    {
+      "id": "rl-observability",
+      "component": "reliability",
+      "name": "Structured logs, counters and client",
+      "kind": "observability",
+      "summary": "Structured logs and counters expose runner state, and a minimal web page or CLI client drives it.",
+      "status": "planned"
+    },
+    {
+      "id": "mc-ch-check-sh",
+      "component": "checks",
+      "name": "scripts/check.sh",
+      "kind": "script",
+      "summary": "Not yet written; when tracked it fails on cargo fmt --check, then runs cargo clippy -- -D warnings and cargo test.",
+      "status": "planned"
+    },
+    {
+      "id": "mc-ch-contract",
+      "component": "checks",
+      "name": "Check contract in tutorboard.json",
+      "kind": "checks",
+      "summary": "tutorboard.json declares no check until scripts/check.sh is tracked; never install a placeholder passing check.",
+      "status": "planned"
     }
   ],
   "part_relations": [
@@ -224,6 +334,69 @@
       "to": "iso-limits",
       "label": "bounded by",
       "explanation": "The workspace a job runs in is subject to the limits quest's wall-clock timeout, output cap and process-group kill."
+    },
+    {
+      "id": "pr-api-submit-stream",
+      "from": "api-submit",
+      "to": "api-stream",
+      "label": "creates jobs followed by",
+      "explanation": "A submitted job's id is what the stream endpoint follows, and a cancel request targets the same job record."
+    },
+    {
+      "id": "pr-api-errors-submit",
+      "from": "api-errors",
+      "to": "api-submit",
+      "label": "guards",
+      "explanation": "Every submit and status request passes the strict validation layer before it reaches the queue, returning the same error shape on refusal."
+    },
+    {
+      "id": "pr-ct-file-job",
+      "from": "ct-containerfile",
+      "to": "ct-job-runtime",
+      "label": "supplies the image contract",
+      "explanation": "The Containerfile's image shape (minimal, non-root, health check) is the same contract the job runtime relies on."
+    },
+    {
+      "id": "pr-ct-job-runner",
+      "from": "ct-job-runtime",
+      "to": "ct-runner-container",
+      "label": "tested before",
+      "explanation": "Containerised job execution is proven before the runner itself moves into a container with mounted volumes."
+    },
+    {
+      "id": "pr-cl-manifests-local",
+      "from": "cl-manifests",
+      "to": "cl-local-cluster",
+      "label": "applied to",
+      "explanation": "The manifests are applied to the local k3s or kind cluster the infrastructure part brings up."
+    },
+    {
+      "id": "pr-cl-prove-manifests",
+      "from": "cl-prove",
+      "to": "cl-manifests",
+      "label": "verifies",
+      "explanation": "The end-to-end proof exercises the probes, volumes and service wiring the manifests declare."
+    },
+    {
+      "id": "pr-rl-retries-shutdown",
+      "from": "rl-retries",
+      "to": "rl-shutdown",
+      "label": "complements",
+      "explanation": "Idempotent keys make retries safe across graceful shutdown and pod restarts, so requeueing never duplicates a submitted job."
+    },
+    {
+      "id": "pr-rl-shutdown-obs",
+      "from": "rl-shutdown",
+      "to": "rl-observability",
+      "label": "reported by",
+      "explanation": "Structured logs and counters record shutdown, requeue and retry events so a killed pod's recovery is visible."
+    },
+    {
+      "id": "pr-mc-ch-sh-contract",
+      "from": "mc-ch-check-sh",
+      "to": "mc-ch-contract",
+      "label": "declared by",
+      "explanation": "The contract points at the script only once it exists, so any recorded check runs real gates."
     }
   ],
   "progress": [],
@@ -231,5 +404,5 @@
     "component": "one-command",
     "text": "No lesson has occurred. Ask about Rust experience and agree the first job shape: command, timeout, and the JSON result record."
   },
-  "current": "one-command"
+  "current": null
 }

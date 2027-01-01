@@ -76,6 +76,7 @@ UNPREFIXED = (
     ("POST", "/blueprint/enter", "subject"),
     ("POST", "/blueprint/ask", "subject"),
     ("POST", "/blueprint/leave", "subject"),
+    ("POST", "/blueprint/start-tutor", "subject"),
     # library
     ("GET", "/library.json", "subject"),
     ("GET", "/library/view/*", "subject"),

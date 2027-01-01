@@ -181,6 +181,12 @@ BLUEPRINT = {
     ],
     "next": {"component": "ui", "text": "Draw the master view."},
     "current": None,
+    "overview": {
+        "what": "An alpha fixture.",
+        "use": "Ask it questions.",
+        "flow": "Engine runs and writes the store.",
+        "output": "Pages and data."
+    },
 }
 TUTOR_INITIAL = (
     "# Alpha\n\n"
@@ -1130,7 +1136,10 @@ check("applied delta lands in the blueprint through the writers",
                                                       "Parser added."]
       and all(p["component"] == "engine" for p in bp["progress"][1:])
       and next(c for c in bp["components"] if c["id"] == "engine")["status"] == "done"
-      and bp["next"] == {"component": "auth", "text": "Build sign in."}, bp)
+      and bp["next"] == {"component": "auth", "text": "Build sign in."}
+      and bp["overview"] == BLUEPRINT["overview"]
+      and blueprint.read_blueprint(PROJECT)["overview"]
+          == BLUEPRINT["overview"], bp)
 tutor_after = open(os.path.join(PROJECT, "TUTOR.md"), encoding="utf-8").read()
 check("memo.write updated TUTOR.md Now and Where things are within 800 words",
       "Engine done. Auth next." in tutor_after

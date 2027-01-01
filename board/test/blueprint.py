@@ -15,6 +15,7 @@ import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
+REPO = os.path.dirname(ROOT)
 BOARD = os.path.join(ROOT, "bin", "board")
 sys.path.insert(0, ROOT)
 
@@ -107,7 +108,7 @@ def refused(fn):
 
 
 EMPTY = {"components": [], "relations": [], "parts": [], "part_relations": [],
-         "progress": [], "next": None, "current": None}
+         "progress": [], "next": None, "current": None, "overview": None}
 TOP_KEYS = list(EMPTY)
 
 try:
@@ -1036,7 +1037,7 @@ try:
           and "read the blueprint before answering: `board blueprint list "
               "projects/App`" in out, out[-900:])
     check("the project brief does not dump the whole blueprint store",
-          "Core kernel" not in out and "Core calls the API." not in out
+          "The core." not in out and "Core calls the API." not in out
           and "Parser feeds the lexer." not in out, out[-900:])
     check("the project brief keeps TEACHING.md and carries no writeup rule",
           "board/TEACHING.md" in out and "board/COMPANION.md" not in out
@@ -1264,6 +1265,7 @@ try:
             {"seq": 6, "component": "c1", "text": "Sixth."}],
         "next": None,
         "current": None,
+        "overview": None,
     }
     got_filtered = blueprint.read_blueprint(filter_root)
     check("read_blueprint drops every malformed row without raising",
@@ -1313,6 +1315,284 @@ try:
                       session=filter_sess)
     check("CLI list reports non-object JSON as exit 1",
           code == 1 and "must be a JSON object" in out, out)
+
+    # -----------------------------------------------------------------------
+    # overview: schema, caps, preservation, CLI and malformed reads
+    # -----------------------------------------------------------------------
+    rec, ok, said = subjects.create("projects/Overview", base=base)
+    check("the overview fixture project is made", ok, said)
+    ov_root = os.path.join(base, "projects", "Overview")
+    check("an empty blueprint reads overview None",
+          blueprint.read_blueprint(ov_root).get("overview") is None)
+    want_ov = {"what": "A tiny overview.", "use": "Run it.",
+               "flow": "It runs.", "output": "A report."}
+    doc = blueprint.set_overview(ov_root, what=want_ov["what"],
+                                 use=want_ov["use"], flow=want_ov["flow"],
+                                 output=want_ov["output"])
+    check("set_overview stores the four fields and read_blueprint returns them",
+          doc.get("overview") == want_ov
+          and blueprint.read_blueprint(ov_root).get("overview") == want_ov
+          and bp_doc(ov_root).get("overview") == want_ov
+          and list(doc)[-1] == "overview", doc.get("overview"))
+    write(bp_path(ov_root),
+          json.dumps({"overview": {"what": "Only what."}}) + "\n")
+    check("overview missing fields default to empty strings",
+          blueprint.read_blueprint(ov_root).get("overview")
+          == {"what": "Only what.", "use": "", "flow": "", "output": ""})
+    put_json(bp_path(ov_root), {
+        "components": [{"id": "keep", "name": "Keep", "kind": "module",
+                        "summary": "Kept.", "status": "planned"}],
+        "relations": [], "parts": [], "part_relations": [], "progress": [],
+        "next": None, "current": None,
+        "overview": {"what": 5, "use": "ok"}})
+    badread = blueprint.read_blueprint(ov_root)
+    check("a malformed overview is dropped safely while the rest reads",
+          badread.get("overview") is None
+          and [c["id"] for c in badread["components"]] == ["keep"], badread)
+    bad_overviews = [
+        {"what": "x" * 801},
+        {"what": "bad\u0000text"},
+        {"what": "bad\u000btext"},
+        {"what": [], "use": "x"},
+        "nope",
+        ["x"],
+        {"what": "x", "use": 7},
+    ]
+    for i, bad_ov in enumerate(bad_overviews):
+        put_json(bp_path(ov_root), {
+            "components": [], "relations": [], "parts": [],
+            "part_relations": [], "progress": [], "next": None,
+            "current": None, "overview": bad_ov})
+        check("malformed/over-cap/control overview case %d reads as None" % i,
+              blueprint.read_blueprint(ov_root).get("overview") is None)
+    put_json(bp_path(ov_root), {
+        "components": [], "relations": [], "parts": [],
+        "part_relations": [], "progress": [], "next": None,
+        "current": None,
+        "overview": {"what": "", "use": "", "flow": "", "output": ""}})
+    check("an all-empty overview object reads as None",
+          blueprint.read_blueprint(ov_root).get("overview") is None)
+    blueprint.set_overview(ov_root, what="w" * 800)
+    check("overview accepts exactly 800 characters",
+          len(blueprint.read_blueprint(ov_root)["overview"]["what"]) == 800)
+    err = refused(lambda: blueprint.set_overview(ov_root, use="u" * 801))
+    check("overview refuses an over-cap field",
+          "at most 800" in err, err)
+    err = refused(lambda: blueprint.set_overview(ov_root, flow="bad\x00"))
+    check("overview refuses a control character",
+          "control" in err, err)
+    blueprint.set_overview(ov_root)
+    check("set_overview with all fields empty clears it to None",
+          blueprint.read_blueprint(ov_root)["overview"] is None
+          and bp_doc(ov_root).get("overview") is None)
+
+    blueprint.set_overview(ov_root, what=want_ov["what"],
+                           use=want_ov["use"], flow=want_ov["flow"],
+                           output=want_ov["output"])
+    steps = []
+    blueprint.add_component(ov_root, "c1", "Comp One", "service",
+                            "Comp one summary.")
+    steps.append("add_component")
+    blueprint.update_component(ov_root, "c1", status="active")
+    steps.append("update_component")
+    blueprint.add_component(ov_root, "c2", "Comp Two", "service",
+                            "Comp two summary.")
+    blueprint.add_relation(ov_root, "r1", "c1", "c2", "calls",
+                           "Comp one calls comp two.")
+    steps.append("add_relation")
+    blueprint.update_relation(ov_root, "r1", label="calls out")
+    steps.append("update_relation")
+    blueprint.add_part(ov_root, "p1", "c1", "Part One", "module",
+                       "Part one summary.", status="active")
+    steps.append("add_part")
+    blueprint.add_part(ov_root, "p2", "c1", "Part Two", "module",
+                       "Part two summary.")
+    blueprint.update_part(ov_root, "p2", status="active")
+    steps.append("update_part")
+    blueprint.add_part_relation(ov_root, "pr1", "p1", "p2", "feeds",
+                                "Part one feeds part two.")
+    steps.append("add_part_relation")
+    blueprint.update_part_relation(ov_root, "pr1", explanation="Feeds.")
+    steps.append("update_part_relation")
+    blueprint.add_progress(ov_root, "c1", "First progress.")
+    steps.append("add_progress")
+    blueprint.set_next(ov_root, "c2", "Finish the second.")
+    steps.append("set_next")
+    blueprint.enter(ov_root, "c1")
+    steps.append("enter")
+    blueprint.leave(ov_root)
+    steps.append("leave")
+    blueprint.clear_next(ov_root)
+    steps.append("clear_next")
+    check("every blueprint writer preserves the overview (%s)"
+          % ", ".join(steps),
+          blueprint.read_blueprint(ov_root).get("overview") == want_ov,
+          blueprint.read_blueprint(ov_root).get("overview"))
+    error = refused(lambda: blueprint.set_overview(ov_root, what="x" * 801))
+    check("a refused set_overview leaves the overview intact",
+          "at most 800" in error
+          and blueprint.read_blueprint(ov_root).get("overview") == want_ov)
+
+    cli_ov = {"what": "CLI what", "use": "CLI use", "flow": "CLI flow",
+              "output": "CLI output"}
+    code, out = board(["blueprint", "set-overview", "projects/Overview",
+                       "--what", "CLI what", "--use", "CLI use",
+                       "--flow", "CLI flow", "--output", "CLI output"],
+                      atlas=base, cwd=base)
+    check("CLI set-overview writes the overview",
+          code == 0 and bp_doc(ov_root).get("overview") == cli_ov, out)
+    code, out = board(["blueprint", "list", "projects/Overview", "--json"],
+                      atlas=base, cwd=base)
+    check("CLI list --json includes the overview",
+          code == 0 and json.loads(out).get("overview") == cli_ov, out)
+    code, out = board(["blueprint", "list", "projects/Overview"],
+                      atlas=base, cwd=base)
+    check("CLI plain list prints the overview fields",
+          code == 0 and "overview:" in out
+          and "what: CLI what" in out and "use: CLI use" in out
+          and "flow: CLI flow" in out and "output: CLI output" in out, out)
+    for label, args, why, code_want in [
+        ("set-overview refuses no fields",
+         ["blueprint", "set-overview", "projects/Overview"],
+         "name at least one", 2),
+        ("set-overview refuses an over-cap field",
+         ["blueprint", "set-overview", "projects/Overview", "--what",
+          "w" * 801], "at most 800", 1),
+        ("set-overview refuses an unknown option",
+         ["blueprint", "set-overview", "projects/Overview", "--bogus", "x"],
+         "unknown option", 2),
+        ("set-overview refuses a course subject",
+         ["blueprint", "set-overview", "courses/Topology", "--what", "x"],
+         "not a project subject", 1),
+        ("set-overview refuses a missing subject",
+         ["blueprint", "set-overview"], "expected 1", 2),
+    ]:
+        code, out = board(args, atlas=base, cwd=base)
+        check(label, code == code_want and why in out
+              and out.startswith("board blueprint:"), out)
+    check("the refused CLI set-overview calls kept the overview",
+          bp_doc(ov_root).get("overview") == cli_ov)
+
+    # -----------------------------------------------------------------------
+    # project_sense: overview, status, progress, focus component and cap
+    # -----------------------------------------------------------------------
+    blueprint.update_component(ov_root, "c2", status="done")
+    ov_sid = sessions.new("Overview work", base=base)["id"]
+    sessions.bind(ov_sid, "projects/Overview", base=base)
+    sessions.set_focus(ov_sid, "c1", base=base)
+    ok_focus = sessions.get_focus(ov_sid, base=base)
+    check("sessions.set_focus stores a validated component id and get_focus reads it",
+          ok_focus == "c1" and sessions.get(ov_sid, base=base).get("focus") == "c1")
+    err = refused(lambda: sessions.set_focus(ov_sid, "Bad_ID", base=base))
+    check("sessions.set_focus refuses a malformed id",
+          "must match" in err and sessions.get_focus(ov_sid, base=base) == "c1",
+          err)
+    sessions.bind(ov_sid, "projects/Overview", base=base)
+    check("focus is preserved through session writes",
+          sessions.get(ov_sid, base=base).get("focus") == "c1")
+    blueprint.clear_next(ov_root)
+    for i in range(1, 11):
+        blueprint.add_progress(ov_root, "c1", "Step-%d." % i)
+    ov_repo = sessions.repo(ov_sid, base)
+    ov_st = sessions.get(ov_sid, base)
+    block = brief.project_sense(ov_repo, ov_st)
+    check("project_sense carries overview, status, focus parts and relations",
+          "--- the project blueprint: kind project ---" in block
+          and "read the blueprint before answering: `board blueprint list "
+              "projects/Overview`" in block
+          and "overview what: CLI what" in block
+          and "overview use: CLI use" in block
+          and "overview flow: CLI flow" in block
+          and "overview output: CLI output" in block
+          and "1 done component (Comp Two)" in block
+          and "1 active component (Comp One)" in block
+          and "focus component: Comp One [c1, service, active]" in block
+          and "summary: Comp one summary." in block
+          and "- Part One [module, active]: Part one summary." in block
+          and "- Part Two [module, active]: Part two summary." in block
+          and "- Part One -> Part Two: feeds -- Feeds." in block, block)
+    check("project_sense shows the last eight progress rows in seq order",
+          "Step-10." in block and "Step-3." in block
+          and "Step-2." not in block and "First progress." not in block
+          and block.count("\n  ") >= 9, block)
+    check("project_sense stays within the project section cap (%d <= %d)"
+          % (len(block), brief.PROJECT_CHARS), len(block) <= brief.PROJECT_CHARS)
+    sessions.set_focus(ov_sid, "ghost", base=base)
+    ghost_block = brief.project_sense(ov_repo, sessions.get(ov_sid, base))
+    check("an unknown focus component is ignored safely",
+          "focus component:" not in ghost_block
+          and "overview what: CLI what" in ghost_block, ghost_block)
+    sessions.set_focus(ov_sid, None, base=base)
+    check("set_focus None clears focus", sessions.get_focus(ov_sid, base=base) is None
+          and "focus" not in sessions.get(ov_sid, base=base))
+    sessions.set_focus(ov_sid, "c1", base=base)
+
+    code, out = board(["blueprint", "add-progress", "projects/Overview",
+                       "--component", "c2", "--text", "Propagated progress."],
+                      atlas=base, cwd=base)
+    check("CLI add-progress succeeds for the propagation check", code == 0, out)
+    code, out = board(["blueprint", "update-component", "projects/Overview",
+                       "c2", "--name", "Comp Two Renamed", "--status", "done"],
+                      atlas=base, cwd=base)
+    check("CLI update-component succeeds for the propagation check",
+          code == 0, out)
+    block = brief.project_sense(sessions.repo(ov_sid, base),
+                                sessions.get(ov_sid, base))
+    check("an add-progress/update-component write shows up in the bound "
+          "project session's brief",
+          "Propagated progress." in block
+          and "Comp Two Renamed" in block
+          and "1 done component (Comp Two Renamed)" in block, block)
+    ov_sid2 = sessions.new("Overview work 2", base=base)["id"]
+    sessions.bind(ov_sid2, "projects/Overview", base=base)
+    sessions.set_focus(ov_sid2, "c2", base=base)
+    block2 = brief.project_sense(sessions.repo(ov_sid2, base),
+                                 sessions.get(ov_sid2, base))
+    check("a new session bound to the project with another focus sees the "
+          "same live overview, progress and status",
+          "overview what: CLI what" in block2
+          and "Propagated progress." in block2
+          and "focus component: Comp Two Renamed [c2, service, done]" in block2,
+          block2)
+
+    # -----------------------------------------------------------------------
+    # seeded real projects: overview and a complete inner map per component
+    # -----------------------------------------------------------------------
+    for name in ("Go-Algorithms", "Zig-GameBoy", "Mini-CI"):
+        real_root = os.path.join(REPO, "projects", name)
+        real = blueprint.read_blueprint(real_root)
+        ov = real.get("overview")
+        check("seeded real project %s overview has all four plain-text fields"
+              % name,
+              isinstance(ov, dict)
+              and all(isinstance(ov.get(k), str) and ov[k].strip()
+                      and len(ov[k]) <= blueprint.OVERVIEW_MAX
+                      for k in blueprint.OVERVIEW_FIELDS), ov)
+        by_comp = {c["id"]: [] for c in real["components"]}
+        for part in real["parts"]:
+            by_comp.setdefault(part["component"], []).append(part)
+        part_ids_by_comp = {
+            cid: {p["id"] for p in ps} for cid, ps in by_comp.items()}
+        rels_by_comp = {cid: 0 for cid in by_comp}
+        for rel in real["part_relations"]:
+            for cid, pids in part_ids_by_comp.items():
+                if rel["from"] in pids and rel["to"] in pids:
+                    rels_by_comp[cid] += 1
+                    break
+        check("seeded real project %s has a complete inner map for every "
+              "component" % name,
+              bool(real["components"])
+              and all(len(by_comp[cid]) >= 2 for cid in by_comp)
+              and all(p["summary"].strip() and len(p["summary"]) <=
+                      blueprint.SUMMARY_MAX
+                      and p["status"] in blueprint.STATUSES
+                      for p in real["parts"])
+              and all(rels_by_comp[cid] >= 1 for cid in by_comp),
+              {cid: (len(ps), rels_by_comp[cid])
+               for cid, ps in by_comp.items()})
+        if name == "Mini-CI":
+            check("seeded real project Mini-CI keeps current null",
+                  real.get("current") is None, real.get("current"))
 
     # -----------------------------------------------------------------------
     # End commits blueprint.json with TUTOR.md, and pushes

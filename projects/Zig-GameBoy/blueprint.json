@@ -1,4 +1,10 @@
 {
+  "overview": {
+    "what": "Zig Game Boy is an original Game Boy (DMG) emulator written from scratch in Zig with no third-party dependencies. It is paired with Go Algorithms: each data structure proven in Go is rebuilt in Zig where the emulator needs it.",
+    "use": "Feed a legal ROM to the binary: homebrew, open test ROMs such as mooneye, blargg and dmg-acid2, or a tiny ROM assembled by hand. Early work prints header and trace output headless; later a window runs at 59.7 frames per second with keyboard input mapped to the joypad. Commercial ROMs are never used.",
+    "flow": "Parse the cartridge header and address map, then build CPU fetch-decode-execute with a cycle table, timers and interrupts, mappers, the PPU framebuffer with VBlank and STAT interrupts, input and halt, APU sound, the window frontend, and finally doubling-table performance polish.",
+    "output": "A playable original Game Boy emulator, plus saved frames, traces and ROM test results. No code exists yet: the first quest is the cartridge and memory map."
+  },
   "components": [
     {
       "id": "cart-memory",
@@ -217,6 +223,150 @@
       "kind": "logic",
       "summary": "ROM and RAM banking plus the RTC registers and battery-backed RAM for MBC3 cartridges.",
       "status": "planned"
+    },
+    {
+      "id": "mem-echo-io",
+      "component": "memory-timers",
+      "name": "Echo RAM and I/O registers",
+      "kind": "design",
+      "summary": "Decodes echo RAM, the OAM area and the I/O register window where hardware control and timer registers live, refusing open bus to unmapped addresses.",
+      "status": "planned"
+    },
+    {
+      "id": "mem-interrupts",
+      "component": "memory-timers",
+      "name": "Interrupt flags and enable",
+      "kind": "logic",
+      "summary": "Holds the interrupt flag and enable registers so timer, VBlank, STAT, joypad and serial requests can be raised and masked.",
+      "status": "planned"
+    },
+    {
+      "id": "map-mbc5",
+      "component": "mappers",
+      "name": "MBC5",
+      "kind": "logic",
+      "summary": "MBC5 adds a 9-bit ROM bank number and removes the MBC1/MBC3 banking limits, reusing the same bank-register-to-address pure function shape.",
+      "status": "planned"
+    },
+    {
+      "id": "ppu-window",
+      "component": "ppu",
+      "name": "Window layer",
+      "kind": "render",
+      "summary": "The window renders using its own tile map and position registers on scanlines where the window is visible, sharing tile fetching with the background.",
+      "status": "planned"
+    },
+    {
+      "id": "ppu-lcd-timing",
+      "component": "ppu",
+      "name": "LCD modes and VBlank/STAT",
+      "kind": "timing",
+      "summary": "Advances LCD mode progression per scanline and raises VBlank and STAT interrupts at the exact frame boundaries game code relies on.",
+      "status": "planned"
+    },
+    {
+      "id": "io-vblank-stat",
+      "component": "input-interrupts",
+      "name": "VBlank and STAT paths",
+      "kind": "logic",
+      "summary": "Routes PPU VBlank and STAT requests through the interrupt flags and enable registers so the CPU can service them at the right vector.",
+      "status": "planned"
+    },
+    {
+      "id": "io-halt",
+      "component": "input-interrupts",
+      "name": "Halt and dispatch",
+      "kind": "logic",
+      "summary": "Halt parks the CPU until an enabled interrupt is pending; dispatch clears the flag and jumps to the vector.",
+      "status": "planned"
+    },
+    {
+      "id": "apu-channels",
+      "component": "apu",
+      "name": "Four DMG channels",
+      "kind": "audio",
+      "summary": "Square 1 and 2 with sweeps and envelopes, the wave channel reading wave RAM, and the noise channel each generate samples at programmable rates.",
+      "status": "planned"
+    },
+    {
+      "id": "apu-mixer",
+      "component": "apu",
+      "name": "Mixer and control registers",
+      "kind": "audio",
+      "summary": "The volume and panning registers mix enabled channels into the output stream, and the status register reports which channels are active.",
+      "status": "planned"
+    },
+    {
+      "id": "fe-window",
+      "component": "frontend",
+      "name": "Window and framebuffer presentation",
+      "kind": "render",
+      "summary": "Opens a native window and presents the PPU framebuffer each frame at 59.7 frames per second, with a pause key.",
+      "status": "planned"
+    },
+    {
+      "id": "fe-input",
+      "component": "frontend",
+      "name": "Keyboard to joypad mapping",
+      "kind": "input",
+      "summary": "Maps keyboard keys to the eight joypad buttons and writes them into the joypad register matrix.",
+      "status": "planned"
+    },
+    {
+      "id": "fe-timing",
+      "component": "frontend",
+      "name": "Frame timing comparison",
+      "kind": "measurement",
+      "summary": "Compares drawing cost against the frame budget so the frontend keeps pace with 59.7 frames per second.",
+      "status": "planned"
+    },
+    {
+      "id": "pl-doubling",
+      "component": "polish",
+      "name": "Per-frame doubling tables",
+      "kind": "benchmark",
+      "summary": "Records frame-time measurements at increasing workloads using doubling tables to find the real hot path.",
+      "status": "planned"
+    },
+    {
+      "id": "pl-hotpath",
+      "component": "polish",
+      "name": "Hot-path optimisation",
+      "kind": "performance",
+      "summary": "Cuts cost in the hot path identified by measurement, then re-measures to prove the gain.",
+      "status": "planned"
+    },
+    {
+      "id": "pl-save-states",
+      "component": "polish",
+      "name": "Save states and battery RAM",
+      "kind": "persistence",
+      "summary": "Serialises CPU, memory and mapper state to a save file, and writes battery-backed cartridge RAM to disk.",
+      "status": "planned"
+    },
+    {
+      "id": "pl-disassembler",
+      "component": "polish",
+      "name": "Disassembler tool",
+      "kind": "tool",
+      "summary": "Optional small disassembler built after the first manual one works, printing opcodes alongside tracing output.",
+      "status": "planned"
+    },
+    {
+      "id": "ch-check-sh",
+      "component": "checks",
+      "name": "scripts/check.sh",
+      "kind": "script",
+      "summary": "Not yet written; when tracked it fails on zig fmt --check, then runs zig build and zig build test.",
+      "status": "planned"
+    },
+    {
+      "id": "ch-contract",
+      "component": "checks",
+      "name": "Check contract in tutorboard.json",
+      "kind": "checks",
+      "summary": "tutorboard.json declares no check until scripts/check.sh is tracked; never install a placeholder passing check.",
+      "status": "planned"
     }
   ],
   "part_relations": [
@@ -247,6 +397,111 @@
       "to": "ppu-sprites",
       "label": "ordered with",
       "explanation": "Sprites are composited over the background per scanline after background pixels are produced."
+    },
+    {
+      "id": "pr-mem-io-tima",
+      "from": "mem-echo-io",
+      "to": "mem-div-tima",
+      "label": "decodes timer registers",
+      "explanation": "The I/O register window decodes the addresses where DIV, TIMA, TMA and TAC appear, so address decoding must reach them before timer logic can respond."
+    },
+    {
+      "id": "pr-mem-tima-int",
+      "from": "mem-div-tima",
+      "to": "mem-interrupts",
+      "label": "raises overflow",
+      "explanation": "TIMA overflow sets the timer interrupt flag in the interrupt registers, connecting timer ticks to the CPU's interrupt path."
+    },
+    {
+      "id": "pr-mbc3-mbc5",
+      "from": "map-mbc3",
+      "to": "map-mbc5",
+      "label": "extends banking",
+      "explanation": "MBC5 reuses the bank-register-to-address pure function from MBC3 while adding a 9-bit ROM bank number and dropping the banking limits."
+    },
+    {
+      "id": "pr-bg-window",
+      "from": "ppu-bg",
+      "to": "ppu-window",
+      "label": "shares tile fetching",
+      "explanation": "The window shares tile-data addressing and line timing with the background, so both layers render through the same fetch path."
+    },
+    {
+      "id": "pr-window-timing",
+      "from": "ppu-lcd-timing",
+      "to": "ppu-window",
+      "label": "schedules scanlines for",
+      "explanation": "LCD mode progression decides which scanlines count as visible and when VBlank starts, which is when the window layer can render."
+    },
+    {
+      "id": "pr-io-joypad-halt",
+      "from": "io-joypad",
+      "to": "io-halt",
+      "label": "wakes the CPU",
+      "explanation": "A joypad press sets the joypad interrupt flag, which wakes a halted CPU and dispatches through the same interrupt path."
+    },
+    {
+      "id": "pr-io-vblank-halt",
+      "from": "io-vblank-stat",
+      "to": "io-halt",
+      "label": "enables wake-up",
+      "explanation": "VBlank and STAT interrupts share the enable and flag registers that let halt resume at the right vector."
+    },
+    {
+      "id": "pr-apu-channels-mixer",
+      "from": "apu-channels",
+      "to": "apu-mixer",
+      "label": "summed by",
+      "explanation": "Channel samples feed the mixer, and the status register reflects whether each channel is active."
+    },
+    {
+      "id": "pr-apu-mixer-ring",
+      "from": "apu-mixer",
+      "to": "apu-ring",
+      "label": "queues samples into",
+      "explanation": "Mixed samples are pushed into the ring buffer rebuilt from Go Algorithms' queue topic, buffering audio between generation and the frontend."
+    },
+    {
+      "id": "pr-fe-input-window",
+      "from": "fe-input",
+      "to": "fe-window",
+      "label": "drives displayed state",
+      "explanation": "Joypad input read by the game changes what the window displays on the next frame."
+    },
+    {
+      "id": "pr-fe-window-timing",
+      "from": "fe-window",
+      "to": "fe-timing",
+      "label": "measured by",
+      "explanation": "The timing measurement checks framebuffer presentation and drawing cost against the 59.7 frames per second budget."
+    },
+    {
+      "id": "pr-pl-doubling-hotpath",
+      "from": "pl-doubling",
+      "to": "pl-hotpath",
+      "label": "guides",
+      "explanation": "Doubling measurements identify the slowest frame work before the hot path is changed, and repeated measurements prove the optimisation."
+    },
+    {
+      "id": "pr-pl-hotpath-savestates",
+      "from": "pl-hotpath",
+      "to": "pl-save-states",
+      "label": "stabilises layout for",
+      "explanation": "Save states serialise memory layout, so the hot path is settled before state files are designed."
+    },
+    {
+      "id": "pr-pl-disasm-hotpath",
+      "from": "pl-disassembler",
+      "to": "pl-hotpath",
+      "label": "aids tracing of",
+      "explanation": "The optional disassembler makes manual traces readable while diagnosing hot-path behaviour."
+    },
+    {
+      "id": "pr-ch-sh-contract",
+      "from": "ch-check-sh",
+      "to": "ch-contract",
+      "label": "declared by",
+      "explanation": "The check contract registers the command exactly once the script exists, so recorded checks always map to a tracked script."
     }
   ],
   "progress": [],

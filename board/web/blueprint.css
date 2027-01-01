@@ -171,15 +171,60 @@ h2 {
 }
 .next-text { font-size: .94rem; line-height: 1.45; }
 
+/* ---------- project overview ---------- */
+#project-overview { margin: .8rem 0 .4rem; }
+.overview-grid {
+  display: grid; gap: .55rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.overview-card {
+  padding: .7rem .85rem;
+  border: 1px solid var(--rule); border-left: 3px solid var(--accent);
+  border-radius: .7rem;
+  background: var(--paper-2);
+  overflow-wrap: anywhere;
+}
+.overview-card[data-overview="use"] { border-left-color: var(--ask); }
+.overview-card[data-overview="flow"] { border-left-color: var(--slate); }
+.overview-card[data-overview="output"] { border-left-color: var(--live); }
+.overview-label {
+  margin: 0 0 .2rem; font-family: var(--ui); font-size: .7rem; font-weight: 700;
+  letter-spacing: .1em; text-transform: uppercase; color: var(--ink-3);
+}
+.overview-text {
+  margin: 0; font-size: .95rem; line-height: var(--prose-leading);
+  white-space: pre-wrap; color: var(--ink);
+}
+@media (max-width: 34rem) {
+  .overview-grid { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* ---------- relation chips ---------- */
+.relation-chips {
+  display: flex; flex-wrap: wrap; gap: .45rem;
+  margin: .1rem 0 .9rem;
+}
+.relation-chip {
+  font: inherit; font-family: var(--ui); font-size: .86rem; line-height: 1.3;
+  min-height: 2.75rem; max-width: 100%;
+  padding: .45rem .8rem;
+  border: 1px solid var(--rule); border-radius: .55rem;
+  background: var(--paper); color: var(--ink-2);
+  cursor: pointer; touch-action: manipulation;
+  text-align: left; overflow-wrap: anywhere;
+}
+.relation-chip:hover { border-color: var(--ink-3); color: var(--ink); }
+.relation-chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
 /* ---------- graph boards ---------- */
 .graph {
   position: relative;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 6rem 1.6rem;
+  gap: 2.4rem 1.1rem;
   align-items: stretch;
-  padding: 1.9rem .35rem 1rem;
-  margin: .5rem 0 .8rem;
+  padding: 1rem .35rem .8rem;
+  margin: .5rem 0 .6rem;
 }
 .node {
   position: relative; z-index: 1;
@@ -233,7 +278,8 @@ button.node:hover { border-color: var(--ink-3); }
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 22%, transparent);
 }
 
-/* Relation connectors and their labels are drawn as SVG nodes. */
+/* Relation connectors are drawn as clean arrowed SVG lines with no inline
+   labels; the relation chips below the graph carry the words. */
 .graph-road {
   position: absolute; inset: 0; z-index: 0;
   width: 100%; height: 100%;
@@ -247,15 +293,8 @@ button.node:hover { border-color: var(--ink-3); }
   stroke-width: 2.4; stroke-linecap: round;
   pointer-events: none;
 }
-.edge:hover .edge-line { stroke: var(--accent); }
-.edge-label-hit { fill: transparent; pointer-events: all; cursor: pointer; }
-.edge-label {
-  font-family: var(--ui); font-size: 13px; font-weight: 600;
-  fill: var(--ink-2); paint-order: stroke;
-  stroke: var(--paper); stroke-width: 4px; stroke-linejoin: round;
-  cursor: pointer;
-}
-.edge:hover .edge-label { fill: var(--accent); }
+.edge:hover .edge-line,
+.edge:focus-visible .edge-line { stroke: var(--accent); }
 .edge-arrow-head { fill: var(--ink-3); }
 
 /* ---------- component view ---------- */
@@ -368,8 +407,24 @@ button.node:hover { border-color: var(--ink-3); }
 }
 .docs-link:hover { border-color: var(--accent); }
 
-/* ---------- save progress and leave sync ---------- */
-.component-actions { margin: .5rem 0 .3rem; }
+/* ---------- start tutoring and save progress ---------- */
+.component-actions {
+  display: flex; flex-wrap: wrap; align-items: stretch; gap: .5rem;
+  margin: .5rem 0 .3rem;
+}
+.start-tutor {
+  display: flex; flex-direction: column; align-items: flex-start; gap: .1rem;
+  font: inherit; font-family: var(--ui); text-align: left;
+  min-height: 2.75rem; padding: .5rem .9rem;
+  border: 1px solid var(--accent); border-radius: .55rem;
+  background: var(--accent); color: var(--paper);
+  cursor: pointer; touch-action: manipulation;
+}
+.start-tutor:hover { filter: brightness(1.05); }
+.start-tutor:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.start-tutor:disabled { opacity: .55; cursor: default; filter: none; }
+.start-tutor-title { font-size: .9rem; font-weight: 700; }
+.start-tutor-hint { font-size: .74rem; opacity: .85; }
 .save-progress,
 .leave-retry,
 .ask-retry {
@@ -513,7 +568,7 @@ button.node:hover { border-color: var(--ink-3); }
 .ask-send:disabled { opacity: .55; cursor: default; }
 
 @media (max-width: 26rem) {
-  .graph { gap: 5.5rem 1rem; padding: 1.7rem .15rem .9rem; }
+  .graph { gap: 1.9rem .7rem; padding: .85rem .12rem .6rem; }
   .node { padding: .55rem .6rem; }
-  .edge-label { font-size: 12px; }
+  .relation-chip { font-size: .82rem; padding: .4rem .65rem; }
 }

@@ -152,11 +152,18 @@ PROJECT_EXAMPLE_SENSE = (
     "each step you ask them to build, show ONE small, complete, self-contained "
     "worked example that is not their task: a different function or a toy "
     "instance, filled in, with real values, so they can see what is going on. "
-    "Say in one line what it demonstrates, then point to their step. It is "
-    "SEPARATE: never the function or structure they are learning to write, and "
-    "never the answer to their exercise; a separate worked example is not the "
-    "implementation snippet a project rule withholds. When they ask how a call "
-    "or mechanism works, show it working on the toy before asking them to use it. "
+    "When walking them through implementing a component, teach mode shows a "
+    "short, complete worked example code snippet in the project's language and "
+    "idiom, as appropriate, in a fenced code block: a separate toy example with "
+    "real values that runs as shown, never the owner's task, their function or "
+    "their solution. Say in one plain line what the snippet demonstrates, then "
+    "ask the one next step. The focus component's parts drive the walkthrough "
+    "order: take the parts in their listed order, one step at a time. Do mode "
+    "is unchanged. It is SEPARATE: never the function or structure they are "
+    "learning to write, and never the answer to their exercise; a separate "
+    "worked example is not the implementation snippet a project rule withholds. "
+    "When they ask how a call or mechanism works, show it working on the toy "
+    "before asking them to use it. "
 )
 
 # A project card is the worked example and the ask, and nothing before them:

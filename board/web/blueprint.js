@@ -64,13 +64,25 @@ var els = {
   nextNone: $("next-none"),
   masterView: $("master-view"),
   graphBoard: $("graph-board"),
+  graphRelations: $("graph-relations"),
   graphNone: $("graph-none"),
+  projectOverview: $("project-overview"),
+  overviewWhat: $("overview-what"),
+  overviewUse: $("overview-use"),
+  overviewFlow: $("overview-flow"),
+  overviewOutput: $("overview-output"),
+  overviewWhatCard: $("overview-what-card"),
+  overviewUseCard: $("overview-use-card"),
+  overviewFlowCard: $("overview-flow-card"),
+  overviewOutputCard: $("overview-output-card"),
   componentView: $("component-view"),
   componentName: $("component-name"),
   componentKind: $("component-kind"),
   componentStatus: $("component-status"),
   componentSummary: $("component-summary"),
+  startTutor: $("start-tutor"),
   partBoard: $("part-board"),
+  partRelations: $("part-relations"),
   partNone: $("part-none"),
   relationPanel: $("relation-panel"),
   relationLabel: $("relation-label"),
@@ -107,6 +119,7 @@ var WANT_COMPONENT = params.get("component") || "";
 
 var state = {
   subject: null,
+  overview: null,
   components: [],
   relations: [],
   parts: [],
@@ -210,6 +223,18 @@ function setUrl(componentId, push) {
 }
 
 /* ------------------------------------------------------------- normalize */
+function normOverview(raw) {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  var out = {
+    what: str(raw.what).trim(),
+    use: str(raw.use).trim(),
+    flow: str(raw.flow).trim(),
+    output: str(raw.output).trim()
+  };
+  if (!out.what && !out.use && !out.flow && !out.output) return null;
+  return out;
+}
+
 function normComponent(raw) {
   if (!raw || typeof raw !== "object") return null;
   if (!isId(raw.id)) return null;
@@ -332,6 +357,7 @@ function apply(got) {
     current = got.current;
   }
 
+  state.overview = normOverview(got.overview);
   state.components = components;
   state.relations = relations;
   state.parts = parts;
@@ -359,6 +385,28 @@ function paintSubject() {
       els.libraryLink.setAttribute("href", "/library");
     }
   }
+}
+
+function paintOverview() {
+  if (!els.projectOverview) return;
+  var ov = state.overview;
+  var rows = [
+    ["what", els.overviewWhat, els.overviewWhatCard],
+    ["use", els.overviewUse, els.overviewUseCard],
+    ["flow", els.overviewFlow, els.overviewFlowCard],
+    ["output", els.overviewOutput, els.overviewOutputCard]
+  ];
+  var any = false;
+  rows.forEach(function (row) {
+    var text = ov ? ov[row[0]] : "";
+    if (row[1]) {
+      row[1].textContent = text || "";
+      row[1].hidden = !text;
+    }
+    if (row[2]) row[2].hidden = !text;
+    if (text) any = true;
+  });
+  els.projectOverview.hidden = !any;
 }
 
 function paintCards() {
@@ -449,6 +497,42 @@ function hideRelation() {
   if (els.relationLabel) els.relationLabel.textContent = "";
   if (els.relationRoute) els.relationRoute.textContent = "";
   if (els.relationExplanation) els.relationExplanation.textContent = "";
+}
+
+function relationChipText(kind, rel) {
+  var fromName = rel.from, toName = rel.to;
+  if (kind === "part") {
+    if (has(state.byPart, rel.from)) fromName = state.byPart[rel.from].name;
+    if (has(state.byPart, rel.to)) toName = state.byPart[rel.to].name;
+  } else {
+    if (has(state.byComp, rel.from)) fromName = state.byComp[rel.from].name;
+    if (has(state.byComp, rel.to)) toName = state.byComp[rel.to].name;
+  }
+  var text = fromName + " — " + toName;
+  if (rel.label) text += " · " + rel.label;
+  return text;
+}
+
+function paintRelationChips(container, relations, kind) {
+  if (!container) return;
+  container.textContent = "";
+  if (!relations.length) {
+    container.hidden = true;
+    return;
+  }
+  container.hidden = false;
+  var edgeKind = kind === "part" ? "part-relation" : "relation";
+  relations.forEach(function (rel) {
+    var chip = el("button", "relation-chip", relationChipText(kind, rel));
+    chip.type = "button";
+    chip.setAttribute("data-relation-id", rel.id);
+    chip.setAttribute("data-edge", edgeKind);
+    chip.onclick = function (ev) {
+      if (ev && ev.stopPropagation) ev.stopPropagation();
+      showRelation(kind, rel);
+    };
+    container.appendChild(chip);
+  });
 }
 
 /* ------------------------------------------------- transient helper chat */
@@ -760,6 +844,41 @@ function runLeave(comp, opts) {
   });
 }
 
+/* ---------------------------------------------------------- start tutoring */
+var tutorBusy = false;
+
+function safeTutorUrl(url) {
+  return typeof url === "string" && /^\/s\/[A-Za-z0-9-]{1,64}\/board$/.test(url);
+}
+
+function startTutorSession() {
+  if (tutorBusy || leaveBusy) return;
+  if (!SUBJECT || !state.component || !has(state.byComp, state.component)) {
+    return;
+  }
+  var cid = state.component;
+  tutorBusy = true;
+  if (els.startTutor) els.startTutor.disabled = true;
+  say("");
+  postJSON("/blueprint/start-tutor?subject=" + enc(SUBJECT), { component: cid })
+    .then(function (res) {
+      if (!pageAlive()) return;
+      var url = (res.got && typeof res.got.url === "string") ? res.got.url : "";
+      if (res.status >= 400 || res.got.ok === false || !safeTutorUrl(url)) {
+        tutorBusy = false;
+        if (els.startTutor) els.startTutor.disabled = false;
+        say(failureText(res, "The tutoring session could not be started."));
+        return;
+      }
+      go(url);
+    }, function () {
+      if (!pageAlive()) return;
+      tutorBusy = false;
+      if (els.startTutor) els.startTutor.disabled = false;
+      say("The tutoring session could not be started. The board could not be reached.");
+    });
+}
+
 /* ---------------------------------------------------------- graph layout */
 var SYNTH_W = 640;
 var SYNTH_PAD = 8;
@@ -825,8 +944,9 @@ function edgePoint(a, b) {
   return { x: a.x + ux * t, y: a.y + uy * t };
 }
 
-/* Draws the labelled relation connectors over a board. `relations` are
-   already normalized, so both endpoints are in `nodeById`. */
+/* Draws the arrowed relation connectors over a board. `relations` are
+   already normalized, so both endpoints are in `nodeById`. The connectors
+   carry no inline text; relation chips below the board carry the words. */
 function drawEdges(board, nodes, relations, kind, markerId) {
   var old = board.querySelector(".graph-road");
   if (old && old.parentNode) old.parentNode.removeChild(old);
@@ -874,15 +994,6 @@ function drawEdges(board, nodes, relations, kind, markerId) {
       + " C " + c1x.toFixed(1) + " " + c1y.toFixed(1) + " "
       + c2x.toFixed(1) + " " + c2y.toFixed(1) + " "
       + p2.x.toFixed(1) + " " + p2.y.toFixed(1);
-    var mx = (p1.x + 3 * c1x + 3 * c2x + p2.x) / 8;
-    var my = (p1.y + 3 * c1y + 3 * c2y + p2.y) / 8;
-    // A same-row label sits above the boxes in the row gap so no box can
-    // cover it or take its taps.
-    var labelY = my - 8;
-    if (Math.abs(a.y - b.y) < 1) {
-      var rowTop = Math.min(a.y - a.h / 2, b.y - b.h / 2);
-      labelY = Math.max(12, rowTop - 12);
-    }
 
     var group = svgEl("g", "edge");
     group.setAttribute("data-relation-id", rel.id);
@@ -897,16 +1008,8 @@ function drawEdges(board, nodes, relations, kind, markerId) {
     var line = svgEl("path", "edge-line");
     line.setAttribute("d", d);
     line.setAttribute("marker-end", "url(#" + markerId + ")");
-    var labelHit = svgEl("rect", "edge-label-hit");
-    var label = svgEl("text", "edge-label");
-    label.setAttribute("x", mx.toFixed(1));
-    label.setAttribute("y", labelY.toFixed(1));
-    label.setAttribute("text-anchor", "middle");
-    label.textContent = rel.label || "";
     group.appendChild(hit);
     group.appendChild(line);
-    group.appendChild(labelHit);
-    group.appendChild(label);
     group.addEventListener("click", function (ev) {
       if (ev && ev.stopPropagation) ev.stopPropagation();
       showRelation(kind, rel);
@@ -922,31 +1025,6 @@ function drawEdges(board, nodes, relations, kind, markerId) {
   });
   if (board.firstChild && board.insertBefore) board.insertBefore(svg, board.firstChild);
   else board.appendChild(svg);
-  fitEdgeLabels(svg);
-}
-
-/* Sizes each label's tap rect to the drawn text, once the SVG is in the page. */
-function fitEdgeLabels(svg) {
-  var groups = svg.querySelectorAll ? svg.querySelectorAll(".edge") : [];
-  Array.prototype.forEach.call(groups, function (group) {
-    var label = group.querySelector(".edge-label");
-    var rect = group.querySelector(".edge-label-hit");
-    if (!label || !rect) return;
-    var w = 0;
-    try {
-      if (label.getComputedTextLength) w = label.getComputedTextLength();
-    } catch (e) { w = 0; }
-    if (!w || !isFinite(w)) {
-      w = (label.textContent || "").length * 7.6;
-    }
-    w = Math.max(24, w + 12);
-    var x = parseFloat(label.getAttribute("x")) || 0;
-    var y = parseFloat(label.getAttribute("y")) || 0;
-    rect.setAttribute("x", (x - w / 2).toFixed(1));
-    rect.setAttribute("y", (y - 14).toFixed(1));
-    rect.setAttribute("width", w.toFixed(1));
-    rect.setAttribute("height", "20");
-  });
 }
 
 function paintMasterGraph() {
@@ -954,7 +1032,10 @@ function paintMasterGraph() {
   els.graphBoard.textContent = "";
   var comps = state.components;
   if (els.graphNone) els.graphNone.hidden = comps.length > 0;
-  if (!comps.length) return;
+  if (!comps.length) {
+    paintRelationChips(els.graphRelations, [], "component");
+    return;
+  }
   var nodes = [];
   comps.forEach(function (c) {
     var node = el("button", "node comp-node st-" + c.status
@@ -974,6 +1055,7 @@ function paintMasterGraph() {
   });
   placeNodes(els.graphBoard, nodes, colsFor(nodes.length));
   drawEdges(els.graphBoard, nodes, state.relations, "component", "bp-rel-arrow");
+  paintRelationChips(els.graphRelations, state.relations, "component");
 }
 
 function paintComponent() {
@@ -1003,7 +1085,10 @@ function paintPartGraph() {
   var compId = state.component;
   var parts = state.parts.filter(function (p) { return p.component === compId; });
   if (els.partNone) els.partNone.hidden = parts.length > 0;
-  if (!parts.length) return;
+  if (!parts.length) {
+    paintRelationChips(els.partRelations, [], "part");
+    return;
+  }
   var partIds = Object.create(null);
   parts.forEach(function (p) { partIds[p.id] = true; });
   var nodes = [];
@@ -1029,6 +1114,7 @@ function paintPartGraph() {
   });
   placeNodes(els.partBoard, nodes, colsFor(nodes.length));
   drawEdges(els.partBoard, nodes, edges, "part", "bp-part-arrow");
+  paintRelationChips(els.partRelations, edges, "part");
 }
 
 function render() {
@@ -1042,6 +1128,8 @@ function render() {
   if (els.masterAskOpen) els.masterAskOpen.hidden = !state.subject;
   if (els.askOpen) els.askOpen.hidden = !(open && state.subject);
   if (els.saveProgress) els.saveProgress.hidden = !(open && state.subject);
+  if (els.startTutor) els.startTutor.hidden = !(open && state.subject);
+  paintOverview();
   paintCards();
   paintMasterGraph();
   if (open) {
@@ -1090,6 +1178,7 @@ function openMaster(push) {
 function paintEmptyPage() {
   enterGen++;
   state.subject = null;
+  state.overview = null;
   state.components = [];
   state.relations = [];
   state.parts = [];
@@ -1113,13 +1202,30 @@ function paintEmptyPage() {
   if (els.masterAskOpen) els.masterAskOpen.hidden = true;
   if (els.askOpen) els.askOpen.hidden = true;
   if (els.saveProgress) els.saveProgress.hidden = true;
+  if (els.startTutor) {
+    els.startTutor.hidden = true;
+    els.startTutor.disabled = false;
+  }
+  if (els.projectOverview) els.projectOverview.hidden = true;
+  if (els.overviewWhat) els.overviewWhat.textContent = "";
+  if (els.overviewUse) els.overviewUse.textContent = "";
+  if (els.overviewFlow) els.overviewFlow.textContent = "";
+  if (els.overviewOutput) els.overviewOutput.textContent = "";
+  if (els.overviewWhatCard) els.overviewWhatCard.hidden = true;
+  if (els.overviewUseCard) els.overviewUseCard.hidden = true;
+  if (els.overviewFlowCard) els.overviewFlowCard.hidden = true;
+  if (els.overviewOutputCard) els.overviewOutputCard.hidden = true;
   if (els.currentCard) els.currentCard.hidden = true;
   if (els.currentNone) els.currentNone.hidden = true;
   if (els.nextCard) els.nextCard.hidden = true;
   if (els.nextNone) els.nextNone.hidden = true;
   if (els.graphBoard) els.graphBoard.textContent = "";
+  if (els.graphRelations) els.graphRelations.textContent = "";
+  if (els.graphRelations) els.graphRelations.hidden = true;
   if (els.graphNone) els.graphNone.hidden = true;
   if (els.partBoard) els.partBoard.textContent = "";
+  if (els.partRelations) els.partRelations.textContent = "";
+  if (els.partRelations) els.partRelations.hidden = true;
   if (els.partNone) els.partNone.hidden = true;
   if (els.progressList) els.progressList.textContent = "";
   if (els.progressHead) els.progressHead.textContent = "progress";
@@ -1223,6 +1329,9 @@ if (els.crumbMaster) {
     else openMaster(true);
   };
 }
+if (els.startTutor) {
+  els.startTutor.onclick = startTutorSession;
+}
 if (els.saveProgress) {
   els.saveProgress.onclick = function () {
     if (state.component) runLeave(state.component, {});
@@ -1276,6 +1385,44 @@ if (els.askRetry) {
 if (els.relationClose) {
   els.relationClose.onclick = hideRelation;
 }
+
+/* Re-reads the blueprint when the page comes back into view or focus, so
+   progress and statuses changed elsewhere show up. It never disturbs an open
+   ask transcript or a leave that is under way. */
+var refreshBusy = false;
+
+function refreshBlueprint() {
+  if (!SUBJECT || refreshBusy) return;
+  if (leaveBusy || leaveAttempt) return;
+  try { if (document.hidden) return; } catch (e) { /* no visibility here */ }
+  refreshBusy = true;
+  fetch("/blueprint.json?subject=" + enc(SUBJECT),
+        { credentials: "same-origin", cache: "no-store" })
+    .then(function (r) {
+      if (r.status && r.status >= 400) throw new Error("refresh " + r.status);
+      return r.json().catch(function () { return null; });
+    })
+    .then(function (got) {
+      refreshBusy = false;
+      if (!pageAlive()) return;
+      if (leaveBusy || leaveAttempt) return;
+      if (!got || got.ok === false) return;
+      var keepComp = state.component;
+      apply(got);
+      if (keepComp && has(state.byComp, keepComp)) state.component = keepComp;
+      else state.component = "";
+      render();
+    })
+    .catch(function () { refreshBusy = false; });
+}
+
+if (document.addEventListener) {
+  document.addEventListener("visibilitychange", function () {
+    try { if (!document.hidden) refreshBlueprint(); }
+    catch (e) { /* no visibility here */ }
+  });
+}
+window.addEventListener("focus", function () { refreshBlueprint(); });
 
 /* Redraws the visible graph's connectors to fit the current box sizes. */
 function redrawEdges() {

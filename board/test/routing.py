@@ -355,6 +355,8 @@ DRIVE = {
     ("POST", "/blueprint/leave", "blueprint"): ("subject", [
         ("/blueprint/leave", {"component": "nope", "transcript": []},
          (404,))]),
+    ("POST", "/blueprint/start-tutor", "blueprint"): ("subject", [
+        ("/blueprint/start-tutor", {"component": "nope"}, (404,))]),
     # library
     ("GET", "/library.json", "library"): ("subject", [("/library.json", None, OK)]),
     ("GET", "/library/view/", "library"): ("subject", [("/library/view/{doc}", None, OK)]),

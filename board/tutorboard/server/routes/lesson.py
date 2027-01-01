@@ -108,12 +108,11 @@ def _canvas_pdf(h, repo):
                         extra=("Content-Disposition", 'attachment; filename="%s"' % name))
 
 
-def _begin(h, repo):
+def begin_turn(repo):
     """Ask the tutor to start: the tap was the instruction. Like `/say` for a
     begin signal: a transcript turn, an inbox line carrying `session_sense`
     (a bare "[begin]" tells a turn nothing), and a queued turn. Called only
-    after the sitting is written.
-    """
+    after the sitting is written."""
     tid = turns.next_turn_id(repo)
     record = {
         "id": tid, "rev": turns.turn_revision(repo, tid), "kind": "text",
@@ -129,6 +128,11 @@ def _begin(h, repo):
         fh.write(json.dumps(dict(record, text=line)) + "\n")
     runner.wake(repo)
     return tid
+
+
+def _begin(h, repo):
+    """`POST /session {begin: true}`: write the begin turn and wake a turn."""
+    return begin_turn(repo)
 
 
 def _mode(h, repo):

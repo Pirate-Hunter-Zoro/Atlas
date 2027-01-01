@@ -17,6 +17,7 @@ text for manual use.
 
 import json
 import os
+import re
 
 from . import memo, reasoning, subjects
 from .course import config
@@ -43,6 +44,10 @@ RECAP_LIMIT = 12000
 
 # The most the book's chapter list may cost the brief, in characters.
 BOOK_CHARS = 1500
+
+# The most a project's blueprint notes (overview, status, focus component,
+# recent progress) may cost the brief, in characters.
+PROJECT_CHARS = 2600
 
 # The subjects an unbound session's brief names, so a bind matches one rather
 # than making a near-duplicate.
@@ -278,11 +283,133 @@ def _project_state(doc):
     return "; ".join(bits) if bits else "nothing recorded yet"
 
 
+_PROJECT_CONTROL_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f]")
+_PROJECT_SENTINEL_RE = re.compile(r"(?i)===\s*(end\s+data|data)\b")
+
+
+def _project_text(value, cap):
+    """Blueprint text as one safe brief line: controls stripped, whitespace
+    collapsed, DATA sentinels neutralized, and capped."""
+    if not isinstance(value, str):
+        value = "" if value is None else str(value)
+    said = _PROJECT_CONTROL_RE.sub("", value)
+    said = " ".join(said.split())
+    said = _PROJECT_SENTINEL_RE.sub(
+        lambda m: "===[%s" % re.sub(r"\s+", "_", m.group(1)).upper(), said)
+    if len(said) > cap:
+        said = said[:max(0, cap - 1)].rstrip() + "…"
+    return said
+
+
+def _project_names(names, cap=140):
+    """A bounded comma list of component names."""
+    shown, size = [], 0
+    for i, name in enumerate(names):
+        one = _project_text(name, 60)
+        if not one:
+            continue
+        if size + len(one) + 2 > cap:
+            shown.append("and %d more" % (len(names) - i))
+            break
+        shown.append(one)
+        size += len(one) + 2
+    return ", ".join(shown)
+
+
+def _project_status_summary(doc):
+    """Component status counts, with the names of done and active ones."""
+    groups = {"done": [], "active": [], "planned": []}
+    for comp in doc.get("components") or ():
+        status = comp.get("status")
+        if status in groups:
+            groups[status].append(comp.get("name") or comp.get("id") or "")
+    bits = []
+    for status in ("done", "active", "planned"):
+        names = groups[status]
+        word = "component" if len(names) == 1 else "components"
+        said = "%d %s %s" % (len(names), status, word)
+        if status in ("done", "active") and names:
+            listed = _project_names(names)
+            if listed:
+                said += " (%s)" % listed
+        bits.append(said)
+    return "components: " + "; ".join(bits)
+
+
+def _project_focus_lines(doc, focus_id):
+    """The focused component's own block: name, id, kind, status, summary,
+    its parts and the part relations joining them."""
+    comp = None
+    for one in doc.get("components") or ():
+        if one.get("id") == focus_id:
+            comp = one
+            break
+    if not comp:
+        return []
+    out = ["focus component: %s [%s, %s, %s]"
+           % (_project_text(comp.get("name"), 80),
+              _project_text(comp.get("id"), 64),
+              _project_text(comp.get("kind"), 40),
+              _project_text(comp.get("status"), 20))]
+    summary = _project_text(comp.get("summary"), 260)
+    if summary:
+        out.append("  summary: %s" % summary)
+    parts = [p for p in doc.get("parts") or ()
+             if p.get("component") == focus_id]
+    names = {p.get("id"): p.get("name") or p.get("id") for p in parts}
+    if parts:
+        out.append("  parts:")
+        for part in parts:
+            out.append("    - %s [%s, %s]: %s" % (
+                _project_text(part.get("name"), 80),
+                _project_text(part.get("kind"), 40),
+                _project_text(part.get("status"), 20),
+                _project_text(part.get("summary"), 180)))
+    prels = [r for r in doc.get("part_relations") or ()
+             if r.get("from") in names and r.get("to") in names]
+    if prels:
+        out.append("  part relations:")
+        for rel in prels:
+            out.append("    - %s -> %s: %s -- %s" % (
+                _project_text(names.get(rel.get("from")), 80),
+                _project_text(names.get(rel.get("to")), 80),
+                _project_text(rel.get("label"), 80),
+                _project_text(rel.get("explanation"), 180)))
+    return out
+
+
+def _project_progress_lines(doc):
+    """The last up to eight progress entries, newest last, each capped."""
+    entries = list(doc.get("progress") or ())[-8:]
+    if not entries:
+        return []
+    names = {c.get("id"): c.get("name") or c.get("id")
+             for c in doc.get("components") or ()}
+    out = ["progress:"]
+    for entry in entries:
+        out.append("  %s. %s: %s" % (
+            entry.get("seq"),
+            _project_text(names.get(entry.get("component"),
+                                    entry.get("component")), 80),
+            _project_text(entry.get("text"), 160)))
+    return out
+
+
+def _project_cap(lines, cap=PROJECT_CHARS):
+    """The project block, trimmed to the project budget with a clear mark."""
+    text = "\n".join(lines)
+    if len(text) <= cap:
+        return text
+    tail = "\n… (project blueprint notes truncated)"
+    return text[:max(0, cap - len(tail))].rstrip() + tail
+
+
 def project_sense(repo, st):
-    """A project subject's brief: kind, the blueprint's path and read command,
-    and its current/next state. Every value is read live from the working tree
-    (never from git); a bad file becomes a one-line problem note instead of an
-    error."""
+    """A project subject's brief: kind, the blueprint's path, read command and
+    live current/next state, then the project overview, component status,
+    focused component and recent progress, all capped. Every value is read
+    live from the working tree (never from git); a bad file becomes a one-line
+    problem note instead of an error."""
     from . import blueprint                                   # local: light
     root = repo.root
     base = getattr(repo, "atlas", None)
@@ -295,16 +422,27 @@ def project_sense(repo, st):
             subject = (found or {}).get("id") or subjects.identify(root)
     except Exception:                                        # noqa: BLE001
         subject = subject or "unknown"
+    doc = None
     try:
         # A session's branch worktree holds its own copy of the blueprint
-        # when it has touched it; one it never had there is main's.
+        # when it has touched it; one it never had there is main's. When both
+        # copies exist the newer file is the live one, so progress written on
+        # either side shows on the next brief.
         doc_root = root
         if base and subject and root != os.path.join(base, *subject.split("/")):
             cand = os.path.join(base, *subject.split("/"))
-            if not os.path.isfile(os.path.join(root, "blueprint.json")) \
-                    and os.path.isfile(os.path.join(cand, "blueprint.json")):
+            here_bp = os.path.join(root, "blueprint.json")
+            main_bp = os.path.join(cand, "blueprint.json")
+            if not os.path.isfile(here_bp) and os.path.isfile(main_bp):
                 doc_root = cand
-        state = _project_state(blueprint.read_blueprint(doc_root))
+            elif os.path.isfile(here_bp) and os.path.isfile(main_bp):
+                try:
+                    if os.stat(main_bp).st_mtime_ns > os.stat(here_bp).st_mtime_ns:
+                        doc_root = cand
+                except OSError:
+                    pass
+        doc = blueprint.read_blueprint(doc_root)
+        state = _project_state(doc)
     except Exception as exc:                                 # noqa: BLE001
         state = "unreadable: %s" % " ".join(str(exc).split())
     out = ["", "--- the project blueprint: kind project ---", "kind: project",
@@ -312,6 +450,28 @@ def project_sense(repo, st):
            % (subject, state),
            "read the blueprint before answering: `board blueprint list %s`"
            % subject]
+    if not isinstance(doc, dict):
+        return "\n".join(out)
+    notes = []
+    overview = doc.get("overview")
+    if isinstance(overview, dict):
+        for key in ("what", "use", "flow", "output"):
+            said = _project_text(overview.get(key), 220)
+            if said:
+                notes.append("overview %s: %s" % (key, said))
+    if doc.get("components"):
+        notes.append(_project_status_summary(doc))
+    focus_id = None
+    raw_focus = (st or {}).get("focus") if isinstance(st, dict) else None
+    if isinstance(raw_focus, str) and blueprint.ID_RE.match(raw_focus):
+        focus_id = raw_focus
+    if focus_id:
+        notes.extend(_project_focus_lines(doc, focus_id))
+    notes.extend(_project_progress_lines(doc))
+    if notes:
+        head = "\n".join(out) + "\n"
+        room = max(0, PROJECT_CHARS - len(head))
+        out.append(_project_cap(notes, room))
     return "\n".join(out)
 
 

@@ -11,6 +11,7 @@
     held(id)          the lock that serialises sending and ending one session
     wrote_late(id)    clear `sent_late` once the wrap-up has written it up
     set_code(id, code) record or clear the session's coding session
+    set_focus(id, component) record or clear the session's focus component
     coding()          {id: code} for every session with `code` set
     file(id, upload)  move an upload into the bound subject, ink and all
     file_canvas(id)   a canvas's inked pages into the bound subject's
@@ -1012,6 +1013,44 @@ def coding(base=None):
         if isinstance(code, dict) and code.get("ref") and rec.get("id"):
             out[rec["id"]] = code
     return out
+
+
+def focus(rec):
+    """The focus component id a session record carries, validated against
+    `blueprint.ID_RE`, or None. A malformed or absent focus is ignored."""
+    if not isinstance(rec, dict):
+        return None
+    said = rec.get("focus")
+    if not isinstance(said, str):
+        return None
+    from . import blueprint                                  # local: light
+    return said if blueprint.ID_RE.match(said) else None
+
+
+def get_focus(sid, base=None):
+    """Session `sid`'s focus component id, or None."""
+    return focus(get(sid, base))
+
+
+def set_focus(sid, component, base=None):
+    """Set session `sid`'s focus component id, or clear it with None. The id
+    must be a component id matching `blueprint.ID_RE`; returns the record."""
+    where = _need(sid, base)
+    rec = get(sid, base)
+    if rec is None:
+        raise NoSession("no session %r" % (sid,))
+    if component is None or component == "":
+        rec.pop("focus", None)
+    else:
+        if not isinstance(component, str):
+            raise Refused("a session focus is a component id string")
+        from . import blueprint                              # local: light
+        if not blueprint.ID_RE.match(component):
+            raise Refused("focus id %r must match [a-z0-9][a-z0-9-]* (at most "
+                          "64 characters)" % (component,))
+        rec["focus"] = component
+    _save(where, rec)
+    return rec
 
 
 # ---------------------------------------------------------------------------

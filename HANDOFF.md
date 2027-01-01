@@ -259,6 +259,10 @@ friend host.
   - A subject delete with its typed name.
   - Hiding an open session from Continue, and showing it again, without ending it.
   - Deletes of a material, a document and a session, each with a second tap.
+- **Project blueprints:** each of the three project pages shows its overview, arrowed graphs
+  with touch relation chips (no overlapping label text), a component inner map of parts, and a
+  start-a-tutoring-session button that opens a bound, focused session; progress made anywhere
+  shows on the page, the graphs and the next tutor brief.
 - **Sessions:**
   - A new session starts unbound, and "this is for Topology" binds it.
   - A free lesson sent to Random lessons at End, leaving a TUTOR.md line and any write-up.

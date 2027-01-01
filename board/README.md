@@ -288,7 +288,10 @@ kind is its parent: course, project or media. No registry, no marker file.
   component id or null). Subcommands are `list` (plain, or `--json` for the filtered store),
   `add-component`, `update-component`, `add-relation`, `update-relation`, `add-part`,
   `update-part`, `add-part-relation`, `add-progress`, `set-next` (`--clear` clears it),
-  `enter` and `leave`. An update changes only the fields it names and needs at least one. Ids
+  `set-overview` (`--what`, `--use`, `--flow`, `--output`), `enter` and `leave`.
+  The optional `overview` object holds those four plain-text fields (each at most 800
+  characters); every writer preserves it and `read_blueprint` returns it or null.
+  An update changes only the fields it names and needs at least one. Ids
   match `[a-z0-9][a-z0-9-]{0,63}` and are unique in their namespace. Text is trimmed: name
   (80), kind (40), label (80) and next text (200) are single-line; summary (400), explanation
   (800) and progress text (400) are bounded multi-line. An unknown id, duplicate, self-link,
@@ -307,8 +310,9 @@ kind is its parent: course, project or media. No registry, no marker file.
   section as JSON-escaped untrusted data, never instructions. Three routes serve the page,
   under `/s/<id>/` for a bound project or unprefixed with an exact `?subject=<id>`:
   `POST /blueprint/enter` (`{component}`), `POST /blueprint/ask`
-  (`{component: id|null, messages}`) and `POST /blueprint/leave`
-  (`{component, transcript}`). Under `/s/<id>/` a session always uses its own bound project
+  (`{component: id|null, messages}`), `POST /blueprint/leave`
+  (`{component, transcript}`) and `POST /blueprint/start-tutor`
+  (`{component}`: opens a bound session focused on that component and wakes its begin turn). Under `/s/<id>/` a session always uses its own bound project
   and `?subject=` cannot override it. An unknown, bare-slug,
   path or non-project subject is 404; a body over 256 KiB is 413 with the connection closed;
   bad JSON is 400. Bodies, transcripts, prompts and answers are never logged, stored or

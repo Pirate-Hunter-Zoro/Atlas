@@ -5,6 +5,7 @@
     POST /blueprint/enter                   make one component current
     POST /blueprint/ask                     a transient read-only helper question
     POST /blueprint/leave                   sync the notebook on leaving a component
+    POST /blueprint/start-tutor             open a tutoring session for a component
 
 Subjects are addressed by exact subject id, read from `subjects.all()`;
 no bare slug or filesystem path is accepted, and no path ever goes into a reply.
@@ -15,7 +16,7 @@ import json
 
 from . import NOT_MINE, asked_subject
 from .. import registry
-from ... import blueprint, blueprint_helpers, memo, subjects
+from ... import blueprint, blueprint_helpers, memo, sessions, subjects
 
 
 def _subject(h, repo):
@@ -65,6 +66,7 @@ def get(h, repo, path):
             "progress": data["progress"],
             "next": data["next"],
             "current": data["current"],
+            "overview": data.get("overview") or None,
         })
 
     return NOT_MINE
@@ -239,6 +241,69 @@ def _post_leave(h, repo):
     return h.send_json(got)
 
 
+def _start_title(component_name, project_name):
+    """A single-line session title from validated names, capped at 200."""
+    bits = [x.strip() for x in (component_name, project_name)
+            if isinstance(x, str) and x.strip()]
+    text = " - ".join(bits)
+    text = "".join(ch for ch in text if ch >= " " and ch != "\x7f")
+    return " ".join(text.split())[:200].strip() or None
+
+
+def _post_start_tutor(h, repo):
+    """`POST /blueprint/start-tutor`: open a new board session bound to this
+    project, focused on a component, and wake its first tutor turn. The
+    blueprint's current is never changed."""
+    found = _project(h, repo)
+    if not found:
+        return None
+    payload = _read_json_body(h)
+    if payload is None:
+        return None
+    component = payload.get("component")
+    if not isinstance(component, str) or not blueprint.ID_RE.match(component):
+        return h.send_json({
+            "ok": False,
+            "error": "component id must match [a-z0-9][a-z0-9-]* (at most 64 "
+                     "characters)"}, status=400)
+    try:
+        doc = blueprint.read_blueprint(found["root"])
+    except (blueprint.Refused, OSError):
+        return h.send_json({"ok": False,
+                            "error": "the blueprint data could not be read"},
+                           status=404)
+    comp = next((c for c in doc.get("components") or ()
+                 if c.get("id") == component), None)
+    if not comp:
+        return h.send_json({"ok": False, "error": "no component %s in this "
+                            "blueprint" % component}, status=400)
+    base = registry.base_of(repo)
+    title = _start_title(comp.get("name"), found.get("name"))
+    try:
+        rec = sessions.new(title, base=base, view="board")
+        sid = rec["id"]
+        sessions.bind(sid, found["id"], base=base, force=True)
+        sessions.set_focus(sid, component, base=base)
+    except (sessions.Refused, sessions.NoSession, blueprint.Refused) as exc:
+        return h.send_json({"ok": False, "error": str(exc)}, status=400)
+    try:
+        from . import lesson as lesson_routes
+        lesson_routes.begin_turn(sessions.repo(sid, base))
+    except Exception:                                         # noqa: BLE001
+        try:
+            h.note("start-tutor: the first turn could not be woken for %s"
+                   % sid)
+        except Exception:                                     # noqa: BLE001
+            pass
+    try:
+        h.hub.worker.dirty.set()
+    except Exception:                                         # noqa: BLE001
+        pass
+    return h.send_json({"ok": True, "id": sid,
+                        "url": "/s/%s/board" % sid,
+                        "component": component})
+
+
 def post(h, repo, path):
     if path == "/blueprint/enter":
         try:
@@ -253,6 +318,11 @@ def post(h, repo, path):
     if path == "/blueprint/leave":
         try:
             return _post_leave(h, repo)
+        except Exception:                                     # noqa: BLE001
+            return _internal_error(h)
+    if path == "/blueprint/start-tutor":
+        try:
+            return _post_start_tutor(h, repo)
         except Exception:                                     # noqa: BLE001
             return _internal_error(h)
     return NOT_MINE

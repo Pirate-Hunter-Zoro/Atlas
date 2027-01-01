@@ -11,7 +11,8 @@ trailing newline):
       "part_relations": [{"id","from","to","label","explanation"}],
       "progress": [{"seq","component","text"}],
       "next": {"component","text"} | null,
-      "current": "<component-id>" | null
+      "current": "<component-id>" | null,
+      "overview": {"what","use","flow","output"} | null (optional)
     }
 
 Components are a project's major pieces; relations label how two components
@@ -51,6 +52,8 @@ SUMMARY_MAX = 400
 EXPLANATION_MAX = 800
 NEXT_TEXT_MAX = 200
 PROGRESS_TEXT_MAX = 400
+OVERVIEW_MAX = 800
+OVERVIEW_FIELDS = ("what", "use", "flow", "output")
 
 
 class Refused(ValueError):
@@ -228,6 +231,21 @@ def _clean_status(status):
     return status
 
 
+def _clean_overview_field(value, what):
+    """An overview field: trimmed plain text of at most OVERVIEW_MAX
+    characters; None or absent is the empty string. Control characters are
+    refused."""
+    if value is None:
+        return ""
+    if not isinstance(value, str):
+        raise Refused("%s is text, not %r" % (what, type(value).__name__))
+    _check_text(value, what)
+    said = value.strip()
+    if len(said) > OVERVIEW_MAX:
+        raise Refused("%s is at most %d characters" % (what, OVERVIEW_MAX))
+    return said
+
+
 # ---------------------------------------------------------------------------
 # defensive readers: return None instead of raising for malformed rows
 # ---------------------------------------------------------------------------
@@ -398,8 +416,34 @@ def _raw_current(raw, component_ids):
     return current
 
 
+def _raw_overview(raw):
+    """The filtered overview object, or None when absent, malformed or
+    empty. Missing fields default to the empty string; any present field that
+    is not a string, carries a control character or exceeds the cap drops the
+    whole overview safely."""
+    if not isinstance(raw, dict):
+        return None
+    out = {}
+    for key in OVERVIEW_FIELDS:
+        value = raw.get(key, "")
+        if value is None:
+            value = ""
+        if not isinstance(value, str):
+            return None
+        if not _row_safe_text(value, "overview %s" % key):
+            return None
+        said = value.strip()
+        if len(said) > OVERVIEW_MAX:
+            return None
+        out[key] = said
+    if not any(out.values()):
+        return None
+    return out
+
+
 def read_blueprint(root):
-    """The filtered blueprint with all eight keys. Refuses a non-project
+    """The filtered blueprint with all nine keys (overview is None when the
+    file has none). Refuses a non-project
     subject or malformed top-level JSON; individual malformed rows are dropped
     silently and never raise. Never returns a filesystem path."""
     real = identify(root)
@@ -452,6 +496,7 @@ def read_blueprint(root):
         "progress": progress,
         "next": _raw_next(raw, component_ids),
         "current": _raw_current(raw, component_ids),
+        "overview": _raw_overview(raw.get("overview")),
     }
 
 
@@ -493,7 +538,20 @@ def record_ids(doc):
                      if isinstance(p, dict)],
         "next": doc.get("next"),
         "current": doc.get("current"),
+        "overview": doc.get("overview") if isinstance(
+            doc.get("overview"), dict) else None,
     }
+
+
+def _out_overview(overview):
+    """The overview object written to disk, or None when empty/absent."""
+    if not isinstance(overview, dict):
+        return None
+    out = {}
+    for key in OVERVIEW_FIELDS:
+        value = overview.get(key)
+        out[key] = value.strip() if isinstance(value, str) else ""
+    return out if any(out.values()) else None
 
 
 def _write_blueprint(real, doc):
@@ -523,6 +581,7 @@ def _write_blueprint(real, doc):
                  if isinstance(nxt, dict) else None),
         "current": (doc["current"] if isinstance(doc.get("current"), str)
                     else None),
+        "overview": _out_overview(doc.get("overview")),
     }
     _write_json(os.path.join(real, BLUEPRINT_FILE), out)
 
@@ -551,6 +610,25 @@ def _check_component(doc, component, what):
 # ---------------------------------------------------------------------------
 # writers
 # ---------------------------------------------------------------------------
+def set_overview(root, what="", use="", flow="", output=""):
+    """Set the project's plain-text overview (what it is, how you use it, what
+    happens, what output you get) and return the new stored blueprint. Each
+    field is trimmed plain text of at most OVERVIEW_MAX characters; control
+    characters are refused and missing fields are the empty string. All four
+    empty clears the overview (None)."""
+    real = identify(root)
+    said = {
+        "what": _clean_overview_field(what, "overview what"),
+        "use": _clean_overview_field(use, "overview use"),
+        "flow": _clean_overview_field(flow, "overview flow"),
+        "output": _clean_overview_field(output, "overview output"),
+    }
+    doc = read_blueprint(real)
+    doc["overview"] = said if any(said.values()) else None
+    _write_blueprint(real, doc)
+    return doc
+
+
 def add_component(root, cid, name, kind, summary, status="planned"):
     """Add one component and return the new stored blueprint."""
     real = identify(root)
