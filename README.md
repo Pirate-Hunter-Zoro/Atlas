@@ -33,6 +33,10 @@ sessions and the invariants. Courses and projects are taught by
 - **`ai-config` is optional.** A friend may place their own checkout there or none, and its
   absence is never a warning or setup problem. The repository's own `AGENTS.md`, `README.md` and
   `board/TEACHING.md` are enough for their assistant.
+- **Session branches.** Each session works on a host-local branch `session/<id>`, named
+  only from the validated session id. `main` stays checked out; End merges the branch,
+  resolves conflicts, pushes `main` and deletes the branch. Session branches are never
+  pushed.
 - **Commits are authored by the person at the keyboard.** `.githooks/commit-msg` strips
   assistant trailers. The public-repository guards stay in force on every host and every fork.
 
@@ -53,7 +57,8 @@ Atlas/
   board/COMPANION.md     the media companion method
   ai-config/             optional checkout of the owner's private assistant configuration,
                          ignored here; a friend may place their own checkout there or none
-  sessions/<id>/         tutoring sessions; host-local, ignored
+  sessions/<id>/         tutoring sessions; host-local, ignored; their work stays on
+                         host-local branch session/<id> until End merges it into main
   courses/<Name>/        one directory per course
   projects/<Name>/       one directory per project
   media/<Name>/          one directory per media subject, one story in one medium
@@ -144,9 +149,28 @@ with their own DeepSeek key and own git credentials.
   macOS-side convenience. With no Tailscale login the board stays loopback only; a friend who
   wants it on their own tailnet runs their own `tailscale serve` (never Funnel, never a new login
   of its own), and two boards on one tailnet use distinct `--name` values.
+- **Session branches on a fork.** Opening a session brings `main` up to date, including
+  `upstream` when present, and makes the host-local branch `session/<id>` from it. Session
+  work stays on that branch and is never pushed. End merges it into `main`, resolves
+  conflicts, pushes `main` and deletes the branch; `main` stays checked out throughout.
 - **Platform-conditional checks.** `board doctor --dry` and `board status` pass on a fresh host
   with no `ai-config` and no Tailscale login, including a Windows-like host, and never require
   launchd, Homebrew, Tailscale or Azure on Windows/Linux.
+
+## Terminal coaching
+
+`board tutor [<subject>] [--session <id>]` teaches a lesson interactively in a terminal on
+macOS, Linux or Windows, with no board server, browser, iPad, Tailscale, LaunchAgent, Azure
+speech or `ai-config`. It resumes a stored session or creates one, binds or creates its subject
+(with `--medium` for a new media subject), and uses the same subject `RULES.md` and `TUTOR.md`,
+teach/do mode, course write-ups and host-local `session/<id>` branch as the board.
+
+The terminal is the card surface: the opening turn poses the first exercise, each answer runs
+one turn synchronously and prints its card, and the tutor grades and ladders one exercise and
+question at a time. Inside the loop, `/mode teach|do` switches the stored mode, `/help` lists
+the commands, and `/end` or end-of-input runs End: the wrap-up updates `TUTOR.md` with
+`board memo`, the branch is merged into `main`, conflicts are resolved, `main` is pushed and
+the branch is deleted. The same stored session can later be opened on a board.
 
 ## Setup
 
@@ -162,6 +186,8 @@ Once the `board` CLI is on the PATH, the same setup runs as `board setup`. It wo
 clone, installs nothing system-wide, and a second run changes nothing. Bring the clone up to
 date with `board pull`, which includes `upstream` when present. `board doctor --dry` reports
 what the machine has without spending a turn, and `board status` reports the local host's state.
+On a terminal-only host with no `ai-config`, Tailscale login or Azure speech, both commands
+finish with zero problems, and `board setup` run twice ends clean.
 
 ## Setting up the owner's Mac
 
@@ -320,6 +346,8 @@ the owner's Mac.
   main checkout serves the iPad live, so a half-finished edit there breaks a lesson in progress.
   A friend works in their own clone, and may use a worktree the same way.
 - Bring `main` up to date with `board pull`, which includes `upstream` when that remote exists.
+- A session's work lives on its host-local `session/<id>` branch; End merges it into `main`,
+  resolves conflicts, pushes `main` and deletes the branch. Session branches are never pushed.
 - Run `python3 board/test/run.py` before shipping board code.
 - `HANDOFF.md` holds only the work still to do.
 

@@ -49,6 +49,11 @@ The assistant runs these. The student never does.
                                        the session store, sessions/<id>/: a new
                                        session, its session.json, End (the only
                                        thing that ends one), or delete to the trash
+    board tutor [<subject>] [--session <id>] [--medium <medium>]
+                                       teach in the terminal: resume or start a
+                                       stored session with the same rules, mode,
+                                       write-ups and session branch; End merges
+                                       and pushes the branch
     board bind <subject> [--create] [--medium <medium>] [--session <id>]
                                        bind this session to courses/<name>,
                                        projects/<name> or media/<name>;
@@ -254,36 +259,85 @@ def reach_line(info, healthy=True):
     return "reachable: NO — %s" % tailscale.short_reason(info)
 
 
+def serving_host():
+    """A host that requires the board server and tailnet: a Mac configured to
+    serve the board. Windows/Linux and a terminal-only Mac are not serving
+    hosts, and never fail for a down server or an absent tailnet."""
+    return platforms.is_mac() and serving_configured()
+
+
+def server_line(port, up, serving):
+    """The `server:` line for status and doctor: a down server is only a
+    fault on a serving host; a terminal-only host says not serving."""
+    if up:
+        return "server:  up on 127.0.0.1:%d" % port
+    if serving:
+        return "server:  down on 127.0.0.1:%d" % port
+    return ("server:  not serving on 127.0.0.1:%d (not required; terminal "
+            "coaching works here)" % port)
+
+
+def _status_repo(root):
+    """A read-only Repo for `board status`: resolves TUTORBOARD_SESSION to its
+    stored session and tree without creating a session branch, worktree or
+    directory."""
+    said = os.environ.get("TUTORBOARD_SESSION")
+    if not said:
+        return course_repo.resolve(root, create=False, need_session=False)
+    session = os.path.abspath(platforms.expanduser(said))
+    try:
+        from tutorboard import sessionbranch                  # local: a cycle
+        inner = sessionbranch.base_for_path(session)
+    except (OSError, ValueError):
+        inner = None
+    if inner:
+        sid = os.path.basename(inner)
+        atlas = sessionbranch._main_of(inner)
+        cand = os.path.join(atlas, "sessions", sid)
+        if course_repo.is_stored(cand):
+            session = cand
+    if root:
+        where = os.path.abspath(root)
+    elif course_repo.is_stored(session):
+        where = course_repo.stored_root(session)
+    else:
+        where = course_repo.nearest() or course_repo.ATLAS
+    course_repo._BOUND.clear()
+    course_repo._BOUND[os.path.realpath(where)] = session
+    return course_repo.Repo(where, session=session, create=False)
+
+
 def cmd_status(live, args):
     """Is the one board server up, and where this session stands. With no
     session named, the server line alone. On Windows and Linux the tailnet is
-    optional, and a host with no Tailscale login is not a failure: only an
-    explicitly serving Mac (Tailscale Running and linked) whose board is not
-    reachable over the tailnet exits 1. A down local server is not a failure
-    on a host that is not serving the board; BOARD_NO_TAILNET never touches
-    the tailnet and exits 0."""
+    optional, and a host with no Tailscale login or install is not a failure:
+    only an explicitly serving Mac (Tailscale Running and linked) whose board
+    is not reachable over the tailnet exits 1. A down local server is not a
+    failure on a host that is not serving the board (a terminal-only host
+    reports server not serving); BOARD_NO_TAILNET never touches the tailnet
+    and exits 1 only for a down server on a serving host."""
     port = paths.port()
     up = server_answers(port)
-    print("server:  %s on 127.0.0.1:%d" % ("up" if up else "down", port))
+    serving = serving_host()
+    print(server_line(port, up, serving))
     if os.environ.get("BOARD_NO_TAILNET"):
         # A test is asking: never touch the tailnet, and keep the status
-        # contract (the server line alone when there is no session). A board
-        # server is a Mac convenience, so a down server is not a failure.
+        # contract (the server line alone when there is no session).
         if live is not None:
             print(reach_line(None, healthy=up))
-        code = 0
+        code = 0 if (up or not serving) else 1
     elif not platforms.is_mac():
         print("reachable: not checked (tailnet is optional on %s)"
               % platforms.platform_name())
-        code = 0
-    elif serving_configured():
+        code = 0 if (up or not serving) else 1
+    elif serving:
         info = tailscale.reachable(port=port)
         if info.get("tailscale") == "ok":
             print(reach_line(info, healthy=up))
             code = 0 if info.get("ok") else 1
         else:
             print("reachable: not checked (tailnet not up; loopback works)")
-            code = 0
+            code = 0 if (up or not serving) else 1
     else:
         print("reachable: not checked (tailnet optional; not configured as "
               "a serving host)")
@@ -295,8 +349,16 @@ def cmd_status(live, args):
     cfg = read_config(live.root)
     print("course:  %s" % (st.get("course") or cfg["name"]))
     print("mode:    %s" % config.mode_of(st))
-    print("cards:   %d" % len(live.card_names()))
-    print("unread:  %d" % len(inbox.waiting(live)))
+    try:
+        cards = len(live.card_names())
+    except OSError:
+        cards = 0
+    try:
+        unread = len(inbox.waiting(live))
+    except OSError:
+        unread = 0
+    print("cards:   %d" % cards)
+    print("unread:  %d" % unread)
     return code
 
 
@@ -3070,29 +3132,37 @@ def machine_check():
     plat = platforms.platform_name()
     mac = platforms.is_mac()
     env_path = tex.tex_env().get("PATH", "")
+    serving = serving_host()
     ok = True
     print("system:   %s %s" % (plat, _pl.machine()))
     print("python:   %s" % sys.version.split()[0])
     for exe in ("latex", "pdflatex", "dvisvgm"):
         found = _sh.which(exe, path=env_path)
-        if mac:
+        if mac and serving:
             print("%-9s %s" % (exe + ":", found or "MISSING"))
             ok = ok and bool(found)
+        elif mac:
+            print("%-9s %s" % (exe + ":", found or
+                               "optional (not needed for terminal coaching; "
+                               "install TeX to serve write-ups)"))
         else:
             print("%-9s %s" % (exe + ":", found or
                                "optional (not required on %s)" % plat))
     print("katex:    %s" % ("vendored" if os.path.exists(
         os.path.join(TOOL, "web", "katex", "katex.min.js")) else
-        "MISSING" if mac else "optional"))
+        "MISSING" if (mac and serving) else "optional"))
     # Without a renderer the Mac board can save a PDF but not read one on the
     # board (`paper.renderer`); it is never fatal, and off a Mac it is optional.
     _rend = paper.renderer()
     if _rend:
         print("pdf pages: %s  (a document can be read on the board)" % _rend[1])
-    elif mac:
+    elif mac and serving:
         print("pdf pages: no pdftoppm, pdftocairo or gs — a PDF can be saved to "
               "the device but not read on the board. Install poppler (brew "
               "install poppler, or your package manager) to fix that.")
+    elif mac:
+        print("pdf pages: optional (no pdftoppm, pdftocairo or gs; reading "
+              "PDFs on the board is not needed for terminal coaching)")
     else:
         print("pdf pages: optional (no pdftoppm, pdftocairo or gs on %s)" % plat)
     node = _sh.which("node")
@@ -3107,8 +3177,7 @@ def machine_check():
               "core tests: `python3 board/test/run.py`)")
     print("atlas:    %s" % subjects.root())
     print("node:     %s" % this_node())
-    print("server:   %s on 127.0.0.1:%d" % (
-        "up" if server_answers() else "down", paths.port()))
+    print(server_line(paths.port(), server_answers(), serving))
     lim = limits.limit_record()
     if lim:
         print("allowance: GONE until %s — '%s' has nothing left to spend here"
@@ -3122,19 +3191,19 @@ def machine_check():
         print("egress:   not checked (BOARD_NO_TAILNET is set)")
         print(reach_line(None, healthy=server_answers()))
     else:
-        if mac:
-            xn = egress.exit_node()
-            if xn:
-                print("exit node: %s  (every request a tutor makes leaves from there)"
-                      % xn["name"])
-                print("egress:   %s" % ("reachable" if egress.egress_ok()
-                                        else "NOT REACHABLE — board egress --repair"))
         if not mac:
             print("tailnet:  optional on %s (this machine calls itself '%s')"
                   % (plat, tailscale.tailnet_hostname()))
             print("reachable: not checked (tailnet is optional on %s)" % plat)
-        elif serving_configured():
+        elif serving:
             info = tailscale.reachable(port=paths.port())
+            if info.get("tailscale") == "ok":
+                xn = egress.exit_node()
+                if xn:
+                    print("exit node: %s  (every request a tutor makes leaves from there)"
+                          % xn["name"])
+                    print("egress:   %s" % ("reachable" if egress.egress_ok()
+                                            else "NOT REACHABLE — board egress --repair"))
             print("tailnet:  %s  (this machine calls itself '%s'; backend %s)"
                   % (info.get("tailscale") if info.get("tailscale") != "ok" else "ok",
                      tailscale.tailnet_hostname(), info.get("backend_state") or "none"))
@@ -3542,6 +3611,25 @@ def cmd_tools(live, args):
     return 0
 
 
+def cmd_tutor(live, args):
+    """board tutor [<subject>] [--session <id>] [--medium <medium>]
+
+    Teach in the terminal with the same stored session, subject RULES.md and
+    TUTOR.md, teach/do mode, write-ups and host-local session/<id> branch as
+    the board. With --session <id> it resumes that session (reopening it when
+    ended); without it, a new session is made. A subject may be
+    courses/<name>, projects/<name> or media/<name>, or a bare slug that
+    names exactly one subject; a missing prefixed subject is made on the
+    session branch, and a new media subject needs --medium. Inside the loop,
+    /mode teach|do changes the stored mode, /help lists the commands, and
+    /end or end-of-input runs End: the wrap-up updates TUTOR.md, the branch
+    merges into main, main is pushed and the branch is deleted. No board
+    server, browser, Tailscale, LaunchAgent, Azure or ai-config is needed.
+    """
+    from tutorboard import terminal
+    return terminal.cmd_tutor(args)
+
+
 def cmd_setup(live, args):
     """board setup
 
@@ -3573,6 +3661,7 @@ COMMANDS = {
     "code": cmd_code,
     "textbook": cmd_textbook,
     "session": cmd_session, "bind": cmd_bind, "file": cmd_file,
+    "tutor": cmd_tutor,
     "open": cmd_open, "tools": cmd_tools,
     "progress": cmd_progress, "guide": cmd_guide,
     "map": cmd_map,
@@ -3592,8 +3681,8 @@ GONE = {
 # Commands in none of the three lists below refuse without a session.
 # Commands about a path they are given: no `live/` is made for them.
 NO_LIVE = ("setup", "textbook", "build", "session", "bind", "file", "open",
-           "code", "pull", "cost", "doctor", "vpn", "egress", "limit", "hear",
-           "tools", "progress", "guide", "map", "blueprint")
+           "tutor", "code", "pull", "cost", "doctor", "vpn", "egress", "limit",
+           "hear", "tools", "progress", "guide", "map", "blueprint")
 # Commands that touch only the subject: outside a session they run on a
 # sessionless Repo.
 SUBJECT_ONLY = ("check", "init", "see", "memo")
@@ -3638,17 +3727,21 @@ def main(argv):
         return help_for(cmd, fn)
     if cmd in NO_LIVE or (cmd in SESSION_OPTIONAL
                           and not os.environ.get("TUTORBOARD_SESSION")):
-        if "--session" in rest:
+        if "--session" in rest and cmd != "tutor":
             # A command naming its session on the command line works on that
             # session's branch worktree when there is one (`_session_flag`
-            # and `_tree_base`), never on main.
+            # and `_tree_base`), never on main. `tutor` validates its own
+            # flags and ids with its own exit codes.
             _check_session_flag(rest, cmd)
         return fn(None, rest)
-    live = course_repo.resolve(root, create=False,
-                               need_session=cmd not in SUBJECT_ONLY)
+    if cmd == "status":
+        live = _status_repo(root)
+    else:
+        live = course_repo.resolve(root, create=False,
+                                   need_session=cmd not in SUBJECT_ONLY)
     if not getattr(live, "sessionless", False) and not live.root:
         live = course_repo.sessionless("", atlas=course_repo.ATLAS)
-    if not live.sessionless:
+    if not live.sessionless and cmd != "status":
         live.ensure_dirs(cli=True)
     return fn(live, rest)
 

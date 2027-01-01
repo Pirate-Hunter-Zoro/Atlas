@@ -23,6 +23,19 @@ Rules for any assistant working in Atlas. The rest is in [README.md](README.md),
 - **`ai-config` is optional everywhere.** A friend may place their own checkout there or none,
   and its absence is never a warning or a setup problem. The repository's own `AGENTS.md`,
   `README.md` and `board/TEACHING.md` are enough for their assistant.
+- **Session branches.** A session is `sessions/<id>/` on the host-local branch
+  `session/<id>`, named only from the validated id (`sessions.ID_RE`). `main` stays
+  checked out and serves the live board. Opening a session brings `main` up to date,
+  including `upstream` when present, and makes its branch; a session's commits stay on
+  its branch and are never pushed. End runs the wrap-up, merges the branch into `main`,
+  resolves conflicts keeping both sides, pushes `main`, and deletes the branch. Never
+  stash, reset or force-push.
+- **Terminal coaching.** `board tutor [<subject>] [--session <id>]` uses the same stored
+  sessions, subject `RULES.md` and `TUTOR.md`, teach/do mode, write-ups and session branch
+  as the board. The terminal is the card surface: one exercise and question at a time, the
+  student types the answer, and the tutor grades and ladders. It needs no board server,
+  browser, Tailscale, LaunchAgent, Azure or `ai-config`. Ending merges and pushes the
+  branch as End does.
 - **Commit named paths only,** with `bash board/scripts/save-and-push.sh "message" -- <paths>`
   or `board push "message" -- <paths>` (a tutor turn uses `board push`). Never `git add -A`,
   `git add .` or `git commit -a`, because the owner's main checkout carries uncommitted work.

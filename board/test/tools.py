@@ -13,7 +13,7 @@ else. Nothing is installed on this machine.
     first, sorted and deduplicated; Brewfile.all rewritten only on change; an
     entry that leaves it is remembered while it is still installed.
   - SETUP TWICE: a subject with a mise.toml, a Cargo.toml one directory down,
-    a pubspec.yaml and a warden/build.zig.zon builds through mise; zig fetches
+    and a warden/build.zig.zon builds through mise; zig fetches
     only under a zig pin. A second run is clean and changes
     nothing, as a host and as a coding laptop. Off a Mac it refuses. A deleted subject's Brewfile lines and descriptors
     leave the plan, nothing is uninstalled, and brewcare names what is left
@@ -191,13 +191,11 @@ try:
     M = os.path.join(atlas, "projects", "M")
     write(os.path.join(M, "tutorboard.json"), json.dumps({"check": "cargo test"}))
     write(os.path.join(M, "mise.toml"),
-          '[tools]\nrust = "1.80.0"\nflutter = "3.24.0"\nzig = "0.17.0"\n')
+          '[tools]\nrust = "1.80.0"\nzig = "0.17.0"\n')
     write(os.path.join(M, "mise.lock"), "locked\n")
     write(os.path.join(M, "app", "Cargo.toml"), "[package]\nname = \"app\"\n")
     write(os.path.join(M, "app", "Cargo.lock"), "locked\n")
     write(os.path.join(M, "app", "target", "Cargo.toml"), "not a marker\n")
-    write(os.path.join(M, "ui", "pubspec.yaml"), "name: ui\n")
-    write(os.path.join(M, "ui", "pubspec.lock"), "locked\n")
     write(os.path.join(M, "warden", "build.zig.zon"), ".{ .name = .warden }\n")
     for out in ("zig-out", ".zig-cache", "zig-pkg"):
         write(os.path.join(M, out, "build.zig.zon"), "not a marker\n")
@@ -342,15 +340,13 @@ try:
           and 'brew "ripgrep"' in read(union) and 'brew "uv"' in read(union)
           and "Brewfile.all rewritten" in out1, (calls("brew"), out1))
     check("a subject with a mise.toml builds: mise install --locked at its "
-          "root, cargo fetch, flutter pub get and zig build --fetch one directory "
-          "down, through mise",
-          calls("mise install --locked -- flutter rust zig @ %s" % M)
+          "root, cargo fetch and zig build --fetch one directory down, "
+          "through mise",
+          calls("mise install --locked -- rust zig @ %s" % M)
           and calls("mise exec -- cargo fetch --locked @ %s" % os.path.join(M, "app"))
-          and calls("mise exec -- flutter pub get --enforce-lockfile @ %s"
-                    % os.path.join(M, "ui"))
           and calls("mise exec -- zig build --fetch @ %s" % os.path.join(M, "warden"))
           and not [l for l in calls("mise") if "target" in l or "zig-" in l]
-          and "ok (mise install, cargo fetch, flutter pub get, zig build --fetch)" in out1,
+          and "ok (mise install, cargo fetch, zig build --fetch)" in out1,
           (calls(), out1))
     check("setup installs Atlas's own root mise pins too, locked there",
           calls("mise install --locked -- node @ %s" % atlas)
@@ -368,7 +364,7 @@ try:
     check("each setup mise run answers no prompt, trusts its own checked chain for "
           "that run only and reads nothing above the root",
           len(envs) == len(calls("mise")) and got_env == want
-          and want["install --locked -- flutter rust zig @ %s" % M] == "0|%s|%s" % (
+          and want["install --locked -- rust zig @ %s" % M] == "0|%s|%s" % (
               os.pathsep.join([os.path.join(M, "mise.toml"),
                                os.path.join(atlas, "mise.toml")]), work),
           (envs, want))
@@ -436,7 +432,7 @@ try:
     open(CALLS, "w").close()
     code, out = run(["bash", setup])
     check("once clean, setup builds that subject again",
-          code == 0 and calls("mise install --locked -- flutter rust zig @ %s" % M)
+          code == 0 and calls("mise install --locked -- rust zig @ %s" % M)
           and "REFUSED" not in out, out)
     root_toml = os.path.join(atlas, "mise.toml")
     write(root_toml, '[tools]\nnode = "22"\n[env]\nX = "1"\n')

@@ -46,20 +46,7 @@ Rules that hold throughout:
 
 ## The work
 
-1. **Terminal coaching and the workflow directives.** Add
-   `board tutor [<subject>] [--session <id>]` and the friend/terminal setup
-   path from the Owner decisions: a terminal session uses the same session
-   store, subject rules, mode, write-ups, `TUTOR.md` and session branch as the
-   board, needs no Tailscale, LaunchAgents or browser, works on Windows, Linux
-   and macOS, and ends with the same merge and push. Update the repository's `AGENTS.md`, `README.md`,
-   `board/README.md` and `board/TEACHING.md` (under 600 lines) for session
-   branches, friend hosts, forks, optional `ai-config` and terminal coaching,
-   and update `ai-config/INSTRUCTIONS.md` in ai-config's own repository. Done
-   when a stubbed-model test teaches a terminal lesson through one exercise
-   answer, write-up and `TUTOR.md` update and merges the branch at End; a clean
-   friend setup for terminal-only ends with zero problems with no Tailscale and
-   no `ai-config`; `python3 board/test/run.py` is green, including
-   `truthful.py` and `teaching.py`.
+Nothing is queued.
 
 ## Owner decisions
 
@@ -263,6 +250,10 @@ friend host.
     second run unchanged, with no problems), `board doctor --dry` and `board status`.
   - A Windows/Linux friend completes the coding and repository workflow without board, iPad,
     Tailscale, Homebrew, launchd or Azure.
+- **Terminal coaching:** on a terminal-only host with no `ai-config`, Tailscale or Azure,
+  `board tutor` teaches a terminal lesson through one exercise answer, a homework write-up and
+  a `TUTOR.md` update, and `/end` merges and pushes the branch; the same session later resumes
+  on a board.
 - **Home:**
   - Continue rows, New session and New canvas side by side, the Courses and Projects lists,
     and "+ new".

@@ -382,7 +382,7 @@ def run(argv=None):
     print("  key:      set DEEPSEEK_API_KEY in %s (mode 600 on POSIX) or "
           "export it" % keys_path)
     print("  next:     set your git user.name and user.email; run "
-          "`board doctor --dry`")
+          "`board doctor --dry`, then `board tutor` to start teaching")
     if changes:
         print("  result:   ok (%d change(s): %s)" % (len(changes),
                                                      ", ".join(changes)))

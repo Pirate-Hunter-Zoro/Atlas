@@ -39,9 +39,18 @@ def _ours(path):
     return os.path.realpath(path).startswith(home)
 
 
+def _disabled():
+    """A narrow test-only override: TUTORBOARD_NO_TAILSCALE makes this host
+    behave as if Tailscale were not installed or logged in, without touching
+    the real daemon or weakening real detection when it is unset."""
+    return bool(os.environ.get("TUTORBOARD_NO_TAILSCALE"))
+
+
 def system_tailscale():
     """The path of a Tailscale this tool did not install (Homebrew, the app),
     or None."""
+    if _disabled():
+        return None
     for p in [shutil.which("tailscale")] + SYSTEM_TS:
         if p and os.path.isfile(p) and not _ours(p):
             return p
@@ -80,6 +89,8 @@ TS_CACHE_TTL = 3.0
 
 def _ts_status(timeout=20, cache=True):
     """`tailscale status --json`, cached a few seconds."""
+    if _disabled():
+        return {}
     now = time.time()
     if cache and _TS_CACHE[1] is not None and now - _TS_CACHE[0] < TS_CACHE_TTL:
         return _TS_CACHE[1]
@@ -162,6 +173,8 @@ def daemon_running():
     `BackendState` (on macOS the daemon is a network extension); ours is found by
     exact process name, since `pgrep -f` matches anything mentioning it.
     """
+    if _disabled():
+        return False
     if tailscale_cli()[1] == "system":
         return (_ts_status() or {}).get("BackendState") == "Running"
     if platforms.is_windows():
@@ -176,7 +189,10 @@ def daemon_running():
 def tailscale_cli():
     """(argv_prefix, kind) for whichever tailscale this machine has: our own
     userspace `tailscaled` over a home-directory socket, or a system install
-    already running, which must not be fought."""
+    already running, which must not be fought. TUTORBOARD_NO_TAILSCALE
+    reports none, as a test-only stand-in for a host without Tailscale."""
+    if _disabled():
+        return (None, "missing")
     if os.path.exists(TS_SOCK):
         return (["tailscale", "--socket", TS_SOCK], "userspace")
     # A `tailscaled` under this home directory is ours to start, even before

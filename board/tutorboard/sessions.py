@@ -695,6 +695,7 @@ def reopen(sid, base=None):
     rec = get(sid, base)
     if rec.get("ended"):
         rec["ended"] = None
+        rec["wrapped"] = False
         _save(where, rec)
     mod = _branch()
     if mod is not None:

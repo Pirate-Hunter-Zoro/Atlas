@@ -7,6 +7,7 @@ without queueing a turn."""
 import atexit
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -64,7 +65,8 @@ try:
     rec = sessions.new("rename", base=box)
     live = sessions.path(rec["id"], box)
     host = machine.node_name()
-    related = host + "-9"
+    host_base = re.sub(r"-\d+$", "", host)
+    related = host + "-9" if host_base == host else host_base
 
     def write(rec_dict):
         with open(os.path.join(live, "agent.json"), "w", encoding="utf-8") as fh:
