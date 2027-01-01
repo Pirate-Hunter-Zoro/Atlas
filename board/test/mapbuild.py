@@ -824,6 +824,43 @@ check("the locate prompt escapes closing markers inside book, event, "
       and "OWNER_MOST_RECENT_EVENT\\u003e\\u003e\\u003e" in loc_prompt
       and "CLARIFICATION\\u003e\\u003e\\u003e" in loc_prompt
       and "QUESTION\\u003e\\u003e\\u003e" in loc_prompt, loc_prompt[:1200])
+check("the locate prompt carries a chapter summary quality rubric: 3-6 "
+      "bullets, proper names and no anonymous role labels, why it matters, "
+      "final significance bullet, prologue power",
+      "3 to 6 bullets per chapter" in loc_prompt
+      and "PROPER NAME" in loc_prompt
+      and "write the character's proper name, never an anonymous role label"
+      in loc_prompt
+      and "\"a commander\", \"a soldier\" or \"a captain\"" in loc_prompt
+      and "Whiskeyjack" not in loc_prompt
+      and "Bridgeburner" not in loc_prompt
+      and "what happens AND why it matters" in loc_prompt
+      and "The final bullet states the chapter's significance" in loc_prompt
+      and "For a prologue, explain who holds power" in loc_prompt,
+      loc_prompt)
+check("the locate prompt requires the FIRST-appearance chapter for characters "
+      "and aliases carrying titles and roles",
+      "\"chapter\" is the FIRST chapter in story order"
+      in loc_prompt
+      and "characters in the prologue belong to the prologue chapter id"
+      in loc_prompt
+      and "\"aliases\" carry the titles and roles" in loc_prompt,
+      loc_prompt)
+check("the locate prompt requires per-chapter connections, a connected "
+      "prologue, and explanations naming both characters with stakes",
+      "must never have zero connections" in loc_prompt
+      and "a prologue must connect its scene's characters" in loc_prompt
+      and "who stands with or against whom" in loc_prompt
+      and "one or two full sentences naming both characters by proper name"
+      in loc_prompt
+      and "why it matters (stakes, loyalty, grievance, threat)" in loc_prompt
+      and "never a bare label" in loc_prompt
+      and "NEW unique id" in loc_prompt,
+      loc_prompt)
+check("the locate prompt frames the map as the owner's briefing",
+      "this map is the owner's briefing" in loc_prompt
+      and "who is involved, what happened and why it matters" in loc_prompt,
+      loc_prompt)
 
 shutil.rmtree(tmp, ignore_errors=True)
 shutil.rmtree(box, ignore_errors=True)
